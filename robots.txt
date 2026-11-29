@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://neneai.app/website/sitemap.xml
