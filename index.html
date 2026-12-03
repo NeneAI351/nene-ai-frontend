@@ -368,7 +368,7 @@ function renderHome(){
  if(window.neneMountStudioSections)window.neneMountStudioSections();
 }
 function escapeNeneText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function studioSectionMarkup(){return `<section class="studio-section" aria-labelledby="studio-heading"><div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW === true ? 13 : 12} tools →</button></div><p class="studio-hint">Swipe to explore more tools <span aria-hidden="true">→</span></p><div data-studio-carousel><p class="subtitle">Loading AI Studio…</p></div></section>`;}
+function studioSectionMarkup(){return `<section class="studio-section" aria-labelledby="studio-heading"><div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW === true ? 10 : 9} tools →</button></div><p class="studio-hint">Swipe to explore more tools <span aria-hidden="true">→</span></p><div data-studio-carousel><p class="subtitle">Loading AI Studio…</p></div></section>`;}
 function miniCard(icon,title,desc,type){return `<button class="tool-mini" onclick="openFeature('${type}')"><div style="font-size:21px">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
 function toolCard(icon,title,desc,type){return `<button class="card" onclick="openTool('${type}')"><div class="icon">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
 
