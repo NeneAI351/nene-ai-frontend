@@ -1,4 +1,4 @@
-/* Photo Design is displayed only when the backend enables paid edits. */
+/* AI Photo Editor is displayed only when the backend enables paid edits. */
 (() => {
   'use strict';
   const limit = 7 * 1024 * 1024;
@@ -17,18 +17,18 @@
       throw new Error('Sign in again to continue editing.');
     }
     const base = new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl);
-    if (base.protocol !== 'https:') throw new Error('Photo Design is unavailable.');
+    if (base.protocol !== 'https:') throw new Error('AI Photo Editor is unavailable.');
     const response = await fetch(new URL('/api/photo-design/' + path, base), {
       ...options,
       cache: 'no-store',
       headers: { Authorization: 'Bearer ' + token, ...options.headers },
     });
     if (await window.neneAuthGetUserId?.() !== owner) {
-      throw new Error('The account changed. Reopen Photo Design.');
+      throw new Error('The account changed. Reopen AI Photo Editor.');
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const error = new Error(typeof data.detail === 'string' ? data.detail : 'Photo Design is unavailable.');
+      const error = new Error(typeof data.detail === 'string' ? data.detail : 'AI Photo Editor is unavailable.');
       error.status = response.status;
       throw error;
     }
@@ -115,7 +115,7 @@
     const back = node('button', '‹', 'back');
     back.setAttribute('aria-label', 'Back to AI Studio');
     back.onclick = () => window.neneOpenStudio();
-    head.append(back, node('h1', 'Photo Design'));
+    head.append(back, node('h1', 'AI Photo Editor'));
     const status = node('p', 'Checking availability…', 'notice');
     status.setAttribute('role', 'status');
     root.append(head, status);
@@ -123,7 +123,7 @@
     screen.replaceChildren(root);
     const owner = await window.neneAuthGetUserId?.();
     if (!owner) {
-      status.textContent = 'Sign in to use Photo Design.';
+      status.textContent = 'Sign in to use AI Photo Editor.';
       const signIn = node('button', 'Sign in', 'btn gold');
       signIn.onclick = () => window.neneOpenAuth?.();
       root.append(signIn);
@@ -134,12 +134,12 @@
     try {
       availability = await request(owner, 'availability');
     } catch {
-      status.textContent = 'Photo Design is unavailable right now.';
+      status.textContent = 'AI Photo Editor is unavailable right now.';
       return;
     }
     if (!root.isConnected) return;
     if (!availability.available) {
-      status.textContent = 'Photo Design is unavailable right now.';
+      status.textContent = 'AI Photo Editor is unavailable right now.';
       return;
     }
 
@@ -262,6 +262,11 @@
       } catch (error) {
         if (quote && (error.status < 500 || error.message.includes('No credits were charged'))) {
           pendingPhotos(owner, quote.quote_id, false);
+        }
+        if (quote && [404, 409, 410].includes(error.status)) {
+          quote = undefined;
+          status.textContent = 'Your previous price is no longer valid. Review the credit cost again before confirming.';
+          return;
         }
         status.textContent = quote && error instanceof TypeError
           ? 'The connection was interrupted. Check My Creations or retry this edit to recover the result.'

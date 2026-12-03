@@ -13,7 +13,7 @@
     ['📐','Formats & Reframe','Reframe videos for different platforms.','formats'],
   ];
   if (window.NENE_PHOTO_DESIGN_PREVIEW === true) {
-    tools.push(['📷', 'Photo Design', 'Edit an uploaded photo with a prompt.', 'photo-design']);
+    tools.push(['📷', 'AI Photo Editor', 'Edit an uploaded photo with a prompt.', 'photo-design']);
   }
   const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
   const card = ([icon,title,description,key]) => {

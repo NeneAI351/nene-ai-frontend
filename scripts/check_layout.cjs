@@ -75,3 +75,5 @@ w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').len
  dom.window.close();
  console.log('Layout verified: up to four tools per swipe page, all ten reachable, native-scroll indicators, arrows/dots/keyboard, tool routing, recent projects, safe text and fullscreen toggle/fallback.');
 })().catch(error=>{console.error(error);process.exit(1);});
+
+require('./check_photo_retry.cjs');
