@@ -8,7 +8,7 @@ on:
 
 jobs:
   javascript-syntax:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +38,10 @@ jobs:
 
       - name: Verify Profile actions and account isolation
         run: node scripts/check_profile.cjs
+
+      - name: Check photo editor discovery on mobile WebKit
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps webkit
+          python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 &
+          node scripts/mobile-webkit.cjs
