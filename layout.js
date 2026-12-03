@@ -3,17 +3,14 @@
   'use strict';
   const tools = [
     ['🎭','Character Studio','Create reusable characters, outfits and reference looks.','characters'],
-    ['✍️','AI Script Writer','Hooks, scripts, scenes, dialogue and CTAs.','script'],
+    ['✍️','AI Script Writer','Turn an idea into a script with scenes and dialogue.','script'],
     ['🎙️','AI Voice','Create and preview narration or dialogue.','voice'],
     ['🎵','Music + SFX','Import music and sound effects into your film.','audio'],
     ['💬','Captions','Add timed text and import or export SRT.','captions'],
-    ['🌍','Translate & Dub','Import translated text and voiceovers.','translate'],
+    ['🌍','Translate & Dub','Translate a script or subtitles and create a voiceover.','translate'],
     ['✂️','AI Video Editor','Join clips, add captions and sound, then export.','editor'],
     ['🏷️','Brand Kit','Save your brand name, colors, fonts and guidelines.','brand'],
-    ['🧩','Model Lab','View current video options and availability.','models'],
     ['📐','Formats & Reframe','Reframe videos for different platforms.','formats'],
-    ['🪄','AI Image Studio','Image generation availability and image animation.','images'],
-    ['✨','Enhance & Upscale','Enhancement availability and video reframing.','enhance']
   ];
   if (window.NENE_PHOTO_DESIGN_PREVIEW === true) {
     tools.push(['📷', 'Photo Design', 'Edit an uploaded photo with a prompt.', 'photo-design']);

@@ -419,50 +419,7 @@ function openFeature(type){
   );
   return;
  }
- currentFeature=type;
- setNav('create');
- const data={
-  director:["🧠","AI Director","AI Director is not connected to an AI planning service yet. It cannot create a script, storyboard or finished video.","Tell NENE AI what you want to make..."],
-  script:["✍️","AI Script Writer","Generate hooks, scripts, scene breakdowns, dialogue, CTAs and multiple versions for different platforms.","What should the script be about?"],
-  voice:["🎙️","AI Voice","Choose a voice, delivery style and language. Animate a character only when supported for the selected generation mode.","Write the narration or dialogue..."],
-  audio:["🎵","Music + Sound Effects","Create a soundtrack brief, mood, tempo and scene effects. Commercial-use rights will be handled in the real product.","Describe the music and sound you need..."],
-  captions:["💬","Captions & Subtitles","Generate synced captions, style them, and prepare subtitle files such as SRT.","Paste dialogue or use your project transcript..."],
-  translate:["🌍","Translate & Dub","Create localized versions while preserving timing, captions and character performance.","Choose target languages..."],
-  editor:["✂️","AI Video Editor","Edit scenes, reorder shots, trim clips, regenerate a scene, change audio, captions or aspect ratio.","Tell the editor what you want changed..."],
-  brand:["🏷️","Brand Kit","Save logos, colors, fonts, watermarks, CTA style and brand rules for consistent outputs.","Describe your brand..."],
-  models:["🧩","AI Model Lab","Choose a model manually or let NENE AI automatically select the best model for each scene.","What kind of visual result do you want?"],
-  formats:["📐","Formats & Smart Reframe","Prepare one project for vertical, square, portrait and landscape platforms while protecting the subject.","Choose the formats you need..."],
-  images:["🪄","AI Image Studio","Create reference images, product visuals, backgrounds and storyboard frames before video generation.","Describe the image you need..."],
-  enhance:["✨","Enhance & Upscale","Refine a generated result, remove unwanted background elements and upscale where supported.","What should be enhanced?"],
-  safety:["🛡️","Safety & Content Controls","Prototype controls for consent, impersonation, harmful content, copyright risk and AI disclosure.","Review the safety settings below..."],
-  privacy:["🔐","Privacy Center","Control saved creations, personalization, analytics and AI-content disclosure.","Review privacy controls below..."],
-  account:["👤","Account & Security","Real app settings will include secure sign-in, sessions, recovery and account deletion.","Account settings..."]
- };
- const d=data[type]||data.director;
- let extra="";
- if(type==="director") extra=`<div class="block"><div class="label">Production goal</div><div class="chips">${chips(["Viral social video","Business ad","Story film","YouTube video","Product launch","Educational video"])}</div></div><div class="block"><div class="label">AI planning</div><div class="notice">AI planning is unavailable. No production plan or video will be generated, and no credits will be charged. Your input stays on this screen; it is not saved or sent.</div></div>`;
- if(type==="voice") extra=`<div class="block"><div class="label">Voice</div><div class="chips">${chips(["Warm","Confident","Calm","Energetic","Deep","Friendly"])}</div></div><div class="block"><div class="label">Language</div><select><option>English</option><option>French</option><option>Spanish</option><option>Portuguese</option><option>Arabic</option><option>Igbo</option><option>Yoruba</option></select></div><div class="notice">Voice cloning should require explicit consent and identity safeguards.</div>`;
- if(type==="audio") extra=`<div class="block"><div class="label">Music mood</div><div class="chips">${chips(["Cinematic","Afrobeats","Inspirational","Luxury","Emotional","Energetic","Minimal"])}</div></div><div class="block"><div class="label">Sound effects</div><div class="chips">${chips(["Whoosh","Impact","Ambient","Nature","UI","None"])}</div></div>`;
- if(type==="captions") extra=`<div class="block"><div class="label">Caption style</div><div class="chips">${chips(["Clean","Bold","Karaoke","Typewriter","Minimal","Creator"])}</div></div><div class="block"><div class="label">Output</div><div class="chips">${chips(["Burn into video","SRT file","Both"])}</div></div>`;
- if(type==="translate") extra=`<div class="block"><div class="label">Target languages</div><div class="chips">${chips(["French","Spanish","Portuguese","Arabic","Hindi","Igbo","Yoruba"])}</div></div><div class="notice">The full app should preserve voice tone, lip-sync and caption timing where supported.</div>`;
- if(type==="editor") extra=`<div class="block"><div class="label">Scene timeline</div><div class="timeline"><div class="scene">Scene 1</div><div class="scene">Scene 2</div><div class="scene">Scene 3</div><div class="scene">Scene 4</div></div></div><div class="block"><div class="label">AI edit command</div><textarea placeholder="Example: Make scene 2 faster, regenerate the background, keep the character, add captions and export vertical."></textarea></div><div class="progress"><i></i></div><p class="subtitle">AI editing can eventually apply changes conversationally.</p>`;
- if(type==="models") extra=`<div class="block"><div class="label">Generation strategy</div><div class="chips">${chips(["Auto-select","Fast","Cinematic","Character-focused","Product-focused"])}</div></div><div class="block"><div class="label">Model comparison</div><div class="row"><button class="btn" onclick="toast('Model A preview queued')">Preview A</button><button class="btn" onclick="toast('Model B preview queued')">Preview B</button></div></div><div class="notice">The real NENE AI engine can route different scenes to different models based on motion, realism, character consistency, audio and cost.</div>`;
- if(type==="formats") extra=`<div class="block"><div class="label">Output formats</div><div class="chips">${chips(["9:16","1:1","4:5","16:9"])}</div></div><div class="block"><div class="label">Smart reframe</div><button class="btn" onclick="toast('Smart reframe enabled')">✨ Keep subject centered</button></div>`;
- if(type==="images") extra=`<div class="block"><div class="label">Image purpose</div><div class="chips">${chips(["Character reference","Product shot","Storyboard","Background","Thumbnail","Poster"])}</div></div><div class="block"><div class="label">Style</div><div class="chips">${chips(["Photorealistic","Cinematic","3D","Illustration","Editorial","Anime"])}</div></div>`;
- if(type==="enhance") extra=`<div class="block"><div class="label">Enhancement</div><div class="chips">${chips(["Upscale","Extend scene","Remove background","Clean audio","Improve detail","Stabilize"])}</div></div><div class="notice">Final resolution should always reflect what the selected generation model actually supports.</div>`;
- if(type==="brand") extra=`<div class="block"><div class="label">Logo</div><button class="btn" onclick="toast('Logo upload workflow ready')">＋ Upload logo</button></div><div class="block"><div class="label">Brand colors</div><div class="chips">${chips(["Black","Gold","Cream","Custom"])}</div></div><div class="block"><div class="label">Typography</div><div class="chips">${chips(["Premium","Modern","Bold","Editorial"])}</div></div><div class="notice"><b>${brandKit.name}</b><br>${brandKit.colors}<br>${brandKit.font}</div>`;
- if(type==="privacy") extra=`<div class="list">${toggleRow("Save creation history","saveHistory")} ${toggleRow("Personalized recommendations","personalization")} ${toggleRow("Analytics","analytics")} ${toggleRow("AI-generated content disclosure","aiDisclosure")}</div><div class="notice">The production app should include clear data retention, deletion and export controls.</div>`;
- if(type==="safety") extra=`<div class="list">${toggleRow("AI-content disclosure","aiDisclosure")}<div class="notice"><b>Safety checks planned</b><br>Consent and likeness protection · harmful-content moderation · impersonation safeguards · copyright risk signals · abuse reporting · generation audit trail.</div></div>`;
- if(type==="account") extra=`<div class="list"><button class="btn" onclick="toast('Secure sign-in will be connected in the real app')">🔐 Sign-in & sessions</button><button class="btn" onclick="toast('Recovery flow will be connected later')">↩ Account recovery</button><button class="btn" onclick="toast('Account deletion flow will require confirmation')">🗑️ Delete account</button></div>`;
-
- screen.innerHTML=`<main>
- <div class="toolhead"><button class="back" onclick="renderCreateHub()">‹</button><div><div class="eyebrow">${d[0]} NENE AI</div><h1 style="font-size:28px">${d[1]}</h1></div></div>
- <p class="subtitle">${d[2]}</p>
- ${extra}
- <div class="block"><div class="label">Your input</div><textarea id="featurePrompt" placeholder="${d[3]}"></textarea></div>
- <div class="row"><button class="btn" onclick="renderCreateHub()">Cancel</button>${type==="director" ? '<button class="btn gold" disabled aria-disabled="true">AI planning unavailable</button>' : `<button class="btn gold" onclick="runFeature('${type}')">✨ Build in prototype</button>`}</div>
- <div class="notice" style="margin-top:12px">Prototype mode: this screen maps the real product experience. Actual AI generation, voice, payments, storage and publishing will be connected later.</div>
- </main>`;
+ toast('This tool could not open. Please reopen NENE AI and try again.');
 }
 
 function openStudioAvailability(type){
@@ -488,7 +445,7 @@ function runFeature(type){
  }
  if(type==="script"){if(window.neneOpenScriptWriter)return window.neneOpenScriptWriter();toast('AI Script Writer could not load. Refresh the app.');return;}
  if(type==="editor"){window.neneOpenVideoEditor?.();return;}
- toast("Prototype workflow saved");
+ toast("Draft saved");
 }
 
 function chips(arr){
@@ -814,7 +771,7 @@ window.generate = async function generate(type) {
       neneCreditsCharged = true;
     }
     if (typeof updateCredits === 'function') updateCredits();
-    alert('This workflow is still in prototype mode. Text → Video and Image → Video are the first real engines connected.');
+    alert('This tool is unavailable. Please reopen NENE AI and try again.');
     return;
   }
 
@@ -1191,7 +1148,7 @@ if ('serviceWorker' in navigator) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <script src="./auth-config.js?v=53"></script>
 <script src="./account-setup.js?v=50"></script>
-<script src="./profile.js?v=56"></script>
+<script src="./profile.js?v=57"></script>
 <script src="./characters.js?v=50"></script>
 <script src="./script-writer.js?v=50"></script>
 <script src="./editor-model.js?v=50"></script>
@@ -1200,7 +1157,7 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-media.js?v=51"></script>
 <script src="./editor-billing.js?v=50"></script>
 <script src="./video-editor.js?v=60"></script>
-<script src="./auth.js?v=52"></script>
+<script src="./auth.js?v=53"></script>
 <script src="./studio-ui.js?v=51"></script>
 <script src="./director.js?v=51"></script>
 <script src="./paid-access.js?v=54"></script>
@@ -1215,7 +1172,7 @@ if ('serviceWorker' in navigator) {
 <script src="./photo-design.js?v=5"></script>
 <script src="./lip-sync.js?v=1"></script>
 <script src="./translate-subtitles.js?v=3"></script>
-<script src="./layout.js?v=61"></script>
+<script src="./layout.js?v=62"></script>
 </body>
 </html>
 
