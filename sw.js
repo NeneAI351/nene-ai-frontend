@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v82';
+const CACHE = 'nene-ai-shell-v83';
 
 const SHELL = [
   './',
