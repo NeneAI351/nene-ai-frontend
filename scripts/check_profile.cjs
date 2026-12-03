@@ -21,7 +21,7 @@ w.fetch=async(url,options={})=>{
 };
 const click=async a=>{const el=w.document.querySelector(`[data-profile-action="${a}"]`);assert.ok(el,'Missing '+a);await el.onclick();};
 (async()=>{
- await w.renderProfile();assert.equal(w.document.querySelectorAll('.profile-shortcut').length,4);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.match(w.document.querySelector('.profile-groups').textContent,/Coming soon/);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
+ await w.renderProfile();assert.equal(w.document.querySelectorAll('.profile-shortcut').length,4);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.doesNotMatch(w.document.querySelector('.profile-groups').textContent,/coming soon/i);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
  for(const a of ['create','jobs','credits']){await click(a);assert.equal(route,a);}
  assert.equal(w.document.querySelector('[data-profile-action="teams"]'),null);
  for(const a of ['safety','disclosure','rights','languages','usage','account','privacy','export']){await click(a);assert.ok(w.document.querySelector('#modal').textContent.trim());await click('close');}
