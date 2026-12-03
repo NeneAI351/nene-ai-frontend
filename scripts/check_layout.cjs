@@ -39,6 +39,27 @@ track.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancel
 pages[2].querySelector('[data-studio-tool="formats"]').click();assert.equal(routed,'formats');
 pages[2].querySelector('[data-studio-tool="photo-design"]').click();assert.equal(routed,'photo-design');
 w.neneOpenStudio();assert.equal(w.document.querySelectorAll('.studio-all-grid [data-studio-tool]').length,10);
+
+// Render the Studio grid with production styles in Chrome on the hosted runner.
+if (process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux') {
+ const path = require('node:path');
+ const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'studio-'));
+ try {
+  const styles = [...w.document.querySelectorAll('style,link[rel=stylesheet]')].map(el =>
+   el.tagName==='STYLE' ? el.textContent : fs.readFileSync(el.getAttribute('href').split('?')[0],'utf8')
+  ).join('\n');
+  const grid = w.document.querySelector('.studio-all-grid').outerHTML;
+  const file = path.join(dir,'grid.html');
+  fs.writeFileSync(file, '<!doctype html><style>'+styles+'</style>'+[360,412].map(width=>
+   '<div style="width:'+width+'px;padding:16px;box-sizing:border-box">'+grid+'</div>'
+  ).join('')+'<script>document.body.dataset.fit=[...document.querySelectorAll(".studio-all-grid, .tool-mini")].every(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1)</script>');
+  const out = require('node:child_process').execFileSync('google-chrome',
+   ['--headless','--no-sandbox','--disable-gpu','--user-data-dir='+path.join(dir,'profile'),'--dump-dom','file://'+file],
+   {encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
+  assert.ok(out.includes('data-fit="true"'),'Studio cards must fit at phone widths');
+ } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+}
+
 w.document.querySelector('[data-studio-tool="voice"]').click();assert.equal(routed,'voice');
 w.document.querySelector('[aria-label="Back to Home"]').click();assert.equal(w.document.querySelectorAll('.studio-page').length,3);
 w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').length,3,'Create also uses the compact Studio section');
