@@ -57,10 +57,10 @@
     const summary = document.getElementById("neneAuthSummary");
     if (summary) {
       summary.textContent = user
-        ? "Signed in as " + (user.email || "NENE AI user") + ". Your account is verified by the identity provider."
+        ? "Signed in as " + (user.email || "NENE AI user") + "."
         : configured()
           ? "You are not signed in. Sign in to connect your NENE AI account."
-          : "Secure sign-in is being prepared. Account creation is unavailable until NENE AI authentication is configured.";
+          : "Sign-in is unavailable. Please reopen NENE AI and try again.";
     }
     const accountName = document.getElementById("neneAuthAccountName");
     if (accountName) accountName.textContent = user?.email || "Not signed in";
@@ -109,7 +109,6 @@
       showModal(
         '<div class="eyebrow">NENE AI account</div><h2>Your account</h2>' +
         '<p class="subtitle">Signed in as <span id="neneAuthModalEmail"></span></p>' +
-        '<div class="notice">Your identity is verified by the configured authentication provider. Account data and credits still require server-side authorization; browser storage is not proof of payment.</div>' +
         '<div class="list" style="margin-top:12px"><button class="btn" onclick="neneOpenAccountAgreement()">Account setup &amp; terms</button><button class="btn" onclick="neneSignOut()">Sign out</button><button class="btn gold" onclick="closeModal()">Close</button></div>'
       );
       const email = document.getElementById("neneAuthModalEmail");
@@ -120,9 +119,8 @@
     if (!configured()) {
       showModal(
         '<div class="eyebrow">Secure account</div>' +
-        '<h2>Sign-in setup is not finished</h2>' +
-        '<p class="subtitle">NENE AI has not been connected to its official authentication project yet. For your protection, this form will not collect your password until the project is configured.</p>' +
-        '<div class="notice">Next: configure the NENE AI Supabase project, add its public project URL and publishable key to auth-config.js, configure verified backend authentication, then test sign-in and account recovery.</div>' +
+        '<h2>Sign-in is unavailable</h2>' +
+        '<p class="subtitle">Please reopen NENE AI and try again. Your password has not been collected.</p>' +
         '<button class="btn gold" style="margin-top:12px" onclick="closeModal()">Close</button>'
       );
       return;

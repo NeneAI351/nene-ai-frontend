@@ -21,9 +21,10 @@ w.fetch=async(url,options={})=>{
 };
 const click=async a=>{const el=w.document.querySelector(`[data-profile-action="${a}"]`);assert.ok(el,'Missing '+a);await el.onclick();};
 (async()=>{
- await w.renderProfile();assert.equal(w.document.querySelectorAll('.profile-shortcut').length,4);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.match(w.document.querySelector('.profile-groups').textContent,/Coming soon/);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
+ await w.renderProfile();assert.equal(w.document.querySelectorAll('.profile-shortcut').length,4);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.doesNotMatch(w.document.querySelector('.profile-groups').textContent,/coming soon/i);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
  for(const a of ['create','jobs','credits']){await click(a);assert.equal(route,a);}
- for(const a of ['safety','disclosure','rights','languages','teams','usage','account','privacy','export']){await click(a);assert.ok(w.document.querySelector('#modal').textContent.trim());await click('close');}
+ assert.equal(w.document.querySelector('[data-profile-action="teams"]'),null);
+ for(const a of ['safety','disclosure','rights','languages','usage','account','privacy','export']){await click(a);assert.ok(w.document.querySelector('#modal').textContent.trim());await click('close');}
  await click('recovery');assert.equal(route,'jobs');
  await click('problem');let f=w.document.getElementById('profileForm');f.elements.message.value='<img onerror=evil()> Broken download';await f.onsubmit(new w.Event('submit',{cancelable:true}));assert.match(w.document.getElementById('modal').textContent,/Report received/);await click('close');
  assert.equal(JSON.parse(w.localStorage.getItem('nene_profile_v1:alice')).reports[0].kind,'problem');

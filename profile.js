@@ -38,7 +38,7 @@
  const icons={create:'M12 5v14M5 12h14',characters:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 8v6M17 11h6',jobs:'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',brand:'M20 13l-7 7L3 10V3h7zM7 7h.01',account:'M20 21a8 8 0 0 0-16 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8',privacy:'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11',help:'M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 18h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',legal:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'};
  const icon=key=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]||icons.help}"/></svg>`;
  const groups=[
- ['account','Account','Sign-in, preferences and workspace',[['Account & security','account'],['Languages & localization','languages','English · More coming soon'],['Teams & collaboration','teams','Coming soon'],['Export & publishing','export','Downloads · Auto publishing coming soon']]],
+ ['account','Account','Sign-in, preferences and workspace',[['Account & security','account'],['Languages & localization','languages','English'],['Downloads','export','My Creations']]],
  ['privacy','Privacy & Safety','Your data, content and rights',[['Privacy Center','privacy'],['Delete account & data','deleteAccount'],['Safety & content controls','safety'],['AI content disclosure','disclosure'],['Rights & commercial use','rights'],['Report abuse','abuse']]],
  ['help','Help & Feedback','Get guidance and share your ideas',[['Your reports','reports'],['Rate NENE AI','rating'],['Report a problem','problem'],['Suggest a feature','suggestion'],['Failed generation & credit recovery','recovery'],['Usage & fair use','usage']]],
  ['legal','Legal','Policies and service terms',[['Privacy notice','policy'],['Terms of Service','terms'],['Paid credits & refund policy','credits']]]
@@ -107,13 +107,13 @@
   if(action==='clearDrafts'){if(!await authenticated())return;modal('Clear local profile drafts?','This clears this browser’s cached profile and report drafts. Your synced profile will be restored when you open Profile again. It does not delete your account, server data, credits or videos. Download a copy first if needed.',button('Download local profile data','downloadData')+button('Confirm clear drafts','confirmClear'));return;}
   if(action==='confirmClear'){if(!await authenticated())return;try{localStorage.removeItem(key());closeModal();toast('Local profile drafts cleared.');window.renderProfile();}catch(_){toast('Could not clear local drafts.');}return;}
   if(['downloadData','downloadBrand','downloadReports'].includes(action)){if(!await authenticated())return;const data=read();download(action==='downloadBrand'?(data.brand||{}):action==='downloadReports'?(data.reports||[]):data,'nene-'+action+'.json');return;}
-  if(action==='export'){modal('Export & Publishing','Open My Creations to view available outputs and their download controls. Automated social publishing and scheduled posting are not connected.',button('Open My Creations','creations'));return;}
+  if(action==='export'){modal('Downloads','Choose a finished video or photo in My Creations to download it.',button('Open My Creations','creations'));return;}
   if(action==='creations'){closeModal();window.renderCreations();return;}
   const info={
    safety:['Safety & Content Controls','Only upload assets you own or have permission to use. Obtain consent for likeness and voice use. Do not create abusive, unlawful or impersonating content. Provider safety checks cannot be disabled here.'],
    disclosure:['AI Content Disclosure','Clearly label AI-generated content when publishing where required by the destination platform or applicable rules. NENE AI does not currently verify provenance metadata or automatically publish disclosure labels.'],
    rights:['Rights & Commercial Use','You must have rights to uploaded images, music, brands and voices. Output rights depend on the provider and the assets used; a paid credit purchase is not a guarantee of copyright or commercial clearance. Review the terms before commercial use.'],
-   languages:['Languages & Localization','The interface is currently English. Translation and dubbing services are not connected, so this control cannot yet translate the interface or produce dubbed audio.'],
+   languages:['Languages & Localization','NENE AI menus are in English. To translate a script or subtitles, open Translate & Dub in AI Studio.'],
    teams:['Teams & Collaboration','Team invitations and shared editing are not connected. Your account does not grant anyone else access. Never share your password to collaborate.'],
    usage:['Usage & Fair Use','Generation requires paid credits and a server-approved price. Requests may be rate limited or queued. Retrying a request does not create a new paid job when the original request is still being resolved. See Generation Center before submitting again.']
   };

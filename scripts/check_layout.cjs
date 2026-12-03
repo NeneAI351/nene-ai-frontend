@@ -11,7 +11,7 @@ w.localStorage.setItem('nene_ai_projects_v1',JSON.stringify(projects));
 const inline=[...w.document.querySelectorAll('script:not([src])')].map(t=>t.textContent).join('\n');w.eval(inline+'\nprojects='+JSON.stringify(projects)+';renderHome();');w.eval(source);
 assert.equal(w.document.querySelector('.hero .studio-shortcut'),null,'Welcome section does not repeat the Studio shortcut');
 assert.ok(w.document.querySelector('.hero').textContent.includes('Create videos, stories and ads in one place.'),'Welcome description stays visible');
-assert.ok([...w.document.querySelectorAll('button')].some(button=>button.textContent.includes('View all 13 tools')),'The dedicated Studio section retains its discovery control');
+assert.ok([...w.document.querySelectorAll('button')].some(button=>button.textContent.includes('View all 10 tools')),'The dedicated Studio section retains its discovery control');
 assert.equal(w.document.getElementById('neneProductCompleteness'),null,'No prototype control panel below the app');
 assert.equal(w.document.getElementById('neneBackendPanel'),null,'No developer connection form in the customer page');
 assert.equal(w.document.querySelectorAll('.recent-projects .creation').length,2,'Home shows two recent projects');
@@ -21,8 +21,8 @@ let selectedProject;w.openProject=id=>{selectedProject=id;};w.document.querySele
 let routed;w.openFeature=key=>{routed=key;};
 const track=w.document.querySelector('.studio-track');
 const pages=[...track.querySelectorAll('.studio-page')];
-assert.deepEqual(pages.map(page=>page.querySelectorAll('[data-studio-tool]').length),[4,4,4,1]);
-assert.equal(new Set([...track.querySelectorAll('[data-studio-tool]')].map(x=>x.dataset.studioTool)).size,13);
+assert.deepEqual(pages.map(page=>page.querySelectorAll('[data-studio-tool]').length),[4,4,2]);
+assert.equal(new Set([...track.querySelectorAll('[data-studio-tool]')].map(x=>x.dataset.studioTool)).size,10);
 assert.ok(track.getAttribute('aria-label').includes('Swipe'));
 Object.defineProperty(track,'clientWidth',{value:360});
 track.scrollTo=({left})=>{track.scrollLeft=left;track.dispatchEvent(new w.Event('scroll'));};
@@ -30,18 +30,39 @@ const controls=w.document.querySelector('.studio-controls');
 const previous=controls.querySelector('[aria-label="Previous AI Studio page"]');
 const next=controls.querySelector('[aria-label="Next AI Studio page"]');
 assert.equal(previous.disabled,true);next.click();
-assert.equal(controls.querySelector('.studio-page-status').textContent,'2 / 4');
-assert.equal(previous.disabled,false);next.click();assert.equal(next.disabled,false);
-assert.equal(controls.querySelector('.studio-page-status').textContent,'3 / 4');
-controls.querySelector('[aria-label="Show AI Studio page 1 of 4"]').click();assert.equal(previous.disabled,true);
-track.scrollLeft=348;track.dispatchEvent(new w.Event('scroll'));assert.equal(controls.querySelector('.studio-page-status').textContent,'2 / 4','Native swiping updates the indicator');
+assert.equal(controls.querySelector('.studio-page-status').textContent,'2 / 3');
+assert.equal(previous.disabled,false);next.click();assert.equal(next.disabled,true);
+assert.equal(controls.querySelector('.studio-page-status').textContent,'3 / 3');
+controls.querySelector('[aria-label="Show AI Studio page 1 of 3"]').click();assert.equal(previous.disabled,true);
+track.scrollLeft=348;track.dispatchEvent(new w.Event('scroll'));assert.equal(controls.querySelector('.studio-page-status').textContent,'2 / 3','Native swiping updates the indicator');
 track.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(next.disabled,true,'Keyboard can reach the final page');
-pages[2].querySelector('[data-studio-tool="enhance"]').click();assert.equal(routed,'enhance');
-pages[3].querySelector('[data-studio-tool="photo-design"]').click();assert.equal(routed,'photo-design');
-w.neneOpenStudio();assert.equal(w.document.querySelectorAll('.studio-all-grid [data-studio-tool]').length,13);
+pages[2].querySelector('[data-studio-tool="formats"]').click();assert.equal(routed,'formats');
+pages[2].querySelector('[data-studio-tool="photo-design"]').click();assert.equal(routed,'photo-design');
+w.neneOpenStudio();assert.equal(w.document.querySelectorAll('.studio-all-grid [data-studio-tool]').length,10);
+
+// Render the Studio grid with production styles in Chrome on the hosted runner.
+if (process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux') {
+ const path = require('node:path');
+ const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(),'studio-'));
+ try {
+  const styles = [...w.document.querySelectorAll('style,link[rel=stylesheet]')].map(el =>
+   el.tagName==='STYLE' ? el.textContent : fs.readFileSync(el.getAttribute('href').split('?')[0],'utf8')
+  ).join('\n');
+  const grid = w.document.querySelector('.studio-all-grid').outerHTML;
+  const file = path.join(dir,'grid.html');
+  fs.writeFileSync(file, '<!doctype html><style>'+styles+'</style>'+[360,412].map(width=>
+   '<div style="width:'+width+'px;padding:16px;box-sizing:border-box">'+grid+'</div>'
+  ).join('')+'<script>document.body.dataset.fit=[...document.querySelectorAll(".studio-all-grid, .tool-mini")].every(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1)</script>');
+  const out = require('node:child_process').execFileSync('google-chrome',
+   ['--headless','--no-sandbox','--disable-gpu','--user-data-dir='+path.join(dir,'profile'),'--dump-dom','file://'+file],
+   {encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
+  assert.ok(out.includes('data-fit="true"'),'Studio cards must fit at phone widths');
+ } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+}
+
 w.document.querySelector('[data-studio-tool="voice"]').click();assert.equal(routed,'voice');
-w.document.querySelector('[aria-label="Back to Home"]').click();assert.equal(w.document.querySelectorAll('.studio-page').length,4);
-w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').length,4,'Create also uses the compact Studio section');
+w.document.querySelector('[aria-label="Back to Home"]').click();assert.equal(w.document.querySelectorAll('.studio-page').length,3);
+w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').length,3,'Create also uses the compact Studio section');
 (async()=>{
  let entered=0,exited=0;
  w.document.documentElement.requestFullscreen=async()=>{entered++;Object.defineProperty(w.document,'fullscreenElement',{configurable:true,value:w.document.documentElement});};
@@ -52,5 +73,5 @@ w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').len
  let hint;w.toast=message=>{hint=message;};w.document.documentElement.requestFullscreen=async()=>{throw new Error('unsupported');};
  await button.onclick();assert.match(hint,/home screen/,'Unsupported fullscreen offers a safe fallback');
  dom.window.close();
- console.log('Layout verified: up to four tools per swipe page, all thirteen reachable, native-scroll indicators, arrows/dots/keyboard, tool routing, recent projects, safe text and fullscreen toggle/fallback.');
+ console.log('Layout verified: up to four tools per swipe page, all ten reachable, native-scroll indicators, arrows/dots/keyboard, tool routing, recent projects, safe text and fullscreen toggle/fallback.');
 })().catch(error=>{console.error(error);process.exit(1);});
