@@ -131,8 +131,8 @@
     selection.hidden = true;
     const start = element('input'), length = element('input');
     for (const input of [start, length]) {input.type = 'number'; input.step = '0.01';}
-    start.min = '0'; start.max = '118'; start.value = '0';
-    length.min = '2'; length.max = '5'; length.value = '5';
+    start.min = '0'; start.max = '115'; start.value = '0';
+    length.min = '5'; length.max = '30'; length.value = '5';
     selection.append(field('Start time (seconds)', start), field('Seconds to edit', length),
       button('Go to start time', () => {preview.currentTime = Number(start.value);}));
     let previewUrl;
@@ -155,11 +155,11 @@
       start.value = '0';
     };
     preview.onloadedmetadata = () => {
-      if (preview.duration > 120 || preview.duration < 2) {
-        status.textContent = 'Choose a video between 2 seconds and 2 minutes.';
+      if (preview.duration > 120 || preview.duration < 5) {
+        status.textContent = 'Choose a video between 5 seconds and 2 minutes.';
       } else {
         selection.hidden = preview.duration <= 5;
-        status.textContent = selection.hidden ? 'Describe the change you want.' : 'Choose the 2–5 seconds you want edited.';
+        status.textContent = selection.hidden ? 'Describe the change you want.' : 'Choose the 5–30 seconds you want edited.';
       }
     };
     const prompt = element('textarea');
@@ -192,7 +192,7 @@
       const segment = !selection.hidden;
       const offset = Number(start.value), seconds = Number(length.value);
       if (segment && (!start.validity.valid || !length.validity.valid || !length.value ||
-          offset + seconds > preview.duration)) return render('Choose a 2–5 second segment within the video.');
+          offset + seconds > preview.duration)) return render('Choose a 5–30 second segment within the video.');
       const query = segment ? '?' + new URLSearchParams({start: start.value || '0', seconds: length.value}) : '';
       busy = true;
       render('Uploading privately and checking the price…');
@@ -206,7 +206,7 @@
         }};
         localStorage.setItem(storageKey, JSON.stringify(request));
         pending = request;
-        render('Review the total for your 720p edit. The finished video is included.');
+        render('Review the total for the selected section. The finished video is included.');
       } catch (error) {
         render(error.message);
       } finally {
