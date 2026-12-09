@@ -112,14 +112,18 @@
       }
       const d=draft(v),body=payload(v,d);v.busy=true;v.review.disabled=true;v.generate.disabled=true;
       const q=await api(v,'/api/pricing/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:body.provider,model:body.model,resolution:body.resolution,duration:body.duration})});
+      if(body.type==='text-to-video'&&body.provider==='ltx'&&body.resolution==='720p'&&body.duration===6){
+        const allowance=await api(v,'/api/tester-video-allowance').catch(()=>null);
+        if(allowance?.available===true)body.use_test_allowance=true;
+      }
       const amount=Number(q.recommended_credits);
       if(!Number.isFinite(amount)||amount<=0)throw new Error('No valid paid price is available for this video.');
       if(!alive(v))return;
       if(JSON.stringify(d)!==JSON.stringify(draft(v)))throw Error('Your settings changed. Review the current price again.');
       v.quote={draft:JSON.stringify(d),body,cost:String(q.recommended_credits)};
-      v.generate.textContent=`Generate video · ${q.recommended_credits} paid credits`;
+      v.generate.textContent=body.use_test_allowance?'Use my tester video allowance':`Generate video · ${q.recommended_credits} paid credits`;
       v.generate.disabled=!v.accepting||!v.audioSupported;
-      say(v,`${q.recommended_credits} paid credits for this video.${body.type==='audio-to-video'?' Recording: '+v.audioAsset.duration_seconds+' seconds; priced for '+body.duration+' whole seconds.':''} Credits are reserved when you submit. ${v.accepting?'Review your brief, then choose Generate video.':'Paid generation is not enabled yet; nothing has been submitted.'}`);
+      say(v,body.use_test_allowance?'Use your one sponsored test video. Your purchased credits will stay in your wallet.':`${q.recommended_credits} paid credits for this video.${body.type==='audio-to-video'?' Recording: '+v.audioAsset.duration_seconds+' seconds; priced for '+body.duration+' whole seconds.':''} Credits are reserved when you submit. ${v.accepting?'Review your brief, then choose Generate video.':'Paid generation is not enabled yet; nothing has been submitted.'}`);
     }catch(error){say(v,error.message);}finally{v.busy=false;if(alive(v)&&!v.pending)v.review.disabled=false;}
   }
   function rememberJob(v,id,title){
