@@ -121,6 +121,47 @@
     const file = element('input');
     file.type = 'file';
     file.accept = 'video/mp4,.mp4';
+    const preview = element('video');
+    preview.controls = true;
+    preview.playsInline = true;
+    preview.preload = 'metadata';
+    preview.style.maxWidth = '100%';
+    preview.hidden = true;
+    const selection = element('div');
+    selection.hidden = true;
+    const start = element('input'), length = element('input');
+    for (const input of [start, length]) {input.type = 'number'; input.step = '0.01';}
+    start.min = '0'; start.max = '118'; start.value = '0';
+    length.min = '2'; length.max = '5'; length.value = '5';
+    selection.append(field('Start time (seconds)', start), field('Seconds to edit', length),
+      button('Go to start time', () => {preview.currentTime = Number(start.value);}));
+    let previewUrl;
+    function clearPreview() {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
+      preview.removeAttribute('src');
+      preview.hidden = selection.hidden = true;
+    }
+    const observer = new MutationObserver(() => {
+      if (!root.isConnected) {clearPreview(); observer.disconnect();}
+    });
+    observer.observe(root.closest('#screen') || document.body, {childList:true, subtree:true});
+    file.onchange = () => {
+      clearPreview();
+      if (!file.files?.[0]) return;
+      previewUrl = URL.createObjectURL(file.files[0]);
+      preview.src = previewUrl;
+      preview.hidden = false;
+      start.value = '0';
+    };
+    preview.onloadedmetadata = () => {
+      if (preview.duration > 120 || preview.duration < 2) {
+        status.textContent = 'Choose a video between 2 seconds and 2 minutes.';
+      } else {
+        selection.hidden = preview.duration <= 5;
+        status.textContent = selection.hidden ? 'Describe the change you want.' : 'Choose the 2–5 seconds you want edited.';
+      }
+    };
     const prompt = element('textarea');
     prompt.maxLength = 4000;
     prompt.placeholder = 'Remove the blue bucket behind me.';
@@ -130,11 +171,11 @@
     let busy = false;
     const review = button('Upload and review price', reviewPrice);
     const confirm = button('Confirm and create', submit);
-    form.append(field('MP4 video · 2–5 seconds · up to 25 MB', file),
+    form.append(field('MP4 video · up to 2 minutes and 100 MB', file), preview, selection,
       field('Describe what to add or remove', prompt), review, confirm);
 
     function render(message) {
-      file.disabled = prompt.disabled = review.disabled = busy || Boolean(pending);
+      file.disabled = start.disabled = length.disabled = prompt.disabled = review.disabled = busy || Boolean(pending);
       cancel.hidden = !pending || Boolean(pending.submitted);
       cancel.disabled = busy;
       confirm.hidden = !pending;
@@ -147,10 +188,16 @@
       const source = file.files?.[0];
       const instruction = prompt.value.trim();
       if (!source || !instruction) return render('Choose an MP4 and describe your edit.');
+      if (source.size > 100 * 1024 * 1024) return render('Choose an MP4 up to 100 MB.');
+      const segment = !selection.hidden;
+      const offset = Number(start.value), seconds = Number(length.value);
+      if (segment && (!start.validity.valid || !length.validity.valid || !length.value ||
+          offset + seconds > preview.duration)) return render('Choose a 2–5 second segment within the video.');
+      const query = segment ? '?' + new URLSearchParams({start: start.value || '0', seconds: length.value}) : '';
       busy = true;
       render('Uploading privately and checking the price…');
       try {
-        const result = await api(owner, '/api/video-edits/sources', {
+        const result = await api(owner, '/api/video-edits/sources' + query, {
           method: 'POST', headers: {'Content-Type': 'video/mp4'}, body: source,
         });
         const request = {key: crypto.randomUUID(), body: {
@@ -180,6 +227,7 @@
         localStorage.removeItem(storageKey);
         pending = null;
         file.value = prompt.value = '';
+        clearPreview();
         render('Edit submitted. Follow its progress under AI video edits.');
         void jobs.load();
       } catch (error) {
@@ -213,7 +261,7 @@
       }
       void confirmAction();
     };
-    render(pending ? 'A saved edit request is ready to continue.' : 'Upload a short clip to review the total.');
+    render(pending ? 'A saved edit request is ready to continue.' : 'Upload a video to review the total.');
   }
 
   window.NENEVideoSceneEdit = {mount, history};
