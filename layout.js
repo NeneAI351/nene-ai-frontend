@@ -8,7 +8,8 @@
     ['🎵','Music + SFX','Import music and sound effects into your film.','audio'],
     ['💬','Captions','Add timed text and import or export SRT.','captions'],
     ['🌍','Translate & Dub','Translate a script or subtitles and create a voiceover.','translate'],
-    ['✂️','AI Video Editor','Join clips, add captions and sound, then export.','editor'],
+    ['✂️','Video Editing','Edit clips yourself.','editor'],
+    ['🎬','Video Editor','Edit with a prompt.','prompt-editor'],
     ['🏷️','Brand Kit','Save your brand name, colors, fonts and guidelines.','brand'],
     ['📐','Formats & Reframe','Reframe videos for different platforms.','formats'],
   ];
