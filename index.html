@@ -1082,7 +1082,7 @@ function renderCreations(category){
   screen.innerHTML='<main><div class="toolhead"><button type="button" class="back" aria-label="Back to My Creations" onclick="renderCreations()">‹</button><h1>'+sections[category][0]+'</h1></div><button type="button" class="btn secondary" onclick="renderCreations(\''+category+'\')">Refresh</button><div class="list" id="neneCreationCategory" aria-live="polite"></div></main>';
   const list=document.getElementById('neneCreationCategory');
   if(category==='videos'){
-   list.innerHTML='<h2>Pending generations</h2><div id="nenePendingVideos" class="list"></div><h2>Finished videos</h2><div id="neneFinishedVideos" class="list"></div>';
+   list.innerHTML='<h2>Pending generations</h2><div id="nenePendingVideos" class="list"></div><h2>Finished videos</h2><div id="neneFinishedVideos" class="list"></div><section id="neneStoppedVideos" hidden><h2>Failed or cancelled videos</h2><div class="list"></div></section>';
    window.neneLoadPendingVideos?.(document.getElementById('nenePendingVideos'));
    window.neneLoadFinishedVideos?.(document.getElementById('neneFinishedVideos'));
    const local=creations.filter(item=>item.videoUrl && !item.generationId && /^https?:\/\//i.test(item.videoUrl));
@@ -1166,7 +1166,7 @@ if ('serviceWorker' in navigator) {
 <script src="./social-content.js?v=51"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=61"></script>
+<script src="./video-studio.js?v=62"></script>
 <script src="./story-studio.js?v=61"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
