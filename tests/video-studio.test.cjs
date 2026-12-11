@@ -134,3 +134,17 @@ test('finished image videos play in My Creations and Image to Video offers Promp
  assert.ok(requests.every(({options})=>!options.method));
  s.dom.window.close();
 });
+
+test('image resolution menu routes 480p to MiniMax and reviews the six-second price before submission',async()=>{
+ const s=await setup({mode:'image',backup:true}),d=s.w.document;
+ await image(s);
+ d.getElementById('choice-resolution').click();
+ const low=[...d.querySelectorAll('[role=radio]')].find(option=>option.textContent==='480p');
+ assert.ok(low);
+ low.click();
+ await review(s);
+ const quote=JSON.parse(s.calls.find(call=>call.url.endsWith('/api/pricing/quote')).options.body);
+ assert.deepEqual(quote,{provider:'magic-hour',model:'minimax-h3',resolution:'480p',duration:6});
+ assert.equal(submissions(s).length,0);
+ s.dom.window.close();
+});

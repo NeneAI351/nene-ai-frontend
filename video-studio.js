@@ -76,6 +76,7 @@
       try{const catalog=await api(v,'/api/providers');if(!alive(v))return;if(Array.isArray(catalog.providers)){v.primaryAvailable=!catalog.providers.some(p=>p.id==='ltx'&&p.available===false);v.backupAvailable=catalog.providers.some(p=>p.id==='magic-hour'&&p.available===true);}}catch(_){}
       v.form.elements.provider.options[0].disabled=!v.primaryAvailable;
       v.backupOption.disabled=!v.backupAvailable||v.mode==='talking';
+      v.syncResolution();
       v.accepting=state.accepting_requests===true;v.audioSupported=state.generate_audio_supported===true&&(v.mode!=='talking'||state.talking_character_supported===true);say(v,v.accepting?'Choose your options, then review the price.':'Video creation is temporarily unavailable. Your work has not been submitted and no credits were charged.');
       v.pending=read(v,'pending',null);
       if(v.pending?.payload && v.pending?.key && v.pending?.draft){
@@ -453,6 +454,27 @@
     const providerBlock=el('div',undefined,'block'),providerLabel=el('label','Video engine','label'),provider=el('select');provider.name='provider';provider.id='video-provider';providerLabel.htmlFor=provider.id;
     const primary=el('option','LTX · Primary');primary.value='ltx';v.backupOption=el('option','Magic Hour · MiniMax H3 backup');v.backupOption.value='magic-hour';v.backupOption.disabled=true;provider.append(primary,v.backupOption);
     providerBlock.append(providerLabel,provider);providerBlock.hidden=true;v.form.append(providerBlock);
+    const resolution=v.form.elements.resolution;
+    v.syncResolution=()=>{
+      const low=resolution.querySelector('option[value="480p"]');
+      const supported=mode==='image' && v.backupAvailable && !v.backupOption.disabled;
+      if(supported && !low){
+        const previous=resolution.value;
+        resolution.prepend(new Option('480p','480p'));
+        resolution.value=previous;
+      }else if(!supported && low){
+        low.remove();
+        const button=v.form.querySelector('[data-choice-for="resolution"]');
+        button.textContent=resolution.value;
+        button.setAttribute('aria-label','Resolution: '+resolution.value);
+      }
+    };
+    resolution.addEventListener('change',()=>{
+      if(resolution.value==='480p' && !v.pending && provider.value!=='magic-hour'){
+        provider.value='magic-hour';
+        v.updateProvider();
+      }
+    });
     v.updateProvider=()=>{const ratio=v.form.elements.ratio;const values=mode==='image'&&provider.value==='magic-hour'?['source']:['16:9','9:16','1:1'];const previous=ratio.value;ratio.replaceChildren();for(const value of values){const option=el('option',displayValue('ratio',value));option.value=value;ratio.append(option);}if(values.includes(previous))ratio.value=previous;const button=v.form.querySelector('[data-choice-for="ratio"]');button.textContent=displayValue('ratio',ratio.value);};
     provider.addEventListener('change',()=>{if(v.pending)return;v.updateProvider();v.quote=null;v.generate.disabled=true;v.generate.textContent='Review price before generating';say(v,'Review the updated price before generating.');});
     const soundBlock=el('div',undefined,'block'),soundLabel=el('label','Sound description (optional)','label'),sound=el('input');sound.name='sound';sound.id='video-sound';sound.className='field';sound.maxLength=500;sound.placeholder='e.g. birdsong, flowing water, soft wind';soundLabel.htmlFor=sound.id;soundBlock.append(soundLabel,sound,el('small','AI sound follows the scene and your description. Specific dialogue, music or voices are not guaranteed.','subtitle'));v.form.append(soundBlock);v.form.elements.audio.addEventListener('change',()=>{sound.disabled=v.form.elements.audio.value==='Silent';});
@@ -490,7 +512,7 @@
   window.addEventListener('nene-auth-changed',()=>{
     window.neneLoadFinishedVideos(document.getElementById('neneFinishedVideos'));
     const v=active;if(!v||!alive(v))return;
-    document.querySelectorAll('.video-choice-overlay').forEach(e=>e.remove());clearTimeout(v.timer);v.owner=null;v.quote=null;v.pending=null;v.accepting=false;v.selected=null;v.output.replaceChildren();v.refresh.hidden=true;v.form.reset();v.backupAvailable=false;v.backupOption.disabled=true;v.form.elements.provider.options[0].disabled=false;v.updateProvider();v.updateSpeechUI?.();v.imageData=null;v.sourceImageId=null;v.audioData=null;v.audioAsset=null;v.approvedSpeech=null;v.speechQuote=null;v.speechSelected=null;clearTimeout(v.speechTimer);if(v.voiceOutput)v.voiceOutput.replaceChildren();if(v.voiceJobs)v.voiceJobs.replaceChildren();if(v.voiceGenerate)v.voiceGenerate.disabled=true;if(v.audioFile)v.audioFile.value='';if(v.preview){v.preview.removeAttribute('src');v.preview.style.display='none';}for(const button of v.form.querySelectorAll('[data-choice-for]'))button.textContent=displayValue(button.dataset.choiceFor,v.form.elements[button.dataset.choiceFor].value);lock(v,false);v.generate.disabled=true;
+    document.querySelectorAll('.video-choice-overlay').forEach(e=>e.remove());clearTimeout(v.timer);v.owner=null;v.quote=null;v.pending=null;v.accepting=false;v.selected=null;v.output.replaceChildren();v.refresh.hidden=true;v.form.reset();v.backupAvailable=false;v.backupOption.disabled=true;v.form.elements.provider.options[0].disabled=false;v.syncResolution();v.updateProvider();v.updateSpeechUI?.();v.imageData=null;v.sourceImageId=null;v.audioData=null;v.audioAsset=null;v.approvedSpeech=null;v.speechQuote=null;v.speechSelected=null;clearTimeout(v.speechTimer);if(v.voiceOutput)v.voiceOutput.replaceChildren();if(v.voiceJobs)v.voiceJobs.replaceChildren();if(v.voiceGenerate)v.voiceGenerate.disabled=true;if(v.audioFile)v.audioFile.value='';if(v.preview){v.preview.removeAttribute('src');v.preview.style.display='none';}for(const button of v.form.querySelectorAll('[data-choice-for]'))button.textContent=displayValue(button.dataset.choiceFor,v.form.elements[button.dataset.choiceFor].value);lock(v,false);v.generate.disabled=true;
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
