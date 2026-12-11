@@ -179,3 +179,16 @@ test('Videos updates a queued card and refreshes finished videos on completion',
  assert.equal(loaded,finished);assert.equal(root.querySelector('article'),null);
  s.dom.window.close();
 });
+
+test('failed video leaves Pending and remains visible under Failed or cancelled videos',async()=>{
+ const s=await setup(),d=s.w.document,root=d.createElement('div'),stopped=d.createElement('section');
+ stopped.id='neneStoppedVideos';stopped.hidden=true;stopped.innerHTML='<div class="list"></div>';
+ d.body.append(root,stopped);
+ s.w.localStorage.setItem('nene_video_image_jobs_v1:'+USER,JSON.stringify([{id:JOB,title:'Bird in flight'}]));
+ s.w.fetch=async()=>({ok:true,json:async()=>({generation:{status:'failed'}})});
+ await s.w.neneLoadPendingVideos(root);
+ assert.match(root.textContent,/No pending videos/);
+ assert.equal(stopped.hidden,false);
+ assert.match(stopped.textContent,/Bird in flight.*Video creation failed/);
+ s.dom.window.close();
+});
