@@ -143,7 +143,7 @@ window.NENEBackend={
 <div class="app">
 <header>
   <div class="brand-lockup"><img class="brand-mark" src="./brand-mark.svg?v=50" alt=""><div><div class="logo">NENE AI</div><div class="tag">Create. Imagine. Bring it to life.</div></div></div>
-  <a class="credits" href="./credits.html" aria-label="Buy credits and view your paid credit balance">Buy credits<br><b id="credits">0</b></a>
+  <a class="credits" href="./credits.html" aria-label="Buy credits and view your video credit balance">Buy credits<br><b id="credits">0</b></a>
   <button id="neneAuthHeaderButton" class="auth-header-btn" onclick="neneOpenAuth()">Sign in</button>
   <button id="neneFullscreenButton" class="fullscreen-button" type="button" aria-label="Enter full screen" title="Full screen">⛶</button>
   <img id="avatar" class="avatar" alt="NENE AI profile" title="NENE AI profile">
@@ -350,7 +350,7 @@ function renderHome(){
  setNav('home');
  screen.innerHTML=`<main>
  <section class="hero"><div class="hero-row"><img src="${avatarData}"><div><div class="eyebrow">Welcome to NENE AI</div><h1>Create. Imagine. Bring it to life.</h1><div class="subtitle">Create videos, stories and ads in one place.</div></div></div></section>
- <div class="kpi"><div class="notice"><b id="homePaidBalance">${Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET.toLocaleString():'—'}</b><br>paid credits</div><button class="notice btn" type="button" onclick="document.querySelector('[data-nav=creations]').click()"><b>My Creations</b><br>View your videos and projects</button></div>
+ <div class="kpi"><div class="notice"><b id="homePaidBalance">${Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET.toLocaleString():'—'}</b><br>video credits</div><button class="notice btn" type="button" onclick="document.querySelector('[data-nav=creations]').click()"><b>My Creations</b><br>View your videos and projects</button></div>
  <div class="section-title">What do you want to create?</div>
  <div class="grid">
   ${toolCard("🎬","Text → Video","Turn a prompt into a video.","text")}
@@ -1149,7 +1149,7 @@ if ('serviceWorker' in navigator) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
 <script src="./auth-config.js?v=53"></script>
 <script src="./account-setup.js?v=50"></script>
-<script src="./profile.js?v=57"></script>
+<script src="./profile.js?v=58"></script>
 <script src="./characters.js?v=50"></script>
 <script src="./script-writer.js?v=50"></script>
 <script src="./editor-model.js?v=50"></script>
@@ -1161,7 +1161,7 @@ if ('serviceWorker' in navigator) {
 <script src="./auth.js?v=53"></script>
 <script src="./studio-ui.js?v=51"></script>
 <script src="./director.js?v=51"></script>
-<script src="./paid-access.js?v=54"></script>
+<script src="./paid-access.js?v=55"></script>
 <script src="./ad-studio.js?v=53"></script>
 <script src="./social-content.js?v=51"></script>
 <script src="./prompt-assist.js?v=50"></script>
