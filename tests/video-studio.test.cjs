@@ -148,3 +148,34 @@ test('image resolution menu routes 480p to MiniMax and reviews the six-second pr
  assert.equal(submissions(s).length,0);
  s.dom.window.close();
 });
+
+test('accepted video shows progress and links straight to Videos without resubmitting',async()=>{
+ const s=await setup(),d=s.w.document,original=s.w.fetch;
+ s.w.fetch=async(url,options)=>url.endsWith('/api/generations/'+JOB)
+   ?{ok:true,json:async()=>({generation:{status:'processing'}})}:original(url,options);
+ let destination;s.w.renderCreations=category=>{destination=category;};
+ await review(s);
+ d.getElementById('video-generate').click();await settle();
+ assert.match(d.getElementById('video-message').textContent,/Creating your video.*My Creations → Videos/);
+ [...d.querySelectorAll('button')].find(button=>button.textContent==='Track video in My Creations').click();
+ assert.equal(destination,'videos');assert.equal(submissions(s).length,1);
+ s.dom.window.close();
+});
+
+test('Videos updates a queued card and refreshes finished videos on completion',async()=>{
+ const s=await setup(),d=s.w.document,root=d.createElement('div'),finished=d.createElement('div');
+ finished.id='neneFinishedVideos';d.body.append(root,finished);
+ s.w.localStorage.setItem('nene_video_image_jobs_v1:'+USER,JSON.stringify([{id:JOB,title:'Bird in flight'}]));
+ let status='queued',next,loaded;
+ const schedule=s.w.setTimeout.bind(s.w);
+ s.w.setTimeout=(fn,ms,...args)=>ms===10000?(next=fn,1):schedule(fn,ms,...args);
+ s.w.fetch=async()=>({ok:true,json:async()=>({generation:{status}})});
+ s.w.neneLoadFinishedVideos=async target=>{loaded=target;};
+ await s.w.neneLoadPendingVideos(root);
+ assert.match(root.textContent,/Queued/);
+ status='processing';await next();
+ assert.match(root.textContent,/Creating your video/);
+ status='succeeded';await next();
+ assert.equal(loaded,finished);assert.equal(root.querySelector('article'),null);
+ s.dom.window.close();
+});

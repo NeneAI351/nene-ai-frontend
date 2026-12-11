@@ -141,18 +141,21 @@
         // after a page reload. Never persist tokens or signed video URLs.
       }
       if(['image','talking'].includes(v.mode)&&!v.pending.payload.source_image_id){
+        say(v,'Uploading your image…');
         const uploaded=await api(v,'/api/image-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_uri:v.imageData})});
         if(uploaded.private!==true||!UUID.test(uploaded.source_image_id))throw new Error('A private image upload could not be confirmed. No video was submitted.');
         v.sourceImageId=uploaded.source_image_id;v.pending.payload.source_image_id=uploaded.source_image_id;
       }
       write(v,'pending',v.pending);
       requestStarted=true;
-      say(v,'Submitting your paid video once…');
+      say(v,'Submitting your video…');
       const result=await api(v,'/api/generations',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.pending.key},body:JSON.stringify(v.pending.payload)});
       if(!alive(v))return;
       rememberJob(v,result.generation_id,v.pending.draft.idea.slice(0,100));
       localStorage.removeItem(storageKey(v,'pending'));v.pending=null;v.quote=null;
       v.generate.textContent='Review price before creating another video';restoreLatestVideo(v);
+      say(v,'Video submitted. Follow its progress in My Creations → Videos.');
+      v.message.scrollIntoView?.({block:'center'});
       await poll(v,result.generation_id,0);
       try{await window.neneRefreshPaidWallet?.();}catch(_){}
     }catch(error){
@@ -195,22 +198,25 @@
     v.output.append(video,download);
     const report=el('button','Report AI content','btn');report.type='button';report.onclick=()=>window.neneOpenOutputReport?.({kind:'video',id,owner:v.owner});v.output.append(report);
   }
+  function videoProgress(status){
+    return ['queued','pending'].includes(status)?'Queued. Your video is waiting to start.':'Creating your video…';
+  }
   async function poll(v,id,attempt){
     if(!alive(v)||!UUID.test(id))return;clearTimeout(v.timer);v.selected=id;v.refresh.disabled=false;v.refresh.hidden=false;
     try{
       const data=await api(v,`/api/generations/${id}`);if(!alive(v)||v.selected!==id)return;
       const job=data.generation||{};v.output.replaceChildren();
       if(job.status==='succeeded'){
-        say(v,'Your video is ready. The private viewing link expires; refresh it here when needed.');await media(v,id);
+        say(v,'Done. Your video is ready to play here or in My Creations → Videos.');await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
-      if(job.status==='failed'){
+      if(['failed','cancelled','canceled'].includes(job.status)){
         say(v,'Video generation failed. Check your wallet for restored credits. Creating another video is a separate paid request.');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
-      say(v,`Video status: ${String(job.status||'pending')}. Keep this saved job; do not submit another copy.`);
+      say(v,videoProgress(job.status)+' Follow your video in My Creations → Videos.');
       if(attempt<120)v.timer=setTimeout(()=>poll(v,id,attempt+1),7000);
-    }catch(error){say(v,error.message+' Your job remains saved. Use Check latest video.');}
+    }catch(error){say(v,error.message+' Your video is saved in My Creations → Videos. Tap Refresh selected video to check again.');}
   }
   function choose(v,title,select,trigger){
     const overlay=el('div',undefined,'video-choice-overlay'),panel=el('section',undefined,'video-choice-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
@@ -330,20 +336,42 @@
       const modes=['text','image','talking'];
       const jobs=modes.flatMap(mode=>read({owner,mode},'jobs',[]));
       const unique=[...new Map(jobs.filter(job=>UUID.test(job?.id)).map(job=>[job.id,job])).values()].slice(0,20);
-      const results=await Promise.allSettled(unique.map(async job=>({
-        job, status:(await api({owner},'/api/generations/'+job.id)).generation?.status
-      })));
-      if(!root.isConnected || await window.neneAuthGetUserId?.()!==owner)return;
       root.replaceChildren();
-      for(const result of results){
-        if(result.status!=='fulfilled')continue;
-        const {job,status}=result.value;
-        if(!status || ['succeeded','failed','cancelled','canceled'].includes(status))continue;
-        const card=el('article',undefined,'block');
-        card.append(el('b',job.title||'Video generation'),el('p','Creating…','subtitle'));
-        root.append(card);
+      if(!unique.length){root.textContent='No pending videos on this device.';return;}
+      let tracked=unique;
+      async function update(){
+        if(!root.isConnected || await window.neneAuthGetUserId?.()!==owner)return;
+        const results=await Promise.allSettled(tracked.map(async job=>({
+          job,status:(await api({owner},'/api/generations/'+job.id)).generation?.status
+        })));
+        if(!root.isConnected || await window.neneAuthGetUserId?.()!==owner)return;
+        const wasPending=root.dataset.tracking==='true';
+        const activeJobs=[];
+        let newlyFinished=false;
+        for(const [i,result] of results.entries()){
+          const job=tracked[i],status=result.value?.status;
+          let card=root.querySelector('[data-job="'+job.id+'"]');
+          if(status==='succeeded'){card?.remove();if(wasPending)newlyFinished=true;continue;}
+          if(!card){
+            card=el('article',undefined,'block');card.dataset.job=job.id;
+            card.append(el('b',job.title||'Video generation'),el('p','','subtitle'));root.append(card);
+          }
+          if(['failed','cancelled','canceled'].includes(status)){
+            card.lastChild.textContent=status==='failed'?'Video creation failed.':'Video creation cancelled.';
+            continue;
+          }
+          card.lastChild.textContent=status?videoProgress(status):'Checking video status…';
+          activeJobs.push(job);
+        }
+        if(!root.childElementCount)root.textContent='No pending videos on this device.';
+        if(newlyFinished)await window.neneLoadFinishedVideos(document.getElementById('neneFinishedVideos'));
+        tracked=activeJobs;
+        if(tracked.length && root.isConnected){
+          root.dataset.tracking='true';
+          setTimeout(()=>update().catch(()=>{}),Math.max(10000,tracked.length*2000));
+        }
       }
-      if(!root.childElementCount)root.textContent=results.some(result=>result.status==='rejected')?'Some generations could not be checked. Tap Refresh to try again.':'No pending videos on this device.';
+      await update();
     }catch(_){if(root.isConnected)root.textContent='Pending videos could not load. Tap Refresh to try again.';}
   };
   window.neneLoadFinishedVideos=async function(root){
@@ -491,8 +519,8 @@
     const check=el('button','Check account and availability','btn');check.onclick=()=>checkAccount(v);
     v.refresh=el('button','Check latest video','btn');v.refresh.disabled=true;v.refresh.hidden=true;v.refresh.onclick=()=>v.selected&&poll(v,v.selected,0);
     v.output=el('div');v.output.id='video-output';
-    const library=el('button','View finished videos in My Creations','btn');
-    library.type='button';library.onclick=()=>renderCreations();
+    const library=el('button','Track video in My Creations','btn');
+    library.type='button';library.onclick=()=>renderCreations('videos');
     root.append(v.form,el('p','Review your credit price before generating. AI scene sound is generated with the video when selected. Captions, separate music tracks and voice cloning are not included. Watermark-free export is not guaranteed; exact text, logos and visual consistency may need editing.','notice'),v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
     if(v.voiceOnly){
       v.dialogueLabel.textContent='Your voice script';dialogue.placeholder='Write the words you want the AI voice to say…';
