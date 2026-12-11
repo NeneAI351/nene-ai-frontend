@@ -338,6 +338,7 @@
       const unique=[...new Map(jobs.filter(job=>UUID.test(job?.id)).map(job=>[job.id,job])).values()].slice(0,20);
       root.replaceChildren();
       if(!unique.length){root.textContent='No pending videos on this device.';return;}
+      const stopped=document.getElementById('neneStoppedVideos');
       let tracked=unique;
       async function update(){
         if(!root.isConnected || await window.neneAuthGetUserId?.()!==owner)return;
@@ -357,7 +358,11 @@
             card.append(el('b',job.title||'Video generation'),el('p','','subtitle'));root.append(card);
           }
           if(['failed','cancelled','canceled'].includes(status)){
-            card.lastChild.textContent=status==='failed'?'Video creation failed.':'Video creation cancelled.';
+            card.lastChild.textContent=(status==='failed'?'Video creation failed.':'Video creation cancelled.')+' Check your wallet for the credit balance before starting another video.';
+            if(stopped){
+              stopped.querySelector('.list').append(card);
+              stopped.hidden=false;
+            }
             continue;
           }
           card.lastChild.textContent=status?videoProgress(status):'Checking video status…';
