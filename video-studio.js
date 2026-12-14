@@ -490,11 +490,12 @@
     const resolution=v.form.elements.resolution;
     v.syncResolution=()=>{
       const low=resolution.querySelector('option[value="480p"]');
-      const supported=mode==='image' && v.backupAvailable && !v.backupOption.disabled;
+      const supported=(mode==='text' || mode==='image') && v.backupAvailable && !v.backupOption.disabled;
       if(supported && !low){
         const previous=resolution.value;
         resolution.prepend(new Option('480p','480p'));
-        resolution.value=previous;
+        resolution.value=mode==='text' && !v.primaryAvailable ? '480p' : previous;
+        if(resolution.value!==previous)resolution.dispatchEvent(new Event('change'));
       }else if(!supported && low){
         low.remove();
         const button=v.form.querySelector('[data-choice-for="resolution"]');
