@@ -315,16 +315,24 @@
   const PUBLIC_FEATURES = new Set(["account", "privacy", "safety"]);
 
   window.neneRequireAccount = async function (reason) {
-    let user = null;
+    let session;
     try {
-      user = await currentUser();
-    } catch (_error) {
-      updateAuthUi(null);
+      const auth = initClient();
+      if (!auth) throw new Error('Account service unavailable');
+      const { data, error } = await auth.auth.getSession();
+      if (error) throw error;
+      session = data.session;
+    } catch (_) {
+      toast('Could not check your session. Check your connection and reopen the tool.');
+      return false;
     }
-    if (user) {
-      const {data,error}=await initClient().auth.getSession();
-      if (error || !window.neneAccountSetup) return false;
-      return window.neneAccountSetup.require(data.session);
+    updateAuthUi(session?.user || null);
+    if (session?.user) {
+      if (!window.neneAccountSetup) {
+        toast('Account setup is still loading. Please reopen the tool.');
+        return false;
+      }
+      return window.neneAccountSetup.require(session);
     }
     window.neneOpenAuth("signup");
     window.setTimeout(() => {

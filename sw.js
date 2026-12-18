@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v90';
+const CACHE = 'nene-ai-shell-v91';
 
 const SHELL = [
   './',
@@ -12,8 +12,8 @@ const SHELL = [
   './privacy-actions.js?v=50',
   './privacy-pages.css?v=50',
   './profile.js?v=58',
-  './auth.js?v=53',
-  './characters.js?v=50',
+  './auth.js?v=54',
+  './characters.js?v=51',
   './script-writer.js?v=50',
   './video-editor.js?v=60',
   './lip-sync.js?v=1',
