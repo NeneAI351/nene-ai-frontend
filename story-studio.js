@@ -214,7 +214,17 @@
       const owner=await window.neneAuthGetUserId?.();
       if(!owner||plan?.owner!==owner)throw Error('Sign in and build a story plan in this account first.');
       const previous=JSON.parse(localStorage.getItem(key(owner))||'null');
-      if(previous&&!previous.completed){message('Continue your saved story before starting another paid story.');return;}
+      if(previous&&!previous.completed){
+        const saved=previous.storyId&&await api(owner,`/api/stories/${previous.storyId}`);
+        if(saved?.status==='completed'){
+          previous.completed=true;
+          save(previous);
+        }else{
+          message('Your previous story is still open. Tap Continue saved story to check its progress before starting a new story.');
+          document.getElementById('neneStoryProgress')?.scrollIntoView({block:'center'});
+          return;
+        }
+      }
       const state={batchMode:false,owner,title:plan.title.slice(0,160),prompt:plan.storyPrompt,characterIds:plan.characters.map(c=>c.id),scenes:[]};
       const available=await api(owner,'/api/generation-availability');
       if(!available.accepting_requests||!available.generate_audio_supported||!available.story_audio_supported)throw Error('Story creation is temporarily unavailable. Nothing was submitted and no credits were charged.');
