@@ -7,7 +7,7 @@
  const message=text=>{const el=document.getElementById('characterStatus');if(el)el.textContent=text;};
  function clear(){epoch++;owner=null;characters.splice(0);form=null;reference=null;referenceReady=true;window.neneCharacterReferenceData=null;window.neneCurrentStoryPlan=null;}
  async function account(){
-  if(!await window.neneRequireAccount?.())throw Error('Sign in to open your characters.');
+  if(!await window.neneRequireAccount?.())return null;
   const id=await window.neneAuthGetUserId?.();if(!id)throw Error('Sign in again to continue.');
   if(owner!==id){clear();owner=id;}return id;
  }
@@ -34,7 +34,7 @@
  }
  async function render(){
   if(form?.busy)return;
-  try{await account();}catch(error){if(page())message(error.message);return;}
+  try{if(!await account())return;}catch(error){if(page())message(error.message);return;}
   const ticket=++epoch;form=null;reference=null;
   document.getElementById('screen').innerHTML=`<main data-character-studio><div class="toolhead"><button class="back" type="button" id="characterBack" aria-label="Back to AI Studio">‹</button><div><div class="eyebrow">Your cast</div><h1>Character Studio</h1></div></div><p class="subtitle">Save a character’s appearance, personality, wardrobe and reference privately to your account.</p><div class="notice">Character guidance reuses your descriptions in story scenes. A single-character scene can use its reference image. Multiple-character scenes use descriptions; identical faces across outputs are not guaranteed.</div><p id="characterStatus" role="status" aria-live="polite">Loading your characters…</p><div id="characterList" class="list"></div><div class="block"><button class="btn gold" id="newCharacter" type="button" disabled>Create character</button><button class="btn" id="refreshCharacters" type="button" style="margin-top:8px">Reload characters</button></div><div id="characterEditor"></div></main>`;
   const draftKey='nene_story_draft:'+owner;
@@ -142,7 +142,7 @@
  const oldTool=window.openTool;
  window.openTool=async function(type){
   if(type!=='story')return oldTool.apply(this,arguments);
-  try{const expected=await account();await load(expected);if(expected!==owner)return;return oldTool.apply(this,arguments);}
+  try{const expected=await account();if(!expected)return;await load(expected);if(expected!==owner)return;return oldTool.apply(this,arguments);}
   catch(error){toast(error.message);}
  };
  const oldPlan=window.buildStoryPlan;
