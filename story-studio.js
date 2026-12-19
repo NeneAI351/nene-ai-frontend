@@ -280,13 +280,15 @@
     document.getElementById('neneDuration').innerHTML='<option value="6">6 seconds per scene</option><option value="8">8 seconds per scene</option><option value="10">10 seconds per scene</option>';
     const quality=document.getElementById('neneResolution');
     quality.replaceChildren();
-    try{const owner=await window.neneAuthGetUserId?.();const availability=await api(owner,'/api/generation-availability');
-      for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
-    }catch(e){message('Story quality options are temporarily unavailable.');}
     document.getElementById('neneProvider')?.closest('.block')?.remove();
     const notice=document.getElementById('neneProviderNotice');if(notice)notice.textContent='Choose sound for each scene. Review the total paid credit cost before generating. Your finished film uses the selected format.';
     const resume=node('button','Continue saved story');resume.className='btn';resume.type='button';resume.onclick=async()=>{try{const owner=await window.neneAuthGetUserId?.();const state=JSON.parse(localStorage.getItem(key(owner))||'null');if(!owner||!state||state.owner!==owner)throw Error('No saved story is waiting in this account on this device.');await continueStory(state);}catch(e){message(e.message);}};
     document.querySelector('main')?.append(resume);const library=node('section');library.id='neneStoryLibrary';document.querySelector('main')?.append(library);void window.neneLoadStoryLibrary(library);
+    quality.disabled=true;
+    try{const owner=await window.neneAuthGetUserId?.();const availability=await api(owner,'/api/generation-availability');
+      for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
+      quality.disabled=false;
+    }catch(e){if(quality.isConnected)message('Story quality options are temporarily unavailable.');}
     return result;
   };
 })();

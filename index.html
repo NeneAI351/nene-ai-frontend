@@ -509,16 +509,26 @@ function neneStoryCreateCharacter(){
  if(!window.NENECharacters?.render){toast('Character Studio is unavailable. Try again later.');return;}
  window.NENECharacters.render();
 }
-function neneRestoreStoryDraft(){
+function neneShowStoryCharacters(list){
+ list.innerHTML=characters.length ? characters.map((c,i)=>`<label class="creation" style="cursor:pointer"><input type="checkbox" class="storyCharacterCheck" value="${i}" style="width:20px;height:20px;margin-right:10px"><div class="thumb">${/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.referenceImage||'')?`<img alt="" src="${c.referenceImage}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:'🎭'}</div><div><b>${escapeNeneText(c.name)}</b><small>${escapeNeneText(c.desc||'Saved character profile')}</small></div></label>`).join('') : '<p class="notice">No saved characters yet. Create one in Character Studio, then reopen Story to Video.</p>';
+ document.querySelectorAll('.storyCharacterCheck').forEach(el=>el.addEventListener('change',storyCharacterSelectionChanged));
+ neneRestoreStoryDraft(true);
+}
+function neneRestoreStoryDraft(charactersOnly=false){
  const owner=window.NENECharacters?.owner;
  if(!owner)return;
  let draft;
  try{draft=JSON.parse(sessionStorage.getItem('nene_story_draft:'+owner)||'null');}catch(_){return;}
  if(!draft)return;
+ if(!charactersOnly){
  document.getElementById('prompt').value=draft.prompt||'';
  document.getElementById('storyCharacter').value=draft.direction||'';
  document.getElementById('storyFormat').value=draft.filmFormat==='9:16'?'9:16':'16:9';
  const count=document.getElementById('storyScenes');if([...count.options].some(o=>o.value===draft.count))count.value=draft.count;
+ for(const [id,value] of [['neneDuration',draft.duration],['neneResolution',draft.resolution]]){
+  const input=document.getElementById(id);if(input&&[...input.options].some(o=>o.value===value))input.value=value;
+ }
+ }
  for(const checkbox of document.querySelectorAll('.storyCharacterCheck')){
   const c=characters[Number(checkbox.value)];
   checkbox.checked=!!c&&draft.selected.includes(c.id);
@@ -534,9 +544,7 @@ function neneRestoreStoryDraft(){
    el.checked=scene.characterIds?.includes(characters[Number(el.value)]?.id)||false;
   });
  });
- for(const [id,value] of [['neneDuration',draft.duration],['neneResolution',draft.resolution]]){
-  const input=document.getElementById(id);if(input&&[...input.options].some(o=>o.value===value))input.value=value;
- }
+
 }
 function openTool(type){
  if(type==='text'||type==='image'){if(window.neneOpenVideoStudio)return window.neneOpenVideoStudio(type);toast('Video Studio could not load. Refresh the app.');return;}
@@ -551,7 +559,7 @@ function openTool(type){
  if(type==="text") extra=`<div class="block"><div class="label">Your prompt</div><textarea id="prompt" placeholder="Describe the scene, subject, action and mood. NENE AI will turn it into a production-ready video prompt."></textarea><button type="button" class="btn" style="margin-top:8px" onclick="enhanceNenePrompt()">✨ Enhance my prompt</button><small style="display:block;color:var(--muted);margin-top:7px">Preview a structured prompt using your selected controls. Runs on this device; no credits used.</small></div>`;
  if(type==="image") extra+=`<div class="block"><div class="label">Describe the motion</div><textarea id="prompt" placeholder="Example: Make the subject smile, move naturally, let the hair move in the breeze, cinematic camera movement..."></textarea></div>`;
  if(type==="ad") extra=`<div class="block"><div class="label">What are you selling?</div><input class="field" id="product" placeholder="e.g. Luxury skincare brand"></div><div class="block"><div class="label">Ad template</div><div class="chips">${chips(["Product Launch","UGC Style","Luxury","Testimonial","Problem → Solution","Promo Offer"])}</div></div><div class="block"><div class="label">Ad brief</div><textarea id="prompt" placeholder="Describe your audience, offer, message and call to action..."></textarea></div>`;
- if(type==="story") extra=`<div class="block"><div class="label">Story idea</div><textarea id="prompt" placeholder="Tell NENE AI the story, setting, conflict, important moments and ending..."></textarea></div><div class="block"><div class="label">Characters in this story</div><div id="storyCharacterList" class="list">${characters.length ? characters.map((c,i)=>`<label class="creation" style="cursor:pointer"><input type="checkbox" class="storyCharacterCheck" value="${i}" style="width:20px;height:20px;margin-right:10px"><div class="thumb">${/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.referenceImage||'')?`<img alt="" src="${c.referenceImage}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:'🎭'}</div><div><b>${escapeNeneText(c.name)}</b><small>${escapeNeneText(c.desc||'Saved character profile')}</small></div></label>`).join('') : '<p class="notice">No saved characters yet. Create one in Character Studio, then reopen Story to Video.</p>'}</div><small style="display:block;color:var(--muted);margin-top:7px">Select one or more saved characters. Character guidance reuses each selected character’s description. Exact visual identity is not guaranteed.</small></div><div class="block"><div class="label">Additional character direction</div><textarea id="storyCharacter" placeholder="Optional: what this character is doing or wearing in this story..."></textarea></div><div class="block"><label class="label" for="storyFormat">Film format</label><select id="storyFormat"><option value="16:9">Landscape (16:9)</option><option value="9:16">Vertical (9:16)</option></select></div><div class="block"><div class="label">Number of scenes</div><select id="storyScenes" onchange="renderStoryCharacterAssignments()"><option value="1">1 scene</option><option value="2">2 scenes</option><option value="3">3 scenes</option><option value="5" selected>5 scenes</option><option value="8">8 scenes</option><option value="10">10 scenes</option></select></div><div class="block"><div class="label">Scene character assignments</div><div id="storySceneCharacters"></div><small style="display:block;color:var(--muted);margin-top:7px">Choose exactly which locked characters appear in each scene. The same character can appear in multiple scenes.</small></div><div class="notice">🎭 <b>Character Lock:</b> NENE AI reuses character descriptions in each assigned scene. A single-character scene can use its reference image; multiple-character scenes use descriptions. Exact visual identity is not guaranteed.</div>`;
+ if(type==="story") extra=`<div class="block"><div class="label">Story idea</div><textarea id="prompt" placeholder="Tell NENE AI the story, setting, conflict, important moments and ending..."></textarea></div><div class="block"><div class="label">Characters in this story</div><div id="storyCharacterList" class="list">Loading your characters…</div><small style="display:block;color:var(--muted);margin-top:7px">Select one or more saved characters. Character guidance reuses each selected character’s description. Exact visual identity is not guaranteed.</small></div><div class="block"><div class="label">Additional character direction</div><textarea id="storyCharacter" placeholder="Optional: what this character is doing or wearing in this story..."></textarea></div><div class="block"><label class="label" for="storyFormat">Film format</label><select id="storyFormat"><option value="16:9">Landscape (16:9)</option><option value="9:16">Vertical (9:16)</option></select></div><div class="block"><div class="label">Number of scenes</div><select id="storyScenes" onchange="renderStoryCharacterAssignments()"><option value="1">1 scene</option><option value="2">2 scenes</option><option value="3">3 scenes</option><option value="5" selected>5 scenes</option><option value="8">8 scenes</option><option value="10">10 scenes</option></select></div><div class="block"><div class="label">Scene character assignments</div><div id="storySceneCharacters"></div><small style="display:block;color:var(--muted);margin-top:7px">Choose exactly which locked characters appear in each scene. The same character can appear in multiple scenes.</small></div><div class="notice">🎭 <b>Character Lock:</b> NENE AI reuses character descriptions in each assigned scene. A single-character scene can use its reference image; multiple-character scenes use descriptions. Exact visual identity is not guaranteed.</div>`;
  let options = type==="story" ? `<div class="block"><div class="label">Genre</div><div class="chips">${chips(["Life Journey","Drama","Comedy","Love Story","Fantasy","Thriller"])}</div></div><div class="block"><div class="label">Character guidance</div><div class="notice">Saved descriptions guide each assigned scene. Single-character reference images can guide appearance; results may vary.</div></div>` :
  type==="ad" ? `<div class="block"><div class="label">Ad style</div><div class="chips">${chips(["Realistic","Cinematic","Luxury","Modern","Minimalist"])}</div></div>` :
  type==="image" ? `<div class="block"><div class="label">Motion controls</div><div class="row"><select id="neneImageMotion"><option>Natural, realistic movement</option><option>Slow, elegant movement</option><option>Gentle camera movement</option><option>Dynamic commercial movement</option><option>Subtle movement with stable framing</option></select><select id="neneImageCamera"><option>Smooth cinematic camera</option><option>Slow dolly-in</option><option>Gentle tracking shot</option><option>Slow orbit</option><option>Static locked camera</option></select></div><div class="row" style="margin-top:8px"><select id="neneImageStyle"><option>Photorealistic</option><option>Cinematic</option><option>Luxury commercial</option><option>Editorial</option><option>Documentary</option></select><select id="neneImageLighting"><option>Natural cinematic lighting</option><option>Golden-hour lighting</option><option>Soft diffused lighting</option><option>Luxury studio lighting</option><option>Dramatic high-contrast lighting</option></select></div><div class="notice" style="margin-top:10px">🔒 Identity protection: NENE AI will instruct the video model to preserve the source subject's face, clothing and overall appearance while adding motion.</div></div>` :
@@ -561,13 +569,13 @@ function openTool(type){
  const genBtn=document.getElementById('neneGenerateBtn');
 window.currentNeneToolType=type;
 if(type==="story"){
- document.querySelectorAll('.storyCharacterCheck').forEach(el=>el.addEventListener('change',storyCharacterSelectionChanged));
+ genBtn.disabled=true;
  renderStoryCharacterAssignments();
  const promptField=document.getElementById('prompt');
  const enhance=document.createElement('button');enhance.type='button';enhance.className='btn';enhance.textContent='✨ Enhance my story';enhance.onclick=neneEnhanceStoryIdea;promptField?.after(enhance);
  const characterList=document.getElementById('storyCharacterList');
  const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='btn';shortcut.textContent='＋ Create character in Character Studio';
- shortcut.onclick=neneStoryCreateCharacter;characterList?.after(shortcut);
+ shortcut.disabled=true;shortcut.id='storyCreateCharacter';shortcut.onclick=neneStoryCreateCharacter;characterList?.after(shortcut);
  const returnNote=document.createElement('small');returnNote.textContent='Your unfinished story is saved on this device. Return to Story → Video after saving the character.';shortcut.after(returnNote);
  neneRestoreStoryDraft();
 }
@@ -1152,7 +1160,7 @@ if ('serviceWorker' in navigator) {
 <script src="./auth-config.js?v=53"></script>
 <script src="./account-setup.js?v=50"></script>
 <script src="./profile.js?v=58"></script>
-<script src="./characters.js?v=51"></script>
+<script src="./characters.js?v=52"></script>
 <script src="./script-writer.js?v=50"></script>
 <script src="./editor-model.js?v=50"></script>
 <script src="./editor-store.js?v=50"></script>
@@ -1169,7 +1177,7 @@ if ('serviceWorker' in navigator) {
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
 <script src="./video-studio.js?v=63"></script>
-<script src="./story-studio.js?v=64"></script>
+<script src="./story-studio.js?v=65"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
 <script src="./photo-design.js?v=6"></script>
