@@ -33,7 +33,7 @@ test('actual story planner retains per-scene sound choices after character selec
 test('editable scene titles and visual descriptions survive character assignment rerender',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
  const start=html.indexOf('function getSelectedStoryCharacters(){'),end=html.indexOf('async function generateStoryScenes(){',start);
- const dom=new JSDOM('<main><textarea id="prompt">River friends</textarea><input type="checkbox" class="storyCharacterCheck" checked value="0"><select id="storyFormat"><option>16:9</option><option selected>9:16</option></select><select id="storyScenes"><option value="2">2</option></select><div id="storySceneCharacters"></div><button id="neneGenerateBtn"></button></main>',{url:'https://app.test',runScripts:'outside-only'}),w=dom.window;
+ const dom=new JSDOM('<main><textarea id="prompt">River friends</textarea><input type="checkbox" class="storyCharacterCheck" checked value="0"><select id="storyScenes"><option value="2">2</option></select><div id="storySceneCharacters"></div><button id="neneGenerateBtn"></button></main>',{url:'https://app.test',runScripts:'outside-only'}),w=dom.window;
  w.eval('const characters=[{id:"'+USER+'",name:"Ada"}];'+html.slice(start,end));w.NENECharacters={owner:USER};w.escapeNeneText=String;w.toast=()=>{};w.generateStoryScenes=()=>{};
  w.renderStoryCharacterAssignments();
  w.document.querySelectorAll('.storySceneTitle')[0].value='Crossing';
@@ -65,7 +65,7 @@ test('character studio round-trip restores story text, scene edits, audio and ch
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
  const start=html.indexOf('function neneSaveStoryDraft(){'),end=html.indexOf('function openTool(type){',start);
  const plannerStart=html.indexOf('function getSelectedStoryCharacters(){'),plannerEnd=html.indexOf('function buildStoryPlan(){',plannerStart);
- const markup='<main><textarea id="prompt">Original story</textarea><textarea id="storyCharacter">Blue jacket</textarea><label><input type="checkbox" class="storyCharacterCheck" value="0" checked></label><select id="storyScenes"><option value="2">2</option></select><select id="neneDuration"><option value="6">6</option><option value="8">8</option></select><select id="neneResolution"><option value="720p">720p</option></select><div id="storySceneCharacters"></div></main>';
+ const markup='<main><textarea id="prompt">Original story</textarea><textarea id="storyCharacter">Blue jacket</textarea><label><input type="checkbox" class="storyCharacterCheck" value="0" checked></label><select id="storyFormat"><option>16:9</option><option selected>9:16</option></select><select id="storyScenes"><option value="2">2</option></select><select id="neneDuration"><option value="6">6</option><option value="8">8</option></select><select id="neneResolution"><option value="720p">720p</option></select><div id="storySceneCharacters"></div></main>';
  const dom=new JSDOM(markup,{url:'https://app.test',runScripts:'outside-only'}),w=dom.window;
  w.eval('const characters=[{id:"'+USER+'",name:"Ada"}];'+html.slice(plannerStart,plannerEnd)+html.slice(start,end));
  w.NENECharacters={owner:USER,render:()=>{}};w.escapeNeneText=String;w.toast=()=>{};
