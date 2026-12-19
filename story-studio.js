@@ -32,7 +32,7 @@
     if(button){button.textContent=label;button.disabled=['Creating…','Combining…','Done'].includes(label);}
   }
   const statusLabel=status=>status==='succeeded'||status==='completed'?'Done':status==='failed'?'Failed':status==='queued'?'Queued':['pending','planned','draft'].includes(status)?'Not started':'Creating…';
-  function prepare(plan,profile){
+  function prepare(plan,profile,filmFormat){
     const duration=Number(document.getElementById('neneDuration')?.value),resolution=document.getElementById('neneResolution')?.value;
     if(![6,8,10].includes(duration)||!(profile.resolutions||['720p','1080p']).includes(resolution))throw Error('Choose a supported scene length and quality.');
     return plan.scenes.map((scene,i)=>{
@@ -46,7 +46,7 @@
         scene.generate_audio!==false&&sound?'Sound direction: '+sound:''].filter(Boolean).join('\n');
       if(prompt.length>5000)throw Error('Shorten your story and character descriptions to fit the scene prompt limit.');
       return {scene_index:i,prompt,duration_seconds:duration,generate_audio:scene.generate_audio!==false,sound_direction:sound,
-        body:{type:chars.length===1&&chars[0].referenceImage?'image-to-video':'text-to-video',provider:profile.provider,model:profile.model,resolution,duration,aspect_ratio:chars.length===1&&chars[0].referenceImage?profile.reference_aspect_ratio:'16:9',prompt,generate_audio:scene.generate_audio!==false},referenceCharacterId:chars.length===1?chars[0].id:null,reference:chars.length===1?chars[0].referenceImage:null};
+        body:{type:chars.length===1&&chars[0].referenceImage?'image-to-video':'text-to-video',provider:profile.provider,model:profile.model,resolution,duration,aspect_ratio:chars.length===1&&chars[0].referenceImage?profile.reference_aspect_ratio:filmFormat,prompt,generate_audio:scene.generate_audio!==false},referenceCharacterId:chars.length===1?chars[0].id:null,reference:chars.length===1?chars[0].referenceImage:null};
     });
   }
   function review(state,quote,onConfirm,selectable=false){
@@ -78,6 +78,32 @@
   }
   function action(label,fn){const b=node('button',label);b.type='button';b.className='btn';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){message(e.message);}finally{b.disabled=false;}};return b;}
   async function secureMedia(owner,path){const data=await api(owner,path),url=new URL(data.url||data.video_url);if(url.protocol!=='https:')throw Error('A secure playback link is unavailable.');return url.href;}
+  async function watchFilm(state){
+    const dialog=node('dialog');
+    dialog.id='neneFilmPlayer';
+    dialog.setAttribute('aria-label','Finished film');
+    dialog.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:black;color:white';
+    const video=node('video');
+    video.controls=true;
+    video.playsInline=true;
+    video.style.cssText='display:block;width:100%;height:100%;object-fit:contain;background:black';
+    const close=node('button','Close');
+    close.className='btn';
+    close.style.cssText='position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:auto';
+    close.onclick=()=>dialog.close();
+    dialog.onclose=()=>{video.pause();video.removeAttribute('src');video.load();dialog.remove();};
+    dialog.append(video,close);
+    document.body.append(dialog);
+    dialog.showModal();
+    // Request native fullscreen during the tap. The dialog also fills the viewport.
+    try{video.requestFullscreen?.().catch(()=>{});}catch(_){}
+    try{
+      const url=await secureMedia(state.owner,`/api/stories/${state.storyId}/video`);
+      if(!dialog.open)return;
+      video.src=url;
+      try{await video.play();}catch(_){/* Native controls allow tap to play. */}
+    }catch(error){if(dialog.open)dialog.close();throw error;}
+  }
   async function workspace(state){
     const story=await api(state.owner,`/api/stories/${state.storyId}`);
     if(!Array.isArray(story.scenes))return;
@@ -114,13 +140,13 @@
     if(state.batchMode&&scenes.some(s=>!s.generation_id))box.append(action('Choose remaining scenes',()=>continueStory(state)));
     if(scenes.length&&scenes.every(s=>s.status==='succeeded'))box.append(action('Combine into film',()=>assemble(state)));
     if(story.status==='completed'){
-      box.append(action('Report AI content',()=>window.neneOpenOutputReport?.({kind:'story',id:state.storyId,owner:state.owner})),action('Watch finished film',async()=>{player.src=await secureMedia(state.owner,`/api/stories/${state.storyId}/video`);player.onended=null;try{await player.play();}catch(_){};}),
+      box.append(action('Report AI content',()=>window.neneOpenOutputReport?.({kind:'story',id:state.storyId,owner:state.owner})),action('Watch finished film',()=>{player.pause();return watchFilm(state);}),
         action('Edit finished film',async()=>{
           const url=await secureMedia(state.owner,`/api/stories/${state.storyId}/video`);
           const response=await fetch(url);if(!response.ok)throw Error('Film download failed. Retry without generating again.');
           const blob=await response.blob();if(!blob.size||blob.size>160*1024*1024)throw Error('Film exceeds the editor import limit.');
           if(state.owner!==await window.neneAuthGetUserId?.())throw Error('Account changed.');
-          await window.neneOpenVideoEditor?.({owner:state.owner,importFiles:[new File([blob],'story-film.mp4',{type:'video/mp4'})],format:'16:9'});
+          await window.neneOpenVideoEditor?.({owner:state.owner,importFiles:[new File([blob],'story-film.mp4',{type:'video/mp4'})],format:story.character_lock?.film_aspect_ratio==='9:16'?'9:16':'16:9'});
         }),action('Saved to My Creations · Open',()=>window.renderCreations?.()));
     }
     return story;
@@ -165,7 +191,7 @@
         scene.body.source_image_id=uploaded.source_image_id;save(state);
       }
       if(!state.storyId){
-        const created=await send(state.owner,'/api/stories',{title:state.title,prompt:state.prompt,character_lock:{character_ids:state.characterIds,...(state.batchMode?{scene_settings:Object.fromEntries(state.scenes.map(s=>[String(s.scene_index),Object.fromEntries(['type','provider','model','resolution','aspect_ratio','source_image_id'].filter(k=>s.body[k]!==undefined).map(k=>[k,s.body[k]]))]))}:{})}});
+        const created=await send(state.owner,'/api/stories',{title:state.title,prompt:state.prompt,character_lock:{film_aspect_ratio:state.filmFormat||'16:9',character_ids:state.characterIds,...(state.batchMode?{scene_settings:Object.fromEntries(state.scenes.map(s=>[String(s.scene_index),Object.fromEntries(['type','provider','model','resolution','aspect_ratio','source_image_id'].filter(k=>s.body[k]!==undefined).map(k=>[k,s.body[k]]))]))}:{})}});
         if(!UUID.test(created.id))throw Error('The saved story could not be confirmed.');
         state.storyId=created.id;save(state);
       }
@@ -231,13 +257,14 @@
       state.batchMode=available.story_selected_scenes_supported===true;
       const profile=available.story_generation;
       if(!profile||!['ltx','magic-hour'].includes(profile.provider)||!profile.model)throw Error('Story creation is temporarily unavailable. No credits were charged.');
-      state.scenes=prepare(plan,profile);
+      state.filmFormat=document.getElementById('storyFormat')?.value==='9:16'?'9:16':'16:9';
+      state.scenes=prepare(plan,profile,state.filmFormat);
       const quote=await storyQuote(owner,state.scenes);
       quote.scenes.forEach((q,i)=>state.scenes[i].body.credit_limit=String(q.credits));
       review(state,quote,indices=>run(state,indices),state.batchMode);
     }catch(e){message(e.message);}
   };
-  window.addEventListener('nene-auth-changed',()=>{document.getElementById('neneStoryReview')?.remove();document.getElementById('neneStoryProgress')?.remove();document.getElementById('neneStoryWorkspace')?.remove();document.getElementById('neneStoryLibrary')?.replaceChildren();document.getElementById('neneStoryFilms')?.replaceChildren();document.querySelectorAll('video[data-story-result]').forEach(n=>n.remove());});
+  window.addEventListener('nene-auth-changed',()=>{document.getElementById('neneFilmPlayer')?.close();document.getElementById('neneStoryReview')?.remove();document.getElementById('neneStoryProgress')?.remove();document.getElementById('neneStoryWorkspace')?.remove();document.getElementById('neneStoryLibrary')?.replaceChildren();document.getElementById('neneStoryFilms')?.replaceChildren();document.querySelectorAll('video[data-story-result]').forEach(n=>n.remove());});
   window.neneLoadStoryLibrary=async root=>{
     if(!root)return;const owner=await window.neneAuthGetUserId?.();root.textContent='Loading your story films…';
     try{if(!owner)throw Error('Sign in to see your stories.');const data=await api(owner,'/api/stories');if(!root.isConnected)return;root.replaceChildren();
@@ -257,7 +284,7 @@
       for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
     }catch(e){message('Story quality options are temporarily unavailable.');}
     document.getElementById('neneProvider')?.closest('.block')?.remove();
-    const notice=document.getElementById('neneProviderNotice');if(notice)notice.textContent='Choose sound for each scene. Review the total paid credit cost before generating. Final stories are assembled in landscape format.';
+    const notice=document.getElementById('neneProviderNotice');if(notice)notice.textContent='Choose sound for each scene. Review the total paid credit cost before generating. Your finished film uses the selected format.';
     const resume=node('button','Continue saved story');resume.className='btn';resume.type='button';resume.onclick=async()=>{try{const owner=await window.neneAuthGetUserId?.();const state=JSON.parse(localStorage.getItem(key(owner))||'null');if(!owner||!state||state.owner!==owner)throw Error('No saved story is waiting in this account on this device.');await continueStory(state);}catch(e){message(e.message);}};
     document.querySelector('main')?.append(resume);const library=node('section');library.id='neneStoryLibrary';document.querySelector('main')?.append(library);void window.neneLoadStoryLibrary(library);
     return result;
