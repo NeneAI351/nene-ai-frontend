@@ -33,7 +33,7 @@ test('actual story planner retains per-scene sound choices after character selec
 test('editable scene titles and visual descriptions survive character assignment rerender',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
  const start=html.indexOf('function getSelectedStoryCharacters(){'),end=html.indexOf('async function generateStoryScenes(){',start);
- const dom=new JSDOM('<main><textarea id="prompt">River friends</textarea><input type="checkbox" class="storyCharacterCheck" checked value="0"><select id="storyScenes"><option value="2">2</option></select><div id="storySceneCharacters"></div><button id="neneGenerateBtn"></button></main>',{url:'https://app.test',runScripts:'outside-only'}),w=dom.window;
+ const dom=new JSDOM('<main><textarea id="prompt">River friends</textarea><input type="checkbox" class="storyCharacterCheck" checked value="0"><select id="storyFormat"><option>16:9</option><option selected>9:16</option></select><select id="storyScenes"><option value="2">2</option></select><div id="storySceneCharacters"></div><button id="neneGenerateBtn"></button></main>',{url:'https://app.test',runScripts:'outside-only'}),w=dom.window;
  w.eval('const characters=[{id:"'+USER+'",name:"Ada"}];'+html.slice(start,end));w.NENECharacters={owner:USER};w.escapeNeneText=String;w.toast=()=>{};w.generateStoryScenes=()=>{};
  w.renderStoryCharacterAssignments();
  w.document.querySelectorAll('.storySceneTitle')[0].value='Crossing';
@@ -77,7 +77,9 @@ test('character studio round-trip restores story text, scene edits, audio and ch
  w.document.getElementById('prompt').value='';
  w.document.querySelector('.storyCharacterCheck').checked=false;
  w.renderStoryCharacterAssignments();
+ w.document.getElementById('storyFormat').value='16:9';
  w.neneRestoreStoryDraft();
+ assert.equal(w.document.getElementById('storyFormat').value,'9:16');
  assert.equal(w.document.getElementById('prompt').value,'Original story');
  assert.equal(w.document.querySelector('.storyCharacterCheck').checked,true);
  assert.equal(w.document.querySelector('.storySceneTitle').value,'A new beginning');
@@ -165,4 +167,29 @@ test('another device restores unstarted scene settings from the account without 
  const remoteStory={title:'Restored',prompt:'River',character_lock:{scene_settings:settings},scenes:[{scene_index:0,prompt:'Opening',duration_seconds:6,generate_audio:true,generation_id:JOB,status:'succeeded'},{scene_index:1,prompt:'Ending',duration_seconds:6,generate_audio:true,generation_id:null,status:'planned'}]};
  const s=await setup({selected:true,remoteStory});s.w.fetch=((original)=>async(url,options)=>url.endsWith('/api/stories')&&!options.method?{ok:true,json:async()=>({items:[{id:STORY,title:'Restored',status:'generating'}]})}:original(url,options))(s.w.fetch);
  await s.w.neneLoadStoryLibrary(s.w.document.getElementById('neneStoryLibrary'));[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Open story').click();await settle();[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Choose remaining scenes').click();await settle();assert.match(s.w.document.querySelector('dialog').textContent,/Scene 2: 120/);assert.doesNotMatch(s.w.document.querySelector('dialog').textContent,/Scene 1:/);assert.equal(s.calls.some(c=>c.url.endsWith('/generate-selected')),false);s.dom.window.close();
+});
+
+test('vertical stories persist the export format and open the finished private film fullscreen',async()=>{
+ const s=await setup();
+ const doc=s.w.document;
+ const format=doc.createElement('select');
+ format.id='storyFormat';
+ format.innerHTML='<option selected>9:16</option>';
+ doc.querySelector('main').append(format);
+ await s.w.neneGenerateDurableStory(plan);
+ doc.querySelector('dialog .gold').click();
+ await settle();
+ const creation=s.calls.find(c=>c.url.endsWith('/api/stories')&&c.options.method==='POST');
+ assert.equal(JSON.parse(creation.options.body).character_lock.film_aspect_ratio,'9:16');
+ assert.ok(paid(s).every(c=>JSON.parse(c.options.body).aspect_ratio==='9:16'));
+ let requested=false;
+ s.w.HTMLMediaElement.prototype.pause=()=>{};
+ s.w.HTMLMediaElement.prototype.requestFullscreen=async()=>{requested=true;};
+ const count=paid(s).length;
+ [...doc.querySelectorAll('button')].find(b=>b.textContent==='Watch finished film').click();
+ await settle();
+ assert.equal(requested,true);
+ assert.ok(doc.querySelector('#neneFilmPlayer[open] video')?.src);
+ assert.equal(paid(s).length,count);
+ s.dom.window.close();
 });
