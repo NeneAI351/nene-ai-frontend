@@ -12,7 +12,7 @@ function setup(){
  const records=new Map(),calls=[];
  w.eval('var characters=[];');w.neneRequireAccount=async()=>!!user;w.neneAuthGetUserId=async()=>user;
  w.neneAuthGetAccessToken=async()=>user?'x.'+Buffer.from(JSON.stringify({sub:user})).toString('base64url')+'.x':null;
- w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};w.openFeature=()=>{};w.openTool=t=>{tool=t;};w.buildStoryPlan=()=>{};w.generateStoryScenes=()=>{};
+ w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};w.openFeature=()=>{};w.openTool=t=>{tool=t;if(t==='story')w.document.getElementById('screen').innerHTML='<main><textarea id="prompt"></textarea><div id="storyCharacterList"></div><button id="neneGenerateBtn" disabled></button><button id="storyCreateCharacter" disabled></button></main>';};w.neneShowStoryCharacters=list=>{list.textContent=w.characters.map(c=>c.name).join(', ');};w.buildStoryPlan=()=>{};w.generateStoryScenes=()=>{};
  w.toast=()=>{};w.renderCreateHub=()=>{};w.showModal=html=>w.document.getElementById('modal').innerHTML=html;w.closeModal=()=>w.document.getElementById('modal').replaceChildren();
  w.fetch=async(url,options)=>{
   const owner=JSON.parse(Buffer.from(options.headers.Authorization.split(' ')[1].split('.')[1],'base64url')).sub;
@@ -64,9 +64,9 @@ test('account changes discard characters and ignore an in-flight previous-owner 
 });
 test('story entry loads only the current account characters and ignores legacy shared data',async()=>{
  const s=setup();s.w.localStorage.setItem('nene_ai_characters_v1',JSON.stringify([{name:'Other account'}]));
- const f=await createForm(s);submit(s.w,f);await settle();await s.w.openTool('story');
+ const f=await createForm(s);submit(s.w,f);await settle();await s.w.openTool('story');await settle();
  assert.equal(s.tool,'story');assert.equal(s.w.characters.length,1);assert.equal(s.w.characters[0].name,'Amara');
- s.setUser('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');await s.w.openTool('story');assert.equal(s.w.characters.length,0);s.dom.window.close();
+ s.setUser('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');await s.w.openTool('story');await settle();assert.equal(s.w.characters.length,0);s.dom.window.close();
 });
 
 test('Android gallery image can load through blob URL when FileReader fails',async()=>{
@@ -82,5 +82,20 @@ test('Android gallery image can load through blob URL when FileReader fails',asy
  w.eval(source+'window.testPrepareReference=prepareReference;');
  const output=await w.testPrepareReference({type:'image/jpeg',size:4*1024*1024});
  assert.match(output,/^data:image\/jpeg;base64,/);assert.equal(read,false);assert.equal(revoked,true);
+ s.dom.window.close();
+});
+
+test('story prompt remains editable while characters load',async()=>{
+ const s=setup();
+ let finish;
+ s.hold(new Promise(resolve=>{finish=resolve;}));
+ await s.w.openTool('story');
+ const doc=s.w.document,prompt=doc.getElementById('prompt');
+ prompt.value='A baker opens her shop';
+ assert.equal(doc.getElementById('neneGenerateBtn').disabled,true);
+ finish();await settle();
+ assert.equal(doc.getElementById('prompt'),prompt);
+ assert.equal(prompt.value,'A baker opens her shop');
+ assert.equal(doc.getElementById('neneGenerateBtn').disabled,false);
  s.dom.window.close();
 });
