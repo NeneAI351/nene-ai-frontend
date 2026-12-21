@@ -51,14 +51,19 @@ async function setup({ signedIn=true, available=true, fail=false }={}) {
     assert.equal(w.document.querySelector('#screen h1').textContent,'AI Director plans');
     assert.equal(w.document.getElementById('directorIdea'),null);
     w.document.querySelector('#directorSaved button').click();
+    let imported;
+    w.neneGenerateDurableStory=async value=>{imported=value;};
     w.openTool=async type=>{
       assert.equal(type,'story');
-      w.document.getElementById('screen').innerHTML='<textarea id="prompt"></textarea><select id="storyScenes"><option value="2">2</option></select><input class="storySceneTitle"><textarea class="storySceneBrief"></textarea><textarea class="storySceneSound"></textarea>';
+      w.document.getElementById('screen').innerHTML='<textarea id="prompt"></textarea><select id="storyScenes"><option value="2">2</option></select><button id="neneGenerateBtn"></button><select id="storyFormat"><option>16:9</option><option>9:16</option></select><input class="storySceneTitle"><textarea class="storySceneBrief"></textarea><textarea class="storySceneSound"></textarea>';
     };
     [...w.document.querySelectorAll('button')].find(x=>x.textContent==='Use plan in Story → Video').click();
     await tick();
     assert.equal(w.document.getElementById('storyScenes').value,'1');
-    assert.equal(w.document.querySelector('.storySceneBrief').value,'A baker opens her shop.');
+    assert.match(w.document.querySelector('.storySceneBrief').value,/A baker opens her shop/);
+    assert.equal(imported.title,plan.plan.title);
+    assert.equal(imported.scenes[0].brief,w.document.querySelector('.storySceneBrief').value);
+    assert.equal(w.document.getElementById('storyFormat').value,'9:16');
     assert.equal(calls.filter(call=>call.options.method==='POST').length,0);
     dom.window.close();
   }
