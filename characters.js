@@ -27,9 +27,10 @@
   return data;
  }
  const fromServer=row=>({id:row.id,name:row.name,appearance:row.profile?.appearance||'',personality:row.profile?.personality||'',wardrobe:row.profile?.wardrobe||'',style:row.profile?.style||'Realistic',referenceImage:row.profile?.referenceImage||null,desc:String(row.profile?.appearance||'').slice(0,90),icon:'🎭'});
- async function load(expected=owner){
+ async function load(expected=owner, target){
   const data=await api('?limit=100',{},expected);
   if(!Array.isArray(data.items))throw Error('Your character list could not be loaded.');
+  if(target&&!target.isConnected)return;
   characters.splice(0,characters.length,...data.items.map(fromServer));return characters;
  }
  async function render(){
@@ -142,7 +143,33 @@
  const oldTool=window.openTool;
  window.openTool=async function(type){
   if(type!=='story')return oldTool.apply(this,arguments);
-  try{const expected=await account();if(!expected)return;await load(expected);if(expected!==owner)return;return oldTool.apply(this,arguments);}
+  const previous=document.getElementById('screen')?.firstElementChild;
+  try{
+   const expected=await account();
+   if(!expected||previous!==document.getElementById('screen')?.firstElementChild)return;
+   const result=oldTool.apply(this,arguments);
+   const list=document.getElementById('storyCharacterList');
+   if(!list)return result;
+   async function refresh(){
+    list.textContent='Loading your characters…';
+    try{
+     await load(expected,list);
+     if(!list.isConnected||owner!==expected)return;
+     window.neneShowStoryCharacters(list);
+     document.getElementById('neneGenerateBtn').disabled=false;
+     document.getElementById('storyCreateCharacter').disabled=false;
+    }catch(error){
+     if(!list.isConnected||owner!==expected)return;
+     const retry=document.createElement('button');
+     retry.type='button';retry.className='btn';retry.textContent='Retry loading characters';
+     retry.onclick=refresh;
+     list.textContent=error.message;
+     list.append(retry);
+    }
+   }
+   void refresh();
+   return result;
+  }
   catch(error){toast(error.message);}
  };
  const oldPlan=window.buildStoryPlan;
