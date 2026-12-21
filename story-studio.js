@@ -115,10 +115,6 @@
     let box=document.getElementById('neneStoryWorkspace');if(!box){box=node('section');box.id='neneStoryWorkspace';document.querySelector('main')?.append(box);}
     box.dataset.storyId=state.storyId;
     box.replaceChildren(node('h2',story.title||state.title||'Your story'));
-    if(story.status==='completed'&&!document.getElementById('neneStoryFilms')){
-      box.append(node('p',finishedMessage),creationsButton());
-      return story;
-    }
     const inCreations=!!document.getElementById('neneStoryFilms');
     const player=node('video');player.controls=true;player.playsInline=true;player.style.cssText='width:100%;border-radius:14px';if(inCreations)box.append(player);
     const scenes=[...story.scenes].sort((a,b)=>a.scene_index-b.scene_index);
@@ -147,7 +143,8 @@
     if(state.batchMode&&scenes.some(s=>!s.generation_id))box.append(action('Choose remaining scenes',()=>continueStory(state)));
     if(story.status!=='completed'&&scenes.length&&scenes.every(s=>s.status==='succeeded'))box.append(action('Combine into film',()=>assemble(state)));
     if(story.status==='completed'){
-      box.prepend(node('p','Your film is ready and saved to My Creations.'),action('Watch finished film',()=>{player.pause();return watchFilm(state);}));
+      if(inCreations)box.prepend(node('p','Your film is ready and saved to My Creations.'),action('Watch finished film',()=>{player.pause();return watchFilm(state);}));
+      else box.prepend(node('p',finishedMessage),creationsButton());
       box.append(action('Report AI content',()=>window.neneOpenOutputReport?.({kind:'story',id:state.storyId,owner:state.owner})),
         action('Edit finished film',async()=>{
           const url=await secureMedia(state.owner,`/api/stories/${state.storyId}/video`);
@@ -155,7 +152,8 @@
           const blob=await response.blob();if(!blob.size||blob.size>160*1024*1024)throw Error('Film exceeds the editor import limit.');
           if(state.owner!==await window.neneAuthGetUserId?.())throw Error('Account changed.');
           await window.neneOpenVideoEditor?.({owner:state.owner,importFiles:[new File([blob],'story-film.mp4',{type:'video/mp4'})],format:story.character_lock?.film_aspect_ratio==='9:16'?'9:16':'16:9'});
-        }),action('Saved to My Creations · Open',()=>window.renderCreations?.()));
+        }));
+      if(inCreations)box.append(action('Saved to My Creations · Open',()=>window.renderCreations?.()));
     }
     return story;
   }
