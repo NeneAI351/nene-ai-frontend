@@ -177,7 +177,8 @@ test('another device restores unstarted scene settings from the account without 
  const settings={'0':{provider:'ltx',model:'ltx-2-5-fast',resolution:'720p',type:'text-to-video',aspect_ratio:'16:9'},'1':{provider:'ltx',model:'ltx-2-5-fast',resolution:'720p',type:'text-to-video',aspect_ratio:'16:9'}};
  const remoteStory={title:'Restored',prompt:'River',character_lock:{scene_settings:settings},scenes:[{scene_index:0,prompt:'Opening',duration_seconds:6,generate_audio:true,generation_id:JOB,status:'succeeded'},{scene_index:1,prompt:'Ending',duration_seconds:6,generate_audio:true,generation_id:null,status:'planned'}]};
  const s=await setup({selected:true,remoteStory});s.w.fetch=((original)=>async(url,options)=>url.endsWith('/api/stories')&&!options.method?{ok:true,json:async()=>({items:[{id:STORY,title:'Restored',status:'generating'}]})}:original(url,options))(s.w.fetch);
- await s.w.neneLoadStoryLibrary(s.w.document.getElementById('neneStoryLibrary'));[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Open story').click();await settle();[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Choose remaining scenes').click();await settle();assert.match(s.w.document.querySelector('dialog').textContent,/Scene 2: 120/);assert.doesNotMatch(s.w.document.querySelector('dialog').textContent,/Scene 1:/);assert.equal(s.calls.some(c=>c.url.endsWith('/generate-selected')),false);s.dom.window.close();
+ const library=s.w.document.createElement('section');library.id='neneStoryFilms';s.w.document.querySelector('main').append(library);
+ await s.w.neneLoadStoryLibrary(library);[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Open story').click();await settle();[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Choose remaining scenes').click();await settle();assert.match(s.w.document.querySelector('dialog').textContent,/Scene 2: 120/);assert.doesNotMatch(s.w.document.querySelector('dialog').textContent,/Scene 1:/);assert.equal(s.calls.some(c=>c.url.endsWith('/generate-selected')),false);s.dom.window.close();
 });
 
 test('vertical stories persist the export format and open the finished private film fullscreen',async()=>{
@@ -206,25 +207,16 @@ test('vertical stories persist the export format and open the finished private f
  s.dom.window.close();
 });
 
-test('a saved story shows Done and directs the tester to My Creations without submitting another job',async()=>{
- const s=await setup({saved:{owner:USER,storyId:STORY,scenes:[],completed:false}});
- const {w}=s;
- let refresh,done=false;
- const originalTimeout=w.setTimeout.bind(w);
- w.setTimeout=(fn,ms,...args)=>ms===10000?(refresh=fn,1):originalTimeout(fn,ms,...args);
- const originalFetch=w.fetch;
- w.fetch=async(url,options)=>url.endsWith('/api/stories')?{ok:true,json:async()=>({items:[{id:STORY,title:'River',status:done?'completed':'generating'}]})}:originalFetch(url,options);
- const library=w.document.getElementById('neneStoryLibrary');
- await w.neneLoadStoryLibrary(library);
- assert.match(library.textContent,/Creating/);
- done=true;await refresh();
- assert.doesNotMatch(library.textContent,/Creating/);
- assert.match(library.textContent,/Done\. Check in My Creations for the finished video/);
- assert.doesNotMatch(w.document.querySelector('main').textContent,/Watch finished film/);
- let destination;w.renderCreations=section=>{destination=section;};
- [...library.querySelectorAll('button')].find(b=>b.textContent==='Go to My Creations').click();
- assert.equal(destination,'stories');
- assert.equal(w.document.getElementById('neneStoryProgress').dataset.state,'Done');
- assert.equal(paid(s).length,0);
+test('only the fresh completion is shown on Create and history stays in My Creations',async()=>{
+ const s=await setup(),w=s.w,doc=w.document;
+ await w.neneGenerateDurableStory(plan);
+ doc.querySelector('dialog .gold').click();await settle();
+ assert.equal([...doc.querySelectorAll('button')].filter(b=>b.textContent==='Go to My Creations').length,1);
+ const list=await openCreations(s);
+ assert.match(list.textContent,/Watch finished film/);
+ doc.querySelector('main').innerHTML='<select id="storyScenes"></select><select id="neneDuration"></select><select id="neneResolution"></select>';
+ await w.openTool('story');await settle();
+ assert.doesNotMatch(doc.querySelector('main').textContent,/River|Check in My Creations for the finished video/);
+ assert.equal(doc.getElementById('neneResumeStory').hidden,true);
  s.dom.window.close();
 });
