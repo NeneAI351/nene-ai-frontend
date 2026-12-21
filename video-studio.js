@@ -207,7 +207,11 @@
       const data=await api(v,`/api/generations/${id}`);if(!alive(v)||v.selected!==id)return;
       const job=data.generation||{};v.output.replaceChildren();
       if(job.status==='succeeded'){
-        say(v,'Done. Your video is ready to play here or in My Creations → Videos.');await media(v,id);
+        if(v.mode==='talking'){
+          say(v,'Done. Your video is ready to play here or in My Creations → Videos.');await media(v,id);
+        }else{
+          say(v,'Done. Check in My Creations for the finished video.');
+        }
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(['failed','cancelled','canceled'].includes(job.status)){
@@ -525,7 +529,7 @@
     const check=el('button','Check account and availability','btn');check.onclick=()=>checkAccount(v);
     v.refresh=el('button','Check latest video','btn');v.refresh.disabled=true;v.refresh.hidden=true;v.refresh.onclick=()=>v.selected&&poll(v,v.selected,0);
     v.output=el('div');v.output.id='video-output';
-    const library=el('button','Track video in My Creations','btn');
+    const library=el('button',mode==='talking'?'Track video in My Creations':'Go to My Creations','btn');
     library.type='button';library.onclick=()=>renderCreations('videos');
     root.append(v.form,el('p','Review your credit price before generating. AI scene sound is generated with the video when selected. Captions, separate music tracks and voice cloning are not included. Watermark-free export is not guaranteed; exact text, logos and visual consistency may need editing.','notice'),v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
     if(v.voiceOnly){
