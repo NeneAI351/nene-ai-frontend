@@ -950,9 +950,8 @@ window.generate = async function generate(type) {
     const label = type === 'image' ? 'Image → Video' : 'Text → Video';
     const html = `
       <div style="margin-top:18px;padding:16px;border:1px solid rgba(212,175,55,.45);border-radius:16px;background:rgba(255,255,255,.04)">
-        <h3 style="margin:0 0 10px">🎬 ${label} ready</h3>
-        <video controls playsinline style="width:100%;max-width:900px;border-radius:12px" src="${videoUrl}"></video>
-        <p style="margin:10px 0 0"><a href="${videoUrl}" target="_blank" rel="noopener">Open video</a></p>
+        <h3>Done</h3><p>Check in My Creations for the finished video.</p>
+        <button type="button" class="btn" onclick="renderCreations('videos')">Go to My Creations</button>
       </div>`;
     if (container) {
       container.innerHTML = html;
@@ -976,7 +975,7 @@ window.generate = async function generate(type) {
         createdAt: new Date().toISOString()
       });
       if (typeof saveState === 'function') saveState();
-      setTimeout(()=>{ if(typeof renderCreations==='function') renderCreations(); },50);
+
     }
   } catch (err) {
     try {
@@ -1176,11 +1175,11 @@ if ('serviceWorker' in navigator) {
 <script src="./social-content.js?v=51"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=63"></script>
-<script src="./story-studio.js?v=66"></script>
+<script src="./video-studio.js?v=64"></script>
+<script src="./story-studio.js?v=67"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
-<script src="./photo-design.js?v=6"></script>
+<script src="./photo-design.js?v=7"></script>
 <script src="./lip-sync.js?v=1"></script>
 <script src="./translate-subtitles.js?v=3"></script>
 <script src="./layout.js?v=63"></script>

@@ -12,11 +12,20 @@ async function setup({enabled=true,fail=false,saved,sceneFailure=false,brokenQuo
  w.eval(source);await w.openTool('story');return {w,dom,calls};
 }
 const plan={owner:USER,title:'River story',storyPrompt:'Friends cross a river',characters:[{id:USER}],scenes:[{title:'Opening',brief:'Establish river',generate_audio:true,sound_direction:'Flowing water',characters:[]},{title:'Ending',brief:'Reach home',generate_audio:false,sound_direction:'ignored',characters:[]}]};
+async function openCreations(s){
+ const {w}=s;
+ const list=w.document.createElement('section');list.id='neneStoryFilms';
+ w.document.querySelector('main').replaceChildren(list);
+ const original=w.fetch;
+ w.fetch=async(url,options)=>url.endsWith('/api/stories')?{ok:true,json:async()=>({items:[{id:STORY,title:'River',status:'completed'}]})}:original(url,options);
+ await w.neneLoadStoryLibrary(list);
+ return list;
+}
 const paid=s=>s.calls.filter(c=>c.url.endsWith('/api/generations'));
 test('story reviews the total, saves sound settings, submits durable scenes and privately assembles',async()=>{
  const s=await setup();await s.w.neneGenerateDurableStory(plan);assert.equal(paid(s).length,0);assert.match(s.w.document.querySelector('dialog').textContent,/240 paid credits total/);s.w.document.querySelector('dialog .gold').click();await settle();assert.equal(paid(s).length,2);
  const bodies=paid(s).map(c=>JSON.parse(c.options.body));assert.equal(bodies[0].generate_audio,true);assert.match(bodies[0].prompt,/Flowing water/);assert.equal(bodies[1].generate_audio,false);assert.doesNotMatch(bodies[1].prompt,/ignored/);assert.equal(bodies[0].credit_limit,'120');
- assert.ok(s.calls.some(c=>c.url.endsWith('/api/stories/'+STORY+'/assemble')));assert.ok(s.w.document.querySelector('video'));assert.ok(!s.calls.some(c=>/\/api\/(generate|story\/assemble)$/.test(c.url)));assert.doesNotMatch(s.w.localStorage.getItem('nene_durable_story_v1:'+USER),/signature=|Bearer|data:image/);s.dom.window.close();
+ assert.ok(s.calls.some(c=>c.url.endsWith('/api/stories/'+STORY+'/assemble')));assert.equal(s.w.document.querySelector('video'),null);assert.ok(!s.calls.some(c=>/\/api\/(generate|story\/assemble)$/.test(c.url)));assert.doesNotMatch(s.w.localStorage.getItem('nene_durable_story_v1:'+USER),/signature=|Bearer|data:image/);s.dom.window.close();
 });
 test('a lost submission response replays exactly the same paid scene key and payload',async()=>{
  const first=await setup({fail:true});await first.w.neneGenerateDurableStory(plan);first.w.document.querySelector('dialog .gold').click();await settle();const saved=JSON.parse(first.w.localStorage.getItem('nene_durable_story_v1:'+USER)),before=paid(first)[0];first.dom.window.close();
@@ -115,10 +124,12 @@ test('invalid total never permits a paid story request',async()=>{const s=await 
 test('failed scene requires a fresh review and uses the safe retry endpoint before continuing',async()=>{
  const s=await setup({sceneFailure:true});await s.w.neneGenerateDurableStory(plan);s.w.document.querySelector('dialog .gold').click();await settle();
  const b=[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Review retry for scene 1');assert.ok(b);b.click();await settle();assert.equal(s.calls.filter(c=>c.url.endsWith('/retry')).length,0);
- s.w.document.querySelector('dialog .gold').click();await settle();const retries=s.calls.filter(c=>c.url.endsWith('/retry'));assert.equal(retries.length,1);assert.equal(JSON.parse(retries[0].options.body).failed_generation_id,JOB);assert.equal(JSON.parse(retries[0].options.body).credit_limit,'120');assert.ok([...s.w.document.querySelectorAll('button')].some(b=>b.textContent==='Watch finished film'));s.dom.window.close();
+ s.w.document.querySelector('dialog .gold').click();await settle();const retries=s.calls.filter(c=>c.url.endsWith('/retry'));assert.equal(retries.length,1);assert.equal(JSON.parse(retries[0].options.body).failed_generation_id,JOB);assert.equal(JSON.parse(retries[0].options.body).credit_limit,'120');assert.match(s.w.document.getElementById('neneStoryProgress').textContent,/^Done\. Check in My Creations for the finished video\./);s.dom.window.close();
 });
 test('scene preview advances in order through private GET links without further generation',async()=>{
  const s=await setup();await s.w.neneGenerateDurableStory(plan);s.w.document.querySelector('dialog .gold').click();await settle();const count=paid(s).length;
+ const list=await openCreations(s);
+ [...list.querySelectorAll('button')].find(b=>b.textContent==='Open story').click();await settle();
  const b=[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Preview scenes in order');b.click();await settle();const player=s.w.document.querySelector('#neneStoryWorkspace video');assert.equal(player.getAttribute('aria-label'),'Scene 1');player.onended();await settle();assert.equal(player.getAttribute('aria-label'),'Scene 2');assert.equal(paid(s).length,count);s.dom.window.close();
 });
 
@@ -146,7 +157,7 @@ test('creating stays visible until the backend completes the film; errors never 
  await s.w.neneGenerateDurableStory(plan);s.w.document.querySelector('dialog .gold').click();
  assert.equal(button.textContent,'Creating…');assert.equal(button.disabled,true);
  await settle();assert.equal(button.textContent,'Combining…');assert.doesNotMatch(s.w.document.getElementById('neneStoryProgress').textContent,/^Done/);
- finish();await settle();assert.equal(button.textContent,'Done');assert.match(s.w.document.getElementById('neneStoryProgress').textContent,/saved to My Creations/);s.dom.window.close();
+ finish();await settle();assert.equal(button.textContent,'Done');assert.match(s.w.document.getElementById('neneStoryProgress').textContent,/Check in My Creations for the finished video/);s.dom.window.close();
  const failed=await setup({fail:true});await failed.w.neneGenerateDurableStory(plan);failed.w.document.querySelector('dialog .gold').click();await settle();assert.equal(failed.w.document.getElementById('neneStoryProgress').dataset.state,'Check saved progress');failed.dom.window.close();
 });
 
@@ -186,7 +197,8 @@ test('vertical stories persist the export format and open the finished private f
  s.w.HTMLMediaElement.prototype.pause=()=>{};
  s.w.HTMLMediaElement.prototype.requestFullscreen=async()=>{requested=true;};
  const count=paid(s).length;
- [...doc.querySelectorAll('button')].find(b=>b.textContent==='Watch finished film').click();
+ const list=await openCreations(s);
+ [...list.querySelectorAll('button')].find(b=>b.textContent==='Watch finished film').click();
  await settle();
  assert.equal(requested,true);
  assert.ok(doc.querySelector('#neneFilmPlayer[open] video')?.src);
@@ -194,7 +206,7 @@ test('vertical stories persist the export format and open the finished private f
  s.dom.window.close();
 });
 
-test('a saved story becomes watchable on the open screen without submitting another job',async()=>{
+test('a saved story shows Done and directs the tester to My Creations without submitting another job',async()=>{
  const s=await setup({saved:{owner:USER,storyId:STORY,scenes:[],completed:false}});
  const {w}=s;
  let refresh,done=false;
@@ -207,7 +219,11 @@ test('a saved story becomes watchable on the open screen without submitting anot
  assert.match(library.textContent,/Creating/);
  done=true;await refresh();
  assert.doesNotMatch(library.textContent,/Creating/);
- assert.match(library.textContent,/Watch finished film/);
+ assert.match(library.textContent,/Done\. Check in My Creations for the finished video/);
+ assert.doesNotMatch(w.document.querySelector('main').textContent,/Watch finished film/);
+ let destination;w.renderCreations=section=>{destination=section;};
+ [...library.querySelectorAll('button')].find(b=>b.textContent==='Go to My Creations').click();
+ assert.equal(destination,'stories');
  assert.equal(w.document.getElementById('neneStoryProgress').dataset.state,'Done');
  assert.equal(paid(s).length,0);
  s.dom.window.close();
