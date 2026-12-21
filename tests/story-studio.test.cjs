@@ -193,3 +193,22 @@ test('vertical stories persist the export format and open the finished private f
  assert.equal(paid(s).length,count);
  s.dom.window.close();
 });
+
+test('a saved story becomes watchable on the open screen without submitting another job',async()=>{
+ const s=await setup({saved:{owner:USER,storyId:STORY,scenes:[],completed:false}});
+ const {w}=s;
+ let refresh,done=false;
+ const originalTimeout=w.setTimeout.bind(w);
+ w.setTimeout=(fn,ms,...args)=>ms===10000?(refresh=fn,1):originalTimeout(fn,ms,...args);
+ const originalFetch=w.fetch;
+ w.fetch=async(url,options)=>url.endsWith('/api/stories')?{ok:true,json:async()=>({items:[{id:STORY,title:'River',status:done?'completed':'generating'}]})}:originalFetch(url,options);
+ const library=w.document.getElementById('neneStoryLibrary');
+ await w.neneLoadStoryLibrary(library);
+ assert.match(library.textContent,/Creating/);
+ done=true;await refresh();
+ assert.doesNotMatch(library.textContent,/Creating/);
+ assert.match(library.textContent,/Watch finished film/);
+ assert.equal(w.document.getElementById('neneStoryProgress').dataset.state,'Done');
+ assert.equal(paid(s).length,0);
+ s.dom.window.close();
+});
