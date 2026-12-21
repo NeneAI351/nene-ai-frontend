@@ -159,21 +159,14 @@
     const original = node('img');
     original.alt = 'Original photo';
     original.hidden = true;
-    const edited = node('img');
-    edited.alt = 'Edited photo';
-    edited.hidden = true;
-    for (const image of [original, edited]) image.style.maxWidth = '100%';
+    original.style.maxWidth = '100%';
     const button = node('button', 'Review credit cost', 'btn gold');
     button.type = 'submit';
-    const openResult = node('a', 'Open edited photo', 'btn');
-    openResult.target = '_blank';
-    openResult.rel = 'noopener';
-    openResult.hidden = true;
-    const creations = node('button', 'Open My Creations', 'btn');
+    const creations = node('button', 'Go to My Creations', 'btn');
     creations.type = 'button';
     creations.onclick = () => window.renderCreations('photos');
     form.append(fileLabel, promptLabel, button, status);
-    root.append(form, edited, openResult, creations, original);
+    root.append(form, creations, original);
 
     let quote;
     let objectUrl;
@@ -182,10 +175,6 @@
 
     function reset() {
       quote = undefined;
-      edited.removeAttribute('src');
-      edited.hidden = true;
-      openResult.hidden = true;
-      openResult.removeAttribute('href');
       button.textContent = 'Review credit cost';
     }
 
@@ -254,11 +243,7 @@
         pendingPhotos(owner, quote.quote_id, false);
         if (!root.isConnected) return;
         quote = undefined;
-        openResult.href = url.href;
-        openResult.hidden = false;
-        edited.hidden = false;
-        edited.src = url.href;
-        status.textContent = 'Done. Your edited photo is in My Creations.';
+        status.textContent = 'Done. Check in My Creations for the edited photo.';
       } catch (error) {
         if (quote && (error.status < 500 || error.message.includes('No credits were charged'))) {
           pendingPhotos(owner, quote.quote_id, false);
@@ -277,9 +262,5 @@
       }
     };
 
-    edited.onerror = () => {
-      edited.hidden = true;
-      status.textContent = 'The preview could not load. Open the edited photo or reload it from My Creations.';
-    };
   };
 })();
