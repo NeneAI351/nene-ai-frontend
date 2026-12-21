@@ -116,18 +116,19 @@
     box.dataset.storyId=state.storyId;
     box.replaceChildren(node('h2',story.title||state.title||'Your story'));
     if(story.status==='completed'&&!document.getElementById('neneStoryFilms')){
-      box.append(node('p',finishedMessage));
+      box.append(node('p',finishedMessage),creationsButton());
       return story;
     }
-    const player=node('video');player.controls=true;player.playsInline=true;player.style.cssText='width:100%;border-radius:14px';box.append(player);
+    const inCreations=!!document.getElementById('neneStoryFilms');
+    const player=node('video');player.controls=true;player.playsInline=true;player.style.cssText='width:100%;border-radius:14px';if(inCreations)box.append(player);
     const scenes=[...story.scenes].sort((a,b)=>a.scene_index-b.scene_index);
     let current=-1;
     async function playScene(index,autoplay=true){if(state.owner!==await window.neneAuthGetUserId?.()||!box.isConnected)return;const scene=scenes[index];if(!scene||scene.status!=='succeeded')return;const url=await secureMedia(state.owner,`/api/generations/${scene.generation_id}/media-url`);if(!box.isConnected)return;current=index;player.src=url;player.setAttribute('aria-label',`Scene ${index+1}`);if(autoplay)try{await player.play();}catch(_){message('Tap play on the video to continue.');}}
     player.onended=()=>{if(scenes[current+1]?.status==='succeeded')void playScene(current+1).catch(e=>message(e.message));};
-    box.append(action('Preview scenes in order',()=>playScene(0)));
+    if(inCreations)box.append(action('Preview scenes in order',()=>playScene(0)));
     for(const scene of scenes){
       const row=node('div');row.append(node('p',`Scene ${scene.scene_index+1} · ${statusLabel(scene.status)}`));
-      if(scene.status==='succeeded')row.append(action('Preview scene '+(scene.scene_index+1),()=>playScene(scene.scene_index)));
+      if(inCreations&&scene.status==='succeeded')row.append(action('Preview scene '+(scene.scene_index+1),()=>playScene(scene.scene_index)));
       if(scene.status==='failed')row.append(action('Review retry for scene '+(scene.scene_index+1),async()=>{
         if(busy)return;
         const local=state.scenes?.find(s=>s.scene_index===scene.scene_index);
@@ -158,8 +159,10 @@
     }
     return story;
   }
+  function creationsButton(){return action('Go to My Creations',()=>window.renderCreations('stories'));}
   function showReady(){
     progress('Done',finishedMessage);
+    document.getElementById('neneStoryProgress').append(creationsButton());
   }
   async function assemble(state){
     if(state.owner!==await window.neneAuthGetUserId?.())throw Error('Sign in to the same account.');
@@ -306,7 +309,7 @@
           const label=story.status==='completed'&&!inCreations?finishedMessage:statusLabel(story.status);
           row.replaceChildren(node('h3',story.title),node('p',label));
           if(story.status==='completed'){
-            if(inCreations)row.append(action('Watch finished film',()=>watchFilm(state)));
+            row.append(inCreations?action('Watch finished film',()=>watchFilm(state)):creationsButton());
             const saved=JSON.parse(localStorage.getItem(key(owner))||'null');
             if(document.getElementById('neneStoryWorkspace')?.dataset.storyId===story.id&&rows.get(story.id)?.status!=='completed')await workspace(saved?.storyId===story.id?saved:state);
             if(root.id==='neneStoryLibrary'&&saved?.storyId===story.id&&!saved.completed){
