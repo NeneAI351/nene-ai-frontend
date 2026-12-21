@@ -196,6 +196,9 @@
     v.output.replaceChildren();const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.width='100%';video.src=url.href;
     const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
     v.output.append(video,download);
+    appendReport(v,id);
+  }
+  function appendReport(v,id){
     const report=el('button','Report AI content','btn');report.type='button';report.onclick=()=>window.neneOpenOutputReport?.({kind:'video',id,owner:v.owner});v.output.append(report);
   }
   function videoProgress(status){
@@ -211,6 +214,7 @@
           say(v,'Done. Your video is ready to play here or in My Creations → Videos.');await media(v,id);
         }else{
           say(v,'Done. Check in My Creations for the finished video.');
+          appendReport(v,id);
         }
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
