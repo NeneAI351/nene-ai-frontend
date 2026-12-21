@@ -96,9 +96,15 @@
           option.value = String(scenes.length);
           count.append(option);
         }
+        count.dataset.directorTitle = record.plan.title;
+        document.querySelectorAll('.storyCharacterCheck:checked').forEach(input => { input.checked = false; });
         count.value = String(scenes.length);
         count.dispatchEvent(new Event('change', { bubbles: true }));
-        prompt.value = record.brief?.idea || record.plan.summary || record.plan.title;
+        prompt.value = record.plan.summary || record.brief?.idea || record.plan.title;
+        const direction = document.getElementById('storyCharacter');
+        if (direction) direction.value = (record.plan.continuity_notes || '').slice(0, 900);
+        const format = document.getElementById('storyFormat');
+        if (format) format.value = record.brief?.aspect_ratio === '9:16' ? '9:16' : '16:9';
         const duration = document.getElementById('neneDuration');
         if (duration && [...duration.options].some(option => option.value === String(record.brief?.scene_seconds))) {
           duration.value = String(record.brief.scene_seconds);
@@ -108,11 +114,36 @@
         const sounds = document.querySelectorAll('.storySceneSound');
         scenes.forEach((scene, index) => {
           if (titles[index]) titles[index].value = String(scene.title || '').slice(0, 120);
-          if (briefs[index]) briefs[index].value = String(scene.visual_prompt || '').slice(0, 1200);
+          if (briefs[index]) briefs[index].value = [scene.visual_prompt, scene.on_screen_text && 'On-screen text: ' + scene.on_screen_text].filter(Boolean).join('\n').slice(0, 1200);
           if (sounds[index]) sounds[index].value = [scene.narration, scene.sound_direction].filter(Boolean).join('\n').slice(0, 500);
         });
         const notice = document.getElementById('neneProviderNotice');
-        if (notice) notice.textContent = 'Director scenes loaded. Choose your characters and review the credit cost before generating. Story films are assembled in landscape format.';
+        if (notice) notice.textContent = 'Director scenes loaded. Review the total credit cost before creating your film.' +
+          (record.brief?.aspect_ratio === '1:1' ? ' Square plans use landscape for the finished story.' : '');
+        const reviewButton = document.getElementById('neneGenerateBtn');
+        if (reviewButton) {
+          reviewButton.disabled = false;
+          reviewButton.textContent = 'Review story credits';
+          reviewButton.ontouchend = null;
+          reviewButton.onclick = async () => {
+            if (reviewButton.disabled || owner !== await window.neneAuthGetUserId?.() || !reviewButton.isConnected) return;
+            reviewButton.disabled = true;
+            try {
+              const imported = {
+                owner, title: record.plan.title, storyPrompt: prompt.value, characters: [],
+                characterDirection: direction?.value || '', genre: 'Cinematic',
+                scenes: scenes.map((scene, i) => ({
+                  title: document.querySelectorAll('.storySceneTitle')[i]?.value || scene.title,
+                  brief: document.querySelectorAll('.storySceneBrief')[i]?.value || scene.visual_prompt,
+                  generate_audio: document.querySelectorAll('.storySceneAudio')[i]?.value !== 'silent',
+                  sound_direction: document.querySelectorAll('.storySceneSound')[i]?.value || '', characters: []
+                }))
+              };
+              await window.neneGenerateDurableStory(imported);
+            } finally { reviewButton.disabled = false; }
+          };
+          await reviewButton.onclick();
+        }
       } finally {
         story.disabled = false;
       }
@@ -148,11 +179,12 @@
       const record = await api(view, '/plans', { method: 'POST', headers: { 'Content-Type': 'application/json',
         'Idempotency-Key': retryRequest.key }, body: serialized });
       showPlan(view, record);
-      message(view, 'Your production plan is ready. Review the scenes before choosing any video generation.');
+      await window.neneRefreshPaidWallet?.();
+      const balance = window.NENE_PAID_WALLET;
+      message(view, 'Your production plan is ready.' + (Number.isFinite(balance) ? ' Wallet balance: ' + balance + ' credits.' : '') + ' Review the scenes before choosing any video generation.');
       // Keep the same key until the brief changes: repeated clicks retrieve the
       // saved result rather than charging the model for identical work again.
       await loadPlans(view);
-      await window.neneRefreshPaidWallet?.();
     } catch (error) { if (activeView === view) message(view, error.message); }
     finally { busy = false; if (view.isConnected) button.disabled = !view.available || owner!==view.owner; }
   };
