@@ -124,7 +124,7 @@ test('invalid total never permits a paid story request',async()=>{const s=await 
 test('failed scene requires a fresh review and uses the safe retry endpoint before continuing',async()=>{
  const s=await setup({sceneFailure:true});await s.w.neneGenerateDurableStory(plan);s.w.document.querySelector('dialog .gold').click();await settle();
  const b=[...s.w.document.querySelectorAll('button')].find(b=>b.textContent==='Review retry for scene 1');assert.ok(b);b.click();await settle();assert.equal(s.calls.filter(c=>c.url.endsWith('/retry')).length,0);
- s.w.document.querySelector('dialog .gold').click();await settle();const retries=s.calls.filter(c=>c.url.endsWith('/retry'));assert.equal(retries.length,1);assert.equal(JSON.parse(retries[0].options.body).failed_generation_id,JOB);assert.equal(JSON.parse(retries[0].options.body).credit_limit,'120');assert.equal(s.w.document.getElementById('neneStoryProgress').textContent,'Done. Check in My Creations for the finished video.');s.dom.window.close();
+ s.w.document.querySelector('dialog .gold').click();await settle();const retries=s.calls.filter(c=>c.url.endsWith('/retry'));assert.equal(retries.length,1);assert.equal(JSON.parse(retries[0].options.body).failed_generation_id,JOB);assert.equal(JSON.parse(retries[0].options.body).credit_limit,'120');assert.match(s.w.document.getElementById('neneStoryProgress').textContent,/^Done\. Check in My Creations for the finished video\./);s.dom.window.close();
 });
 test('scene preview advances in order through private GET links without further generation',async()=>{
  const s=await setup();await s.w.neneGenerateDurableStory(plan);s.w.document.querySelector('dialog .gold').click();await settle();const count=paid(s).length;
@@ -221,6 +221,9 @@ test('a saved story shows Done and directs the tester to My Creations without su
  assert.doesNotMatch(library.textContent,/Creating/);
  assert.match(library.textContent,/Done\. Check in My Creations for the finished video/);
  assert.doesNotMatch(w.document.querySelector('main').textContent,/Watch finished film/);
+ let destination;w.renderCreations=section=>{destination=section;};
+ [...library.querySelectorAll('button')].find(b=>b.textContent==='Go to My Creations').click();
+ assert.equal(destination,'stories');
  assert.equal(w.document.getElementById('neneStoryProgress').dataset.state,'Done');
  assert.equal(paid(s).length,0);
  s.dom.window.close();
