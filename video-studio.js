@@ -152,6 +152,7 @@
       const result=await api(v,'/api/generations',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':v.pending.key},body:JSON.stringify(v.pending.payload)});
       if(!alive(v))return;
       rememberJob(v,result.generation_id,v.pending.draft.idea.slice(0,100));
+      v.library.hidden=false;
       localStorage.removeItem(storageKey(v,'pending'));v.pending=null;v.quote=null;
       v.generate.textContent='Review price before creating another video';restoreLatestVideo(v);
       say(v,'Video submitted. Follow its progress in My Creations → Videos.');
@@ -186,7 +187,7 @@
   }
   function restoreLatestVideo(v){
     const jobs=read(v,'jobs',[]);
-    if(!v.selected&&Array.isArray(jobs))v.selected=jobs.find(job=>UUID.test(job.id))?.id||null;
+    if(v.mode==='talking'&&!v.selected&&Array.isArray(jobs))v.selected=jobs.find(job=>UUID.test(job.id))?.id||null;
     v.refresh.disabled=!v.selected;
     v.refresh.hidden=!v.selected;
   }
@@ -534,6 +535,7 @@
     v.refresh=el('button','Check latest video','btn');v.refresh.disabled=true;v.refresh.hidden=true;v.refresh.onclick=()=>v.selected&&poll(v,v.selected,0);
     v.output=el('div');v.output.id='video-output';
     const library=el('button',mode==='talking'?'Track video in My Creations':'Go to My Creations','btn');
+    v.library=library;library.hidden=mode!=='talking';
     library.type='button';library.onclick=()=>renderCreations('videos');
     root.append(v.form,el('p','Review your credit price before generating. AI scene sound is generated with the video when selected. Captions, separate music tracks and voice cloning are not included. Watermark-free export is not guaranteed; exact text, logos and visual consistency may need editing.','notice'),v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
     if(v.voiceOnly){
@@ -554,7 +556,7 @@
   window.addEventListener('nene-auth-changed',()=>{
     window.neneLoadFinishedVideos(document.getElementById('neneFinishedVideos'));
     const v=active;if(!v||!alive(v))return;
-    document.querySelectorAll('.video-choice-overlay').forEach(e=>e.remove());clearTimeout(v.timer);v.owner=null;v.quote=null;v.pending=null;v.accepting=false;v.selected=null;v.output.replaceChildren();v.refresh.hidden=true;v.form.reset();v.backupAvailable=false;v.backupOption.disabled=true;v.form.elements.provider.options[0].disabled=false;v.syncResolution();v.updateProvider();v.updateSpeechUI?.();v.imageData=null;v.sourceImageId=null;v.audioData=null;v.audioAsset=null;v.approvedSpeech=null;v.speechQuote=null;v.speechSelected=null;clearTimeout(v.speechTimer);if(v.voiceOutput)v.voiceOutput.replaceChildren();if(v.voiceJobs)v.voiceJobs.replaceChildren();if(v.voiceGenerate)v.voiceGenerate.disabled=true;if(v.audioFile)v.audioFile.value='';if(v.preview){v.preview.removeAttribute('src');v.preview.style.display='none';}for(const button of v.form.querySelectorAll('[data-choice-for]'))button.textContent=displayValue(button.dataset.choiceFor,v.form.elements[button.dataset.choiceFor].value);lock(v,false);v.generate.disabled=true;
+    document.querySelectorAll('.video-choice-overlay').forEach(e=>e.remove());clearTimeout(v.timer);v.library.hidden=v.mode!=='talking';v.owner=null;v.quote=null;v.pending=null;v.accepting=false;v.selected=null;v.output.replaceChildren();v.refresh.hidden=true;v.form.reset();v.backupAvailable=false;v.backupOption.disabled=true;v.form.elements.provider.options[0].disabled=false;v.syncResolution();v.updateProvider();v.updateSpeechUI?.();v.imageData=null;v.sourceImageId=null;v.audioData=null;v.audioAsset=null;v.approvedSpeech=null;v.speechQuote=null;v.speechSelected=null;clearTimeout(v.speechTimer);if(v.voiceOutput)v.voiceOutput.replaceChildren();if(v.voiceJobs)v.voiceJobs.replaceChildren();if(v.voiceGenerate)v.voiceGenerate.disabled=true;if(v.audioFile)v.audioFile.value='';if(v.preview){v.preview.removeAttribute('src');v.preview.style.display='none';}for(const button of v.form.querySelectorAll('[data-choice-for]'))button.textContent=displayValue(button.dataset.choiceFor,v.form.elements[button.dataset.choiceFor].value);lock(v,false);v.generate.disabled=true;
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
