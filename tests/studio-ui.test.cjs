@@ -26,5 +26,6 @@ for(const [tool,prefix] of [['ad-studio','ad'],['social-content','social'],['vid
 test('AI Director rejects a previous account’s delayed plan response after switching accounts',async()=>{
  const s=await setup('director',{available:true});let release;let first=true;
  s.w.fetch=async(url)=>{if(url.endsWith('/status'))return {ok:true,json:async()=>({available:true,credit_cost:'10',message:'10 paid credits'})};if(first){first=false;await new Promise(r=>release=r);return {ok:true,json:async()=>({items:[{plan:{title:'PRIVATE OLD ACCOUNT PLAN',scenes:[]}}]})};}return {ok:true,json:async()=>({items:[{plan:{title:'New account plan',scenes:[]}}]})};};
- const opening=s.open();await settle();assert.ok(release);s.setOwner(OTHER);s.w.dispatchEvent(new s.w.Event('nene-auth-changed'));await settle();release();await opening;await settle();assert.doesNotMatch(s.w.document.body.textContent,/PRIVATE OLD ACCOUNT PLAN/);assert.match(s.w.document.body.textContent,/New account plan/);s.dom.window.close();
+ assert.equal(s.calls.some(call=>call.url.endsWith('/plans')),false);
+ const opening=s.w.neneOpenDirectorPlans(true);await settle();assert.ok(release);s.setOwner(OTHER);s.w.dispatchEvent(new s.w.Event('nene-auth-changed'));await settle();release();await opening;await settle();assert.doesNotMatch(s.w.document.body.textContent,/PRIVATE OLD ACCOUNT PLAN/);assert.match(s.w.document.body.textContent,/New account plan/);s.dom.window.close();
 });
