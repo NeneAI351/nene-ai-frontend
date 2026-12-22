@@ -185,7 +185,7 @@
       // Keep the same key until the brief changes: repeated clicks retrieve the
       // saved result rather than charging the model for identical work again.
       await loadPlans(view);
-    } catch (error) { if (activeView === view) message(view, error.message); }
+    } catch (error) { if (activeView === view) message(view, error.message); await window.neneRefreshPaidWallet?.(); }
     finally { busy = false; if (view.isConnected) button.disabled = !view.available || owner!==view.owner; }
   };
   window.neneOpenDirectorPlans = async function () {
@@ -251,7 +251,8 @@
     check.onclick = () => { if (!busy) refresh(); };
     const results = node('div'); results.id = 'directorResult';
     const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
-    view.append(generate, signIn, check, results, node('h2', 'Saved production plans'), saved);
+    const feeNotice = node('p', 'If planning fails, only verified processing costs can be charged, up to the displayed plan price. Without a verified cost, you get all reserved credits back.', 'subtitle');
+    view.append(generate, feeNotice, signIn, check, results, node('h2', 'Saved production plans'), saved);
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
     window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,jobs:saved,settings:true});
     await refresh();
