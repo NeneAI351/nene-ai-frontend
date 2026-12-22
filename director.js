@@ -35,7 +35,7 @@
       }
       return body;
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('Planning timed out. Check saved plans before retrying. A retry of this idea will reuse the same request key.');
+      if (error.name === 'AbortError') throw new Error('Planning timed out. Check My Creations for your plan before retrying. A retry of this idea will reuse the same request key.');
       throw error;
     } finally { clearTimeout(timer); }
   }
@@ -52,8 +52,14 @@
     const result = view.querySelector('#directorResult'); result.replaceChildren();
     if (!record?.plan || !Array.isArray(record.plan.scenes)) throw new Error('The saved plan could not be displayed.');
     result.append(node('h2', record.plan.title), node('p', record.plan.summary, 'subtitle'),
-      node('p', 'Production plan saved to your account. Video, narration audio, music and captions have not been rendered.', 'notice'),
+      node('p', 'Production plan saved in My Creations. Video, narration audio, music and captions have not been rendered.', 'notice'),
       node('p', record.plan.continuity_notes, 'subtitle'));
+    if (!view.savedOnly) {
+      const creations = node('button', 'Go to My Creations', 'btn');
+      creations.type = 'button';
+      creations.onclick = () => window.renderCreations('plans');
+      result.append(creations);
+    }
     record.plan.scenes.forEach((scene, index) => {
       const card = node('section', undefined, 'block');
       card.append(node('h3', `${index + 1}. ${scene.title}`));
@@ -184,15 +190,15 @@
       message(view, 'Your production plan is ready.' + (Number.isFinite(balance) ? ' Wallet balance: ' + balance + ' credits.' : '') + ' Review the scenes before choosing any video generation.');
       // Keep the same key until the brief changes: repeated clicks retrieve the
       // saved result rather than charging the model for identical work again.
-      await loadPlans(view);
     } catch (error) { if (activeView === view) message(view, error.message); await window.neneRefreshPaidWallet?.(); }
     finally { busy = false; if (view.isConnected) button.disabled = !view.available || owner!==view.owner; }
   };
-  window.neneOpenDirectorPlans = async function () {
-    const view = node('main'); view.savedOnly = true; activeView = view;
+  window.neneOpenDirectorPlans = async function (fromCreations = false) {
+    const view = node('main'); view.savedOnly = true; view.fromCreations = fromCreations; activeView = view;
     setNav('creations');
     const back = node('button', '‹', 'back'); back.type = 'button';
-    back.setAttribute('aria-label', 'Back to Projects'); back.onclick = () => window.renderProjects();
+    back.setAttribute('aria-label', fromCreations ? 'Back to My Creations' : 'Back to Projects');
+    back.onclick = () => fromCreations ? window.renderCreations() : window.renderProjects();
     const heading = node('div', undefined, 'toolhead'); heading.append(back, node('h1', 'AI Director plans'));
     const status = node('p', 'Loading plans…', 'notice'); status.id = 'directorMessage'; status.setAttribute('role', 'status');
     const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
@@ -231,7 +237,7 @@
     const generate = node('button', 'Create production plan', 'btn gold'); generate.type = 'button'; generate.id = 'directorGenerate'; generate.disabled = true;
     generate.onclick = window.neneBuildDirectorPlan;
     const signIn = node('button', 'Sign in', 'btn'); signIn.type = 'button'; signIn.onclick = () => window.neneOpenAuth?.();
-    const check = node('button', 'Check connection / refresh saved plans', 'btn'); check.type = 'button';
+    const check = node('button', 'Check connection', 'btn'); check.type = 'button';
     async function refresh() {
       const ticket=(view.refreshTicket||0)+1;view.refreshTicket=ticket;
       check.disabled = true;generate.disabled=true;
@@ -244,25 +250,23 @@
         view.reviewedCredits=state.credit_cost;
         view.available=state.available===true && Number(view.reviewedCredits)>0;generate.disabled = !view.available; message(view, state.message);
         generate.textContent = state.available && state.credit_cost ? `Create production plan · ${state.credit_cost} paid credits` : 'Create production plan';
-        await loadPlans(view);
       } catch (error) { if (activeView === view && ticket===view.refreshTicket) { generate.disabled = true; message(view, error.message); } }
       finally { check.disabled = false; }
     }
     check.onclick = () => { if (!busy) refresh(); };
     const results = node('div'); results.id = 'directorResult';
-    const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
-    view.append(generate, signIn, check, results, node('h2', 'Saved production plans'), saved);
+    view.append(generate, signIn, check, results);
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
-    window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,jobs:saved,settings:true});
+    window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,settings:true});
     await refresh();
   };
   window.addEventListener('nene-auth-changed',()=>{
     const view=activeView;if(!view?.isConnected)return;
-    if(view.savedOnly){view.owner=null;void window.neneOpenDirectorPlans();return;}
+    if(view.savedOnly){view.owner=null;void window.neneOpenDirectorPlans(view.fromCreations);return;}
     view.owner=null;view.available=false;view.refreshTicket=(view.refreshTicket||0)+1;retryRequest=null;
-    view.querySelector('#directorGenerate').disabled=true;view.querySelector('#directorSaved').replaceChildren();view.querySelector('#directorResult').replaceChildren();
+    view.querySelector('#directorGenerate').disabled=true;view.querySelector('#directorResult').replaceChildren();
     view.querySelector('#directorIdea').value='';
-    message(view,'Account changed. Refresh to load this account’s saved plans.');
+    message(view,'Account changed. Refresh to check planning availability.');
     if(!busy)view.refresh?.();
   });
 })();
