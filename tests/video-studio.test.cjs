@@ -214,3 +214,16 @@ for(const seconds of [6,8,10]){
   }finally{s.dom.window.close();}
  });
 }
+
+for(const mode of ['text','image']){
+ test(mode+' video reopens with a clean creation screen',async()=>{
+  const s=await setup({mode}),w=s.w;
+  w.localStorage.setItem('nene_video_'+mode+'_jobs_v1:'+USER,JSON.stringify([{id:JOB,title:'Past film'}]));
+  await w.neneOpenVideoStudio(mode);
+  const buttons=[...w.document.querySelectorAll('button')];
+  assert.equal(buttons.find(b=>b.textContent==='Go to My Creations').hidden,true);
+  assert.equal(buttons.find(b=>b.textContent==='Check latest video').hidden,true);
+  assert.equal(w.document.querySelector('#video-output').childElementCount,0);
+  s.dom.window.close();
+ });
+}

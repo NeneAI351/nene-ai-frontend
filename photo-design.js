@@ -164,6 +164,7 @@
     button.type = 'submit';
     const creations = node('button', 'Go to My Creations', 'btn');
     creations.type = 'button';
+    creations.hidden = true;
     creations.onclick = () => window.renderCreations('photos');
     form.append(fileLabel, promptLabel, button, status);
     root.append(form, creations, original);
@@ -174,6 +175,8 @@
     status.textContent = 'Choose a PNG, JPEG, or WebP photo up to 7 MB. Describe the change you want, such as changing an outfit, replacing the background, or removing an object.';
 
     function reset() {
+      if (!creations.hidden) status.textContent = '';
+      creations.hidden = true;
       quote = undefined;
       button.textContent = 'Review credit cost';
     }
@@ -244,6 +247,7 @@
         if (!root.isConnected) return;
         quote = undefined;
         status.textContent = 'Done. Check in My Creations for the edited photo.';
+        creations.hidden = false;
       } catch (error) {
         if (quote && (error.status < 500 || error.message.includes('No credits were charged'))) {
           pendingPhotos(owner, quote.quote_id, false);
