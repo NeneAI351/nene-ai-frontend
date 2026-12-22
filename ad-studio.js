@@ -61,9 +61,10 @@
     try{
       if(!await window.neneRequireAccount?.('Sign in to review your advertisement.'))return;
       if(!v.owner)await checkAccount(v);
-      const d=draft(v);v.busy=true;v.review.disabled=true;v.generate.disabled=true;
+      const d=draft(v);v.quote=null;v.busy=true;v.review.disabled=true;v.generate.disabled=true;
       const catalog=await api(v,'/api/providers');
-      const engine=['ltx','magic-hour'].find(id=>catalog.providers?.some(provider=>provider.id===id&&provider.available===true&&provider.generation_types?.includes('text-to-video')));
+      const engines=d.resolution==='480p'?['magic-hour']:['ltx','magic-hour'];
+      const engine=engines.find(id=>catalog.providers?.some(provider=>provider.id===id&&provider.available===true&&provider.generation_types?.includes('text-to-video')));
       if(!engine)throw Error('Advertisement creation is temporarily unavailable. Please try again later.');
       const body=payload(d,engine);
       const q=await api(v,'/api/pricing/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:body.provider,model:body.model,resolution:body.resolution,duration:body.duration})});
@@ -193,7 +194,7 @@
     for(const [name,label,max] of [['product','Product or business',160],['audience','Target audience',300],['benefit','Product benefit and visual brief',2000],['offer','Offer (optional)',500],['cta','Call to action',300]]){
       const block=el('div',undefined,'block'),caption=el('label',label,'label');const input=el(name==='benefit'?'textarea':'input');input.id='ad-'+name;input.name=name;input.maxLength=max;input.className='field';input.placeholder=({product:'e.g. A bakery selling freshly baked bread',audience:'e.g. Local families and office workers',benefit:'What makes it useful? What should viewers see?',offer:'e.g. 10% off this weekend',cta:'e.g. Visit our shop today'}[name]);caption.htmlFor=input.id;block.append(caption,input);v.form.append(block);
     }
-    for(const [name,label,options] of [['style','Visual style',['Cinematic','Product showcase','Luxury','Minimalist']],['duration','Video duration',['6','8','10']],['resolution','Resolution',['720p','1080p']],['ratio','Aspect ratio',['16:9','9:16','1:1']]]){
+    for(const [name,label,options] of [['style','Visual style',['Cinematic','Product showcase','Luxury','Minimalist']],['duration','Video duration',['6','8','10']],['resolution','Resolution',window.NENE_STANDARD_VIDEO_ONLY ? ['480p'] : ['720p','1080p']],['ratio','Aspect ratio',['16:9','9:16','1:1']]]){
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id='ad-'+name;caption.htmlFor=select.id;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}block.append(caption,select);v.form.append(block);
     }
