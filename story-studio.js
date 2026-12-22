@@ -350,8 +350,9 @@
     quality.disabled=true;
     try{const owner=await window.neneAuthGetUserId?.();const saved=JSON.parse(localStorage.getItem(key(owner))||'null');resume.hidden=!saved||saved.completed;
       const availability=await api(owner,'/api/generation-availability');
-      for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
-      quality.disabled=false;
+      for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r) || (window.NENE_STANDARD_VIDEO_ONLY && r !== '480p'))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
+      quality.disabled=!quality.options.length;
+      if(quality.disabled)message('Story video creation is temporarily unavailable at 480p.');
     }catch(e){if(quality.isConnected)message('Story quality options are temporarily unavailable.');}
     return result;
   };
