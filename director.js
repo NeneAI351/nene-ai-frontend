@@ -176,7 +176,7 @@
     const button = view.querySelector('#directorGenerate'); busy = true; button.disabled = true;
     message(view, 'Planning your script and scenes… Please keep this screen open.');
     try {
-      const record = await api(view, '/plans', { method: 'POST', headers: { 'Content-Type': 'application/json',
+      const record = await api(view, '/plans?reviewed_credits='+encodeURIComponent(view.reviewedCredits), { method: 'POST', headers: { 'Content-Type': 'application/json',
         'Idempotency-Key': retryRequest.key }, body: serialized });
       showPlan(view, record);
       await window.neneRefreshPaidWallet?.();
@@ -241,7 +241,8 @@
         const state = await api(view, '/status');
         if (activeView !== view || !view.isConnected) return;
         if(ticket!==view.refreshTicket)return;
-        view.available=state.available===true;generate.disabled = !view.available; message(view, state.message);
+        view.reviewedCredits=state.credit_cost;
+        view.available=state.available===true && Number(view.reviewedCredits)>0;generate.disabled = !view.available; message(view, state.message);
         generate.textContent = state.available && state.credit_cost ? `Create production plan · ${state.credit_cost} paid credits` : 'Create production plan';
         await loadPlans(view);
       } catch (error) { if (activeView === view && ticket===view.refreshTicket) { generate.disabled = true; message(view, error.message); } }

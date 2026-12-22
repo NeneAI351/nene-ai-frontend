@@ -17,7 +17,7 @@ async function setup({ signedIn=true, available=true, fail=false }={}) {
   w.fetch=async(url, options)=>{
     calls.push({url,options});
     let data;
-    if(url.endsWith('/status'))data={available,message:available?'Ready':'Not enabled yet'};
+    if(url.endsWith('/status'))data={available,credit_cost:'20',message:available?'Ready':'Not enabled yet'};
     else if(options.method==='POST') {
       if(fail)return {ok:false,status:503,json:async()=>({detail:'Planning provider is not configured.'})};
       data=plan;
@@ -33,6 +33,7 @@ async function setup({ signedIn=true, available=true, fail=false }={}) {
     await w.neneBuildDirectorPlan();await w.neneBuildDirectorPlan();
     const submits=calls.filter(x=>x.options.method==='POST');
     assert.equal(submits.length,2);
+    assert.match(submits[0].url,/reviewed_credits=20$/);
     assert.equal(submits[0].options.headers['Idempotency-Key'],submits[1].options.headers['Idempotency-Key']);
     assert.match(submits[0].options.headers.Authorization,/^Bearer x\./);
     assert.equal(JSON.parse(submits[0].options.body).idea,'A baker opens a shop.');
