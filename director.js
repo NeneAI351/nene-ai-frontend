@@ -176,7 +176,7 @@
     const button = view.querySelector('#directorGenerate'); busy = true; button.disabled = true;
     message(view, 'Planning your script and scenes… Please keep this screen open.');
     try {
-      const record = await api(view, '/plans?reviewed_credits='+encodeURIComponent(view.reviewedCredits), { method: 'POST', headers: { 'Content-Type': 'application/json',
+      const record = await api(view, '/plans?billing_policy=response-v1&reviewed_credits='+encodeURIComponent(view.reviewedCredits), { method: 'POST', headers: { 'Content-Type': 'application/json',
         'Idempotency-Key': retryRequest.key }, body: serialized });
       showPlan(view, record);
       await window.neneRefreshPaidWallet?.();
@@ -251,7 +251,7 @@
     check.onclick = () => { if (!busy) refresh(); };
     const results = node('div'); results.id = 'directorResult';
     const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
-    const feeNotice = node('p', 'If planning fails, only verified processing costs can be charged, up to the displayed plan price. Without a verified cost, you get all reserved credits back.', 'subtitle');
+    const feeNotice = node('p', 'The displayed price applies to complete and incomplete planning responses. If no planning response arrives, your reserved credits are returned.', 'subtitle');
     view.append(generate, feeNotice, signIn, check, results, node('h2', 'Saved production plans'), saved);
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
     window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,jobs:saved,settings:true});
