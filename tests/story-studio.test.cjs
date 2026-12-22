@@ -220,3 +220,13 @@ test('only the fresh completion is shown on Create and history stays in My Creat
  assert.equal(doc.getElementById('neneResumeStory').hidden,true);
  s.dom.window.close();
 });
+
+test('standard-only story shows just the supported 480p option',async()=>{
+ for(const provider of ['magic-hour','ltx']){
+  const {dom}=await setup({provider});dom.window.NENE_STANDARD_VIDEO_ONLY=true;
+  await dom.window.openTool('story');
+  const quality=dom.window.document.querySelector('#neneResolution');
+  assert.deepEqual([...quality.options].map(o=>o.value),provider==='magic-hour'?['480p']:[]);
+  assert.equal(quality.disabled,provider!=='magic-hour');dom.window.close();
+ }
+});
