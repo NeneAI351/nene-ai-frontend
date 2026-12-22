@@ -84,7 +84,13 @@
         for(const name of fields)if(v.pending.draft[name]!==undefined){v.form.elements[name].value=v.pending.draft[name];const button=v.form.querySelector('[data-choice-for="'+name+'"]');if(button)button.textContent=displayValue(name,v.pending.draft[name]);}
         v.updateSpeechUI?.();lock(v,true);v.generate.textContent='Retry pending submission safely';v.generate.disabled=!v.accepting||!v.audioSupported;
         say(v,'A pending submission is saved on this device. Retry it with the same request key to avoid duplicate charges. '+(v.accepting?'':'Video creation is temporarily unavailable.'));
-      }else{v.pending=null;lock(v,false);selectAvailableEngine(v);v.generate.textContent='Generate video';}
+      }else{v.pending=null;lock(v,false);selectAvailableEngine(v);v.generate.textContent='Generate video';
+        if(window.NENE_STANDARD_VIDEO_ONLY && v.mode !== 'talking' && !v.form.elements.resolution.value){
+          v.review.disabled=true;
+          v.form.querySelector('[data-choice-for="resolution"]').disabled=true;
+          say(v,'480p video creation is temporarily unavailable. Please try again later.');
+        }
+      }
       restoreLatestVideo(v);if(v.mode==='talking')renderSpeechJobs(v);
     }catch(error){say(v,error.message);}
     finally{if(v.mode==='talking'&&v.owner&&alive(v)){renderSpeechJobs(v);try{const state=await api(v,'/api/speech/availability');if(!alive(v))return;v.speechAccepting=state.accepting_requests===true;if(!v.speechPending&&!v.approvedSpeech)speechSay(v,state.message||(v.speechAccepting?'Write your script and review the voice price.':'Voice generation is not enabled yet. No credits have been charged.'));}catch(e){speechSay(v,e.message);}}}
@@ -102,6 +108,7 @@
       if(!await window.neneRequireAccount?.('Sign in to review your video.'))return;
       if(!v.owner)await checkAccount(v);
       v.busy=true;v.review.disabled=true;
+      if(window.NENE_STANDARD_VIDEO_ONLY && v.mode !== 'talking' && (v.form.elements.resolution.value !== '480p' || !v.backupAvailable))throw Error('480p video creation is temporarily unavailable. Please try again later.');
       if(v.form.elements.provider.selectedOptions[0]?.disabled)throw Error('Video creation is temporarily unavailable. Please try again later.');
       const recordingData=v.audioData;
       if(v.mode==='talking'&&v.form.elements.speechMode.value==='Upload voice recording'&&!v.audioAsset){
@@ -487,11 +494,12 @@
     const block=el('div',undefined,'block'),label=el('label',mode==='image'?'Describe the motion':'Your prompt','label'),input=el('textarea');input.id='prompt';input.name='idea';input.maxLength=10000;input.placeholder=mode==='image'?'What should move? Describe the action and camera direction…':'Describe the subject, action, setting and mood…';label.htmlFor=input.id;block.append(label,input);
     if(mode==='text'||mode==='image'){const assist=el('button','✨ Enhance my prompt','btn');assist.type='button';assist.onclick=()=>window.enhanceNenePrompt?.();block.append(assist,el('small','Preview and edit your prompt before applying changes.','subtitle'));}v.form.append(block);
     const idFor={style:'neneStyle',shot:'neneShot',camera:'neneCamera',lighting:'neneLighting',motion:'neneMotion',duration:'neneDuration',resolution:'neneResolution',ratio:'neneAspectRatio',audio:'neneAudio'};
+    const standardOnly = window.NENE_STANDARD_VIDEO_ONLY && (mode === 'image' || mode === 'text');
     const group=el('div',undefined,'video-options');
-    for(const [name,label,options] of [['style','Visual style',['Cinematic','Photorealistic','Animated','3D','Documentary']],['shot','Framing',['Medium shot','Close-up','Wide establishing shot','Tracking shot']],['camera','Camera',['Smooth cinematic camera','Static locked camera','Slow dolly-in','Gentle tracking shot','Slow orbit']],['lighting','Lighting',['Natural cinematic lighting','Golden-hour lighting','Soft diffused lighting','Dramatic high-contrast lighting']],['motion','Motion',['Natural, realistic movement','Slow, elegant movement','Subtle movement with stable framing','Energetic dynamic movement']],['duration','Duration',['6','8','10']],['resolution','Resolution',['720p','1080p']],['ratio','Format',['16:9','9:16','1:1']],['audio','Sound',['AI scene sound','Silent']]]){
+    for(const [name,label,options] of [['style','Visual style',['Cinematic','Photorealistic','Animated','3D','Documentary']],['shot','Framing',['Medium shot','Close-up','Wide establishing shot','Tracking shot']],['camera','Camera',['Smooth cinematic camera','Static locked camera','Slow dolly-in','Gentle tracking shot','Slow orbit']],['lighting','Lighting',['Natural cinematic lighting','Golden-hour lighting','Soft diffused lighting','Dramatic high-contrast lighting']],['motion','Motion',['Natural, realistic movement','Slow, elegant movement','Subtle movement with stable framing','Energetic dynamic movement']],['duration','Duration',['6','8','10']],['resolution','Resolution',standardOnly ? [] : ['720p','1080p']],['ratio','Format',['16:9','9:16','1:1']],['audio','Sound',['AI scene sound','Silent']]]){
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id=idFor[name];select.hidden=true;select.setAttribute('aria-hidden','true');select.tabIndex=-1;caption.htmlFor='choice-'+name;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}
-      const button=el('button',displayValue(name,options[0]),'video-choice');button.id='choice-'+name;button.type='button';button.dataset.choiceFor=name;button.setAttribute('aria-label',label+': '+options[0]);button.setAttribute('aria-haspopup','dialog');button.onclick=()=>choose(v,label,select,button);select.addEventListener('change',()=>{button.textContent=displayValue(name,select.value);button.setAttribute('aria-label',label+': '+select.value);select.dispatchEvent(new Event('input',{bubbles:true}));});block.append(caption,select,button);group.append(block);
+      const button=el('button',options.length ? displayValue(name,options[0]) : 'Unavailable','video-choice');button.id='choice-'+name;button.type='button';button.dataset.choiceFor=name;button.setAttribute('aria-label',label+': '+(options[0] || 'Unavailable'));button.setAttribute('aria-haspopup','dialog');button.onclick=()=>choose(v,label,select,button);select.addEventListener('change',()=>{button.textContent=displayValue(name,select.value);button.setAttribute('aria-label',label+': '+select.value);select.dispatchEvent(new Event('input',{bubbles:true}));});block.append(caption,select,button);group.append(block);
     }v.form.append(group);
     const providerBlock=el('div',undefined,'block'),providerLabel=el('label','Video engine','label'),provider=el('select');provider.name='provider';provider.id='video-provider';providerLabel.htmlFor=provider.id;
     const primary=el('option','LTX · Primary');primary.value='ltx';v.backupOption=el('option','Magic Hour · MiniMax H3 backup');v.backupOption.value='magic-hour';v.backupOption.disabled=true;provider.append(primary,v.backupOption);
@@ -503,12 +511,12 @@
       if(supported && !low){
         const previous=resolution.value;
         resolution.prepend(new Option('480p','480p'));
-        resolution.value=mode==='text' && !v.primaryAvailable ? '480p' : previous;
+        resolution.value=standardOnly || (mode==='text' && !v.primaryAvailable) ? '480p' : previous;
         if(resolution.value!==previous)resolution.dispatchEvent(new Event('change'));
       }else if(!supported && low){
         low.remove();
         const button=v.form.querySelector('[data-choice-for="resolution"]');
-        button.textContent=resolution.value;
+        button.textContent=resolution.value || 'Unavailable';
         button.setAttribute('aria-label','Resolution: '+resolution.value);
       }
     };
