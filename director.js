@@ -251,8 +251,7 @@
     check.onclick = () => { if (!busy) refresh(); };
     const results = node('div'); results.id = 'directorResult';
     const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
-    const feeNotice = node('p', 'The displayed price applies to complete and incomplete planning responses. If no planning response arrives, your reserved credits are returned.', 'subtitle');
-    view.append(generate, feeNotice, signIn, check, results, node('h2', 'Saved production plans'), saved);
+    view.append(generate, signIn, check, results, node('h2', 'Saved production plans'), saved);
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
     window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,jobs:saved,settings:true});
     await refresh();
