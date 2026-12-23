@@ -39,7 +39,7 @@
       'Educational tip':'Visually demonstrate one simple tip from the supplied brief.'
     };
     if(!templates[d.template])throw new Error('Choose a supported content template.');
-    return {type:'text-to-video',provider:'ltx',model:'ltx-2-5-fast',resolution:d.resolution,duration:Number(d.duration),aspect_ratio:d.ratio,
+    return {type:'text-to-video',provider:d.resolution==='480p'?'magic-hour':'ltx',model:d.resolution==='480p'?'minimax-h3':'ltx-2-5-fast',resolution:d.resolution,duration:Number(d.duration),aspect_ratio:d.ratio,
       prompt:[`Create a ${d.duration}-second ${d.style} social video for ${d.platform}, framed at ${d.ratio}.`,
         `Content idea: ${d.idea}. Audience: ${d.audience}.`,
         `Template: ${d.template}. ${templates[d.template]}`,
@@ -72,6 +72,11 @@
       if(!await window.neneRequireAccount?.('Sign in to review your social video.'))return;
       if(!v.owner)await checkAccount(v);
       const d=draft(v),body=payload(d);v.busy=true;v.review.disabled=true;v.generate.disabled=true;
+      v.quote=null;
+      if(body.resolution==='480p'){
+        const catalog=await api(v,'/api/providers');
+        if(!catalog.providers?.some(p=>p.id===body.provider && p.available && p.generation_types?.includes('text-to-video')))throw Error('480p social video creation is temporarily unavailable. Try reviewing the price again later.');
+      }
       const q=await api(v,'/api/pricing/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:body.provider,model:body.model,resolution:body.resolution,duration:body.duration})});
       const amount=Number(q.recommended_credits);
       if(!Number.isFinite(amount)||amount<=0)throw new Error('No valid paid price is available for this social video.');
@@ -125,6 +130,14 @@
     }catch(error){
       if(!requestStarted){
         v.pending=null;say(v,'Could not save a safe pending request on this device. No generation was submitted.');return;
+      }
+      if(error.status===409 && error.message==='generation_engine_unavailable'){
+        localStorage.removeItem(storageKey(v,'pending'));
+        v.pending=null;v.quote=null;v.preview.replaceChildren();
+        if(window.NENE_STANDARD_VIDEO_ONLY)v.form.elements.resolution.value='480p';
+        v.generate.textContent='Review price before generating';
+        say(v,'This video service is unavailable for the selected settings. Your brief is ready. Review the price before trying again.');
+        return;
       }
       const definiteRejection=[400,401,402,403,422].includes(error.status)||(error.status===409 && /price increased/i.test(error.message));
       if(definiteRejection && (!hadPending || (error.status===409 && /price increased/i.test(error.message)))){
@@ -207,7 +220,7 @@
     for(const [name,label,max] of [['idea','Content idea',2000],['audience','Target audience',300],['hook','Opening visual hook (optional)',500],['cta','Ending / call to action (optional)',300]]){
       const block=el('div',undefined,'block'),caption=el('label',label,'label');const input=el(name==='idea'?'textarea':'input');input.id='social-'+name;input.name=name;input.maxLength=max;input.className='field';input.placeholder=({idea:'Describe one clear idea, moment or useful tip…',audience:'e.g. New business owners',hook:'e.g. A warm loaf coming out of the oven',cta:'e.g. Save this tip for later'}[name]);caption.htmlFor=input.id;block.append(caption,input);v.form.append(block);
     }
-    for(const [name,label,options] of [['platform','Platform guidance',['TikTok','Instagram Reels','YouTube Shorts','Facebook','LinkedIn','X']],['template','Content template',['Hook + value','Story moment','Product showcase','Educational tip']],['style','Visual style',['Cinematic','Photorealistic','Minimalist','Documentary']],['duration','Video duration',['6','8','10']],['resolution','Resolution',['720p','1080p']],['ratio','Aspect ratio',['9:16','16:9','1:1']]]){
+    for(const [name,label,options] of [['platform','Platform guidance',['TikTok','Instagram Reels','YouTube Shorts','Facebook','LinkedIn','X']],['template','Content template',['Hook + value','Story moment','Product showcase','Educational tip']],['style','Visual style',['Cinematic','Photorealistic','Minimalist','Documentary']],['duration','Video duration',['6','8','10']],['resolution','Resolution',window.NENE_STANDARD_VIDEO_ONLY ? ['480p'] : ['720p','1080p']],['ratio','Aspect ratio',['9:16','16:9','1:1']]]){
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id='social-'+name;caption.htmlFor=select.id;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}block.append(caption,select);v.form.append(block);
     }
