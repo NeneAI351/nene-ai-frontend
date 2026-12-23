@@ -58,3 +58,32 @@ test('standard-only advertisement quotes and sends the same 480p request', async
  assert.equal(submitted.provider,'magic-hour');assert.equal(submitted.resolution,'480p');assert.equal(submitted.credit_limit,'142');
  s.dom.window.close();
 });
+
+test('standard-only social content quotes and sends the same 480p request', async () => {
+ const s=await setup('social-content',{available:true});
+ const {w}=s;
+ w.NENE_STANDARD_VIDEO_ONLY=true;
+ await s.open();
+ const d=w.document;
+ assert.deepEqual([...d.querySelector('#social-resolution').options].map(o=>o.value),['480p']);
+ for(const [name,value] of Object.entries({idea:'Decorating a birthday cake',audience:'Families'})){
+  d.querySelector('#social-'+name).value=value;
+ }
+ d.querySelector('#social-review').click();
+ await settle();
+ assert.equal(s.calls.some(c=>c.url.endsWith('/pricing/quote')),false);
+ assert.equal(d.querySelector('#social-generate').disabled,true);
+ const requests=[];
+ w.fetch=async(url,options={})=>{
+  requests.push({url,body:options.body && JSON.parse(options.body)});
+  const data=url.endsWith('/providers')?{providers:['ltx','magic-hour'].map(id=>({id,available:true,generation_types:['text-to-video']}))}:
+   url.endsWith('/quote')?{recommended_credits:142}:url.endsWith('/generations')?{generation_id:OWNER}:{generation:{status:'cancelled'}};
+  return {ok:true,json:async()=>data};
+ };
+ d.querySelector('#social-review').click();await settle();
+ assert.deepEqual(requests.find(r=>r.url.endsWith('/quote')).body,{provider:'magic-hour',model:'minimax-h3',resolution:'480p',duration:6});
+ d.querySelector('#social-generate').click();await settle();
+ const submitted=requests.find(r=>r.url.endsWith('/generations')).body;
+ assert.equal(submitted.provider,'magic-hour');assert.equal(submitted.resolution,'480p');assert.equal(submitted.credit_limit,'142');
+ s.dom.window.close();
+});
