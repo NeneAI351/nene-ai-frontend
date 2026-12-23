@@ -133,7 +133,12 @@
     new MutationObserver(sync).observe(appScreen,{childList:true});
     appScreen.addEventListener('nene-page-restored',sync);
     window.addEventListener('popstate',()=>{
+      const finishingHomeNavigation=returning;
       returning=false;toolEntry=false;
+      if(finishingHomeNavigation&&!isHome()){
+        // A newer tap chose another screen while the Home history change was pending.
+        sync();return;
+      }
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
       window.closeModal?.();
       if(!isHome())window.renderHome();
