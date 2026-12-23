@@ -171,7 +171,7 @@
       const data=await api(v,`/api/generations/${id}`);if(!alive(v)||v.selected!==id)return;
       const job=data.generation||{};v.output.replaceChildren();
       if(job.status==='succeeded'){
-        say(v,'Your social video is ready. The private viewing link expires; refresh it here when needed.');await media(v,id);
+        say(v,'Your social video is ready. Tap play to watch.');await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
