@@ -1077,6 +1077,16 @@ function closeModal(){document.getElementById('modal').classList.remove('show')}
 function saveCreation(){toast("Saved to My Creations");closeModal();renderCreations()}
 function shareDemo(){toast("Share flow is ready for the real app");}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+function neneAddCreationHelp(root,tool){
+ if(!root)return;
+ const names={text:'Text-to-Video',image:'Image-to-Video',director:'AI Director',story:'Story-to-Video'};
+ const link=document.createElement('a');
+ link.href='./creation-help.html#'+tool;
+ link.textContent=names[tool]+' help';
+ link.target='_blank';
+ link.rel='noopener';
+ root.append(link);
+}
 function renderCreations(category){
  setNav('creations');
  const sections={
@@ -1094,6 +1104,8 @@ function renderCreations(category){
  if(category && Object.hasOwn(sections,category)){
   screen.innerHTML='<main><div class="toolhead"><button type="button" class="back" aria-label="Back to My Creations" onclick="renderCreations()">‹</button><h1>'+sections[category][0]+'</h1></div><button type="button" class="btn secondary" onclick="renderCreations(\''+category+'\')">Refresh</button><div class="list" id="neneCreationCategory" aria-live="polite"></div></main>';
   const list=document.getElementById('neneCreationCategory');
+  if(category==='videos'){neneAddCreationHelp(list.parentNode,'text');neneAddCreationHelp(list.parentNode,'image');}
+  if(category==='stories')neneAddCreationHelp(list.parentNode,'story');
   if(category==='videos'){
    list.innerHTML='<h2>Pending generations</h2><div id="nenePendingVideos" class="list"></div><h2>Finished videos</h2><div id="neneFinishedVideos" class="list"></div><section id="neneStoppedVideos" hidden><h2>Failed or cancelled videos</h2><div class="list"></div></section>';
    window.neneLoadPendingVideos?.(document.getElementById('nenePendingVideos'));
@@ -1173,14 +1185,14 @@ if ('serviceWorker' in navigator) {
 <script src="./video-editor.js?v=60"></script>
 <script src="./auth.js?v=54"></script>
 <script src="./studio-ui.js?v=51"></script>
-<script src="./director.js?v=57"></script>
+<script src="./director.js?v=58"></script>
 <script src="./paid-access.js?v=56"></script>
 <script src="./ad-studio.js?v=55"></script>
 <script src="./social-content.js?v=51"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=66"></script>
-<script src="./story-studio.js?v=69"></script>
+<script src="./video-studio.js?v=67"></script>
+<script src="./story-studio.js?v=70"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
 <script src="./photo-design.js?v=8"></script>

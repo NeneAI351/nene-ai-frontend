@@ -35,7 +35,7 @@
       }
       return body;
     } catch (error) {
-      if (error.name === 'AbortError') throw new Error('Planning timed out. Check My Creations for your plan before retrying. A retry of this idea will reuse the same request key.');
+      if (error.name === 'AbortError') throw new Error(options.method === 'POST' ? 'Planning timed out. Check My Creations → AI Director plans before retrying.' : view.savedOnly ? 'The plan list timed out. Reopen AI Director plans to check again.' : 'The availability check timed out. Tap Refresh to check again.');
       throw error;
     } finally { clearTimeout(timer); }
   }
@@ -204,6 +204,7 @@
     const saved = node('div', undefined, 'list'); saved.id = 'directorSaved';
     const result = node('div'); result.id = 'directorResult';
     view.append(heading, status, saved, result);
+    window.neneAddCreationHelp?.(view,'director');
     document.getElementById('screen').replaceChildren(view);
     view.owner = await window.neneAuthGetUserId?.();
     if (!view.isConnected) return;
@@ -256,6 +257,7 @@
     check.onclick = () => { if (!busy) refresh(); };
     const results = node('div'); results.id = 'directorResult';
     view.append(generate, signIn, check, results);
+    window.neneAddCreationHelp?.(view,'director');
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
     window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,settings:true});
     await refresh();
