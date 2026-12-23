@@ -27,7 +27,7 @@
       if(await window.neneAuthGetUserId?.()!==owner || v.owner!==owner)throw new Error('The account changed. Reopen Video Studio.');
       if(!response.ok){const raw=typeof data.detail==='string'?data.detail:'The video service could not complete this request.';const e=new Error(/LTX|Pixazo|Magic Hour|provider|durable|configuration|worker|database/i.test(raw)?'Video creation is temporarily unavailable. Please try again later.':raw);e.status=response.status;e.code=raw;throw e;}
       return data;
-    }catch(error){if(error.name==='AbortError')throw new Error('The request timed out. Retry the same pending submission safely; do not create another copy.');throw error;}
+    }catch(error){if(error.name==='AbortError')throw new Error('The request timed out.');throw error;}
     finally{clearTimeout(timer);}
   }
   function draft(v){const data={};for(const name of fields)data[name]=v.form.elements[name].value.trim();if(v.mode==='talking'){data.audioId=v.audioAsset?.source_audio_id||null;data.imageRevision=v.imageRevision||null;}return data;}
@@ -381,7 +381,7 @@
             }
             continue;
           }
-          card.lastChild.textContent=status?videoProgress(status):'Checking video status…';
+          card.lastChild.textContent=status?videoProgress(status):'Status unavailable. Tap Refresh to check this video again.';
           activeJobs.push(job);
         }
         if(!root.childElementCount)root.textContent='No pending videos on this device.';
@@ -546,6 +546,7 @@
     v.library=library;library.hidden=mode!=='talking';
     library.type='button';library.onclick=()=>renderCreations('videos');
     root.append(v.form,el('p','Review your credit price before generating. AI scene sound is generated with the video when selected. Captions, separate music tracks and voice cloning are not included. Watermark-free export is not guaranteed; exact text, logos and visual consistency may need editing.','notice'),v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
+    if(mode==='text'||mode==='image')window.neneAddCreationHelp?.(root,mode);
     if(v.voiceOnly){
       v.dialogueLabel.textContent='Your voice script';dialogue.placeholder='Write the words you want the AI voice to say…';
       v.speechHint.textContent='Voice generation uses paid credits. Review the cost before submitting, then listen to your saved track. No photo is needed for audio. Animation is optional and charged separately.';
