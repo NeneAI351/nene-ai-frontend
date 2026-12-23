@@ -5,6 +5,11 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const fields = ['product','audience','benefit','offer','cta','style','duration','resolution','ratio'];
   const el = (tag,text,cls) => {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  function helpLink(){
+    const link=el('a','AI Advertisement help');
+    link.href='./advertisement-help.html';link.target='_blank';link.rel='noopener';
+    return link;
+  }
   function say(v,text){if(active===v && v.root.isConnected)v.message.textContent=text;}
   function storageKey(v,suffix){return `nene_ad_${suffix}_v1:${v.owner}`;}
   function read(v,suffix,fallback){try{return JSON.parse(localStorage.getItem(storageKey(v,suffix))||'null')||fallback;}catch(_){return fallback;}}
@@ -25,7 +30,7 @@
       if(await window.neneAuthGetUserId?.()!==owner || v.owner!==owner)throw new Error('The account changed. Reopen AI Advertisement.');
       if(!response.ok){const e=new Error(typeof data.detail==='string'?data.detail:'The video service could not complete this request.');e.status=response.status;throw e;}
       return data;
-    }catch(error){if(error.name==='AbortError')throw new Error('The request timed out. Retry the same pending submission safely; do not create another copy.');throw error;}
+    }catch(error){if(error.name==='AbortError')throw new Error('The request timed out.');throw error;}
     finally{clearTimeout(timer);}
   }
   function draft(v){const data={};for(const name of fields)data[name]=v.form.elements[name].value.trim();return data;}
@@ -156,7 +161,7 @@
       say(v,['canceled','cancelled'].includes(job.status)?'Advertisement canceled.':'Creating…');
       if(['canceled','cancelled'].includes(job.status))return;
       if(attempt<120)v.timer=setTimeout(()=>poll(v,id,attempt+1),7000);
-    }catch(error){say(v,error.message+' Your job remains saved. Use Refresh saved video status.');}
+    }catch(error){if(alive(v)&&v.selected===id)say(v,error.message+' Your advert is saved. Tap '+v.refresh.textContent+' to check again.');}
   }
   window.neneLoadAdvertisements=async function(root){
     if(!root)return;
@@ -167,7 +172,7 @@
     v.refresh=el('button','Refresh video status or link','btn');v.refresh.type='button';v.refresh.disabled=true;
     v.refresh.onclick=()=>v.selected&&poll(v,v.selected,0);
     v.output=el('div');v.output.id='ad-output';
-    root.append(v.jobs,v.message,v.refresh,v.output);
+    root.append(v.jobs,v.message,v.refresh,v.output,helpLink());
     v.owner=await window.neneAuthGetUserId?.();
     if(!alive(v))return;
     if(!v.owner){say(v,'Sign in to see your advertisements.');return;}
@@ -208,7 +213,7 @@
     v.output=el('div');v.output.id='ad-output';
     const library=el('button','Open advertisements in My Creations','btn');library.type='button';
     library.onclick=()=>{if(v.busy){say(v,'Please wait for the current submission.');return;}window.renderCreations('ads');};
-    root.append(v.form,v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
+    root.append(v.form,v.message,v.review,v.generate,signin,check,v.refresh,v.output,library,helpLink());
     document.getElementById('screen').replaceChildren(root);
     window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:true});
     await checkAccount(v);
