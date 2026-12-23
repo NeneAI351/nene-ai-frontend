@@ -1143,8 +1143,14 @@ function renderProfile(){
  setNav('profile');
  screen.innerHTML='<main><h1>Your Profile</h1><p class="notice">Profile controls could not load. Refresh the app to try again.</p><button class="btn" onclick="location.reload()">Refresh app</button></main>';
 }
-document.querySelectorAll('.nav').forEach(n=>n.addEventListener('click',()=>{const k=n.dataset.nav;if(k==='home')recoverPendingJob();
-renderHome();if(k==='creations')renderCreations();if(k==='profile')renderProfile();if(k==='create')renderCreateHub()}));
+document.querySelectorAll('.nav').forEach(button=>button.addEventListener('click',()=>{
+ switch(button.dataset.nav){
+  case 'home': recoverPendingJob(); renderHome(); break;
+  case 'creations': renderCreations(); break;
+  case 'profile': renderProfile(); break;
+  case 'create': renderCreateHub(); break;
+ }
+}));
 renderHome();
 recoverPendingJob();
 resumeActiveNeneJobs();
@@ -1188,7 +1194,7 @@ if ('serviceWorker' in navigator) {
 <script src="./director.js?v=58"></script>
 <script src="./paid-access.js?v=56"></script>
 <script src="./ad-studio.js?v=55"></script>
-<script src="./social-content.js?v=52"></script>
+<script src="./social-content.js?v=53"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
 <script src="./video-studio.js?v=67"></script>
@@ -1198,7 +1204,7 @@ if ('serviceWorker' in navigator) {
 <script src="./photo-design.js?v=8"></script>
 <script src="./lip-sync.js?v=1"></script>
 <script src="./translate-subtitles.js?v=3"></script>
-<script src="./layout.js?v=63"></script>
+<script src="./layout.js?v=64"></script>
 </body>
 </html>
 
