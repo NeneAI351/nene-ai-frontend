@@ -21,7 +21,7 @@
       if(owner!==await window.neneAuthGetUserId?.())throw Error('Account changed. Reopen Story Studio.');
       if(!response.ok){const raw=typeof data.detail==='string'?data.detail:'';throw Error(/provider|database|worker|durable|LTX|configuration/i.test(raw)?'Story creation is temporarily unavailable.':raw||'Story request failed. Try continuing the saved story.');}
       return data;
-    }catch(e){if(e.name==='AbortError')throw Error('The request timed out. Continue the saved story to check the same submission safely.');throw e;}
+    }catch(e){if(e.name==='AbortError')throw Error('The story request timed out.');throw e;}
     finally{clearTimeout(timer);}
   }
   const send=(owner,path,body,method='POST',idempotency)=>api(owner,path,{method,headers:{'Content-Type':'application/json',...(idempotency?{'Idempotency-Key':idempotency}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
@@ -329,7 +329,7 @@
         }
         if(!root.children.length)root.textContent='No saved story films yet.';
       }catch(e){
-        if(active()&&!rows.size)root.textContent=e.message;
+        if(active()&&!rows.size)root.textContent=e.message+(owner?' Tap Refresh to check your saved stories again.':'');
         pending=!!owner;
       }
       if(pending&&active())setTimeout(refresh,10000);
@@ -347,6 +347,7 @@
     const notice=document.getElementById('neneProviderNotice');if(notice)notice.textContent='Choose sound for each scene. Review the total paid credit cost before generating. Your finished film uses the selected format.';
     const resume=node('button','Continue saved story');resume.className='btn';resume.type='button';resume.onclick=async()=>{try{const owner=await window.neneAuthGetUserId?.();const state=JSON.parse(localStorage.getItem(key(owner))||'null');if(!owner||!state||state.owner!==owner)throw Error('No saved story is waiting in this account on this device.');await continueStory(state);}catch(e){message(e.message);}};
     resume.id='neneResumeStory';document.querySelector('main')?.append(resume);
+    window.neneAddCreationHelp?.(quality.closest('main'),'story');
     quality.disabled=true;
     try{const owner=await window.neneAuthGetUserId?.();const saved=JSON.parse(localStorage.getItem(key(owner))||'null');resume.hidden=!saved||saved.completed;
       const availability=await api(owner,'/api/generation-availability');
