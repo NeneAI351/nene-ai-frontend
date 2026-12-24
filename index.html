@@ -1079,8 +1079,9 @@ function shareDemo(){toast("Share flow is ready for the real app");}
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
 function neneAddCreationHelp(root,tool){
  if(!root)return;
- const names={text:'Text-to-Video',image:'Image-to-Video',director:'AI Director',story:'Story-to-Video'};
+ const names={text:'Text-to-Video',image:'Image-to-Video',director:'AI Director',story:'Story-to-Video',voice:'AI Voice',social:'Social Video'};
  const link=document.createElement('a');
+ if(tool==='voice'||tool==='social')link.className='btn';
  link.href='./creation-help.html#'+tool;
  link.textContent=names[tool]+' help';
  link.target='_blank';
@@ -1193,11 +1194,11 @@ if ('serviceWorker' in navigator) {
 <script src="./studio-ui.js?v=51"></script>
 <script src="./director.js?v=58"></script>
 <script src="./paid-access.js?v=56"></script>
-<script src="./ad-studio.js?v=55"></script>
-<script src="./social-content.js?v=53"></script>
+<script src="./ad-studio.js?v=56"></script>
+<script src="./social-content.js?v=54"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=68"></script>
+<script src="./video-studio.js?v=69"></script>
 <script src="./story-studio.js?v=70"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
