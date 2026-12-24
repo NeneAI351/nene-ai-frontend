@@ -241,3 +241,24 @@ test('standard-only text and image creation use 480p when available', async () =
   }
  }
 });
+
+test('standard AI Voice offers the saved track to the 480p clip flow', async () => {
+ const s=await setup({mode:'talking',voiceOnly:true,standardOnly:true});
+ const d=s.w.document;
+ assert.equal(d.getElementById('voice-animation').hidden,true);
+ d.getElementById('talking-dialogue').value='Welcome to NENE AI.';
+ let selection;
+ s.w.neneOpenLipSync=options=>{selection=options;};
+ const preset=d.querySelector('[data-choice-for="ttsVoice"]');
+ preset.click();
+ const choice=[...d.querySelectorAll('[role=radio]')].find(b=>b.textContent==='Morgan Freeman');
+ choice.click();
+ d.getElementById('voice-review').click();await settle();
+ d.getElementById('voice-generate').click();await settle();
+ const action=[...d.querySelectorAll('button')].find(b=>b.textContent==='Use voice with a 480p video');
+ assert.ok(action);action.click();
+ assert.equal(selection.resolution,'480p');
+ assert.equal(selection.voiceId,ASSET);
+ assert.equal(submissions(s).length,0);
+ s.dom.window.close();
+});

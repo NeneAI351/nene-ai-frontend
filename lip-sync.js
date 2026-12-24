@@ -20,11 +20,13 @@
     }
     return data;
   }
-  window.neneOpenLipSync = async () => {
+  window.neneOpenLipSync = async (options = {}) => {
+    const fromVoice = options.resolution === '480p';
     const root = element('main');
     const heading = element('div'); heading.className = 'toolhead';
     const back = element('button', '‹'); back.type = 'button'; back.className = 'back';
-    back.setAttribute('aria-label', 'Back to Translate & Dub'); back.onclick = () => window.neneOpenTranslateSubtitles();
+    back.setAttribute('aria-label', fromVoice ? 'Back to AI Voice' : 'Back to Translate & Dub');
+    back.onclick = fromVoice ? () => window.openFeature('voice') : () => window.neneOpenTranslateSubtitles();
     heading.append(back, element('h1', 'Lip-sync'));
     const status = element('p', 'Checking availability…'); status.className = 'notice'; status.setAttribute('role','status');
     root.append(heading,status);
@@ -53,11 +55,17 @@
         const control = element('button',label);control.type='button';control.className='btn';control.onclick=action;root.append(control);return control;
       };
       root.append(element('p','Choose a saved video with visible mouth movement and a voice track for the same person.'));
-      const video = select('Saved video',data.videos.map(item=>[item.id,(item.title||'Saved video')+' · '+item.duration+' s']));
+      const videos = fromVoice ? data.videos.filter(item => item.resolution === '480p') : data.videos;
+      const video = select(fromVoice ? 'Saved 480p video' : 'Saved video',videos.map(item=>[item.id,(item.title||'Saved video')+' · '+item.duration+' s']));
       const voice = select('Saved voice track',data.voices.map(item=>[item.id,(item.title||'Saved voice')+' · '+item.duration.toFixed(1)+' s']));
+      if (fromVoice && options.voiceId) voice.value = options.voiceId;
+      if (fromVoice && saved.pending) {
+        status.textContent = 'Finish the pending Lip-sync request in Translate & Dub before starting a new video.';
+        return;
+      }
       const duration = select('Length', [6,8,10].map(value=>[value,value+' seconds']));
       const output = element('section');
-      let busy = false, displayed = saved.job;
+      let busy = false, displayed = fromVoice ? null : saved.job;
       function setup(){
         const price = Number(duration.value)*data.credits_per_second;
         const validLength = data.videos.some(item=>item.id===video.value&&item.duration>=Number(duration.value))
@@ -114,7 +122,7 @@
       root.append(output);
       duration.onchange=video.onchange=voice.onchange=setup;
       setup();void check();
-      if(!video.value||!voice.value)status.textContent='Create a saved video and voice track before running lip-sync.';
+      if(!video.value||!voice.value)status.textContent=fromVoice ? 'Choose a saved 480p video and voice track. You can create a 480p clip in Image-to-Video.' : 'Create a saved video and voice track before running lip-sync.';
       else if(!saved.pending&&!displayed&&submit.disabled)status.textContent='Both inputs must be at least as long as the selected length.';
     } catch(error){if(root.isConnected)status.textContent=error.message;}
   };
