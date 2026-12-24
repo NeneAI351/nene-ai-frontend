@@ -332,6 +332,15 @@
         };
         v.voiceOutput.append(download,refresh,addToEditor);
         const report=el('button','Report AI content','btn');report.type='button';report.onclick=()=>window.neneOpenOutputReport?.({kind:'voice',id:job.id,owner:v.owner});v.voiceOutput.append(report);
+        if (v.voiceOnly && window.NENE_STANDARD_VIDEO_ONLY) {
+          const useVoice = el('button','Use voice with a 480p video','btn gold');
+          useVoice.type = 'button';
+          useVoice.onclick = () => window.neneOpenLipSync({resolution:'480p', voiceId:data.source_audio_id});
+          v.voiceOutput.append(useVoice);
+          speechSay(v,'Voice ready. Listen here or choose a saved 480p video.');
+          try { await window.neneRefreshPaidWallet?.(); } catch (_) {}
+          return;
+        }
         const approve=el('button',v.voiceOnly?'Animate a character with this voice':'Use this voice and script for video','btn gold');approve.type='button';approve.id='voice-approve';approve.disabled=data.can_animate!==true;
         approve.onclick=()=>{if(!alive(v)||v.speechSelected!==job.id)return;v.form.elements.dialogue.value=job.text;v.form.elements.ttsVoice.value=job.voice;v.form.querySelector('[data-choice-for="ttsVoice"]').textContent=job.voice;if(v.animationDetails)v.animationDetails.open=true;v.audioAsset=data;v.approvedSpeech={script:job.text,voice:job.voice,id:data.source_audio_id};v.quote=null;v.generate.disabled=true;speechSay(v,'Voice approved. Review the video price below; the saved voice will be used without another voice-generation charge.');};v.voiceOutput.append(approve);
         speechSay(v,data.can_animate?`Voice ready · ${data.duration_seconds} seconds. Listen, approve it, then review the video price.`:'Voice ready. This track is outside the 2–10 second video limit. Shorten or split the script before creating another paid voice track.');
@@ -554,6 +563,10 @@
       const keep=new Set([v.dialogueLabel,dialogue,speechMode,ttsVoice,v.speechHint,v.speechBox]);
       for(const child of [...v.form.children])if(!keep.has(child))details.append(child);
       v.form.append(details);
+      if (window.NENE_STANDARD_VIDEO_ONLY) {
+        details.hidden = true;
+        v.speechHint.textContent = 'Review the voice price, then listen to your track or use it with a saved 480p video.';
+      }
       let afterForm=false;for(const child of [...root.children]){if(child===v.form){afterForm=true;continue;}if(afterForm&&child!==signin&&child!==check)details.append(child);}
     }
     document.getElementById('screen').replaceChildren(root);
