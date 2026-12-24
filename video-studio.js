@@ -462,6 +462,7 @@
     setNav('create');const back=el('button','‹','back');back.type='button';back.setAttribute('aria-label','Back to Home');back.onclick=()=>{clearTimeout(v.timer);clearTimeout(v.speechTimer);active=null;renderHome();};
     const heading=el('div',undefined,'toolhead');heading.append(back,el('h1',mode==='talking'?(v.voiceOnly?'AI Voice':'Talking Character'):mode==='image'?'Image → Video':'Text → Video'));root.append(heading,
       el('p',mode==='talking'?(v.voiceOnly?'Turn a short script into a voice track. Preview and download it, then optionally animate a character.':'Give your character dialogue or a voice recording.'):mode==='image'?'Bring your image to life with a clear motion brief.':'Describe your scene. Choose your look. Create your video.','subtitle'));
+    if(v.voiceOnly)window.neneAddCreationHelp?.(root,'voice');
     v.form=el('form');v.form.onsubmit=e=>e.preventDefault();
     if(['image','talking'].includes(mode)){
       const label=el('label','Source image','label');v.file=el('input');v.file.type='file';v.file.accept='image/png,image/jpeg,image/webp';v.file.id='video-source';label.htmlFor=v.file.id;

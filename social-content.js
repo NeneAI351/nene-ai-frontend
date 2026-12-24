@@ -236,6 +236,7 @@
     v.preview=el('section',undefined,'block');v.preview.id='social-brief-preview';
     const library=el('button','Open Social videos in My Creations','btn');library.type='button';
     library.onclick=()=>{if(!v.busy)window.renderCreations('social');};
+    window.neneAddCreationHelp?.(root,'social');
     root.append(v.form,v.message,v.review,v.preview,v.generate,signin,check,v.refresh,v.output,library);
     document.getElementById('screen').replaceChildren(root);
     window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:true});
