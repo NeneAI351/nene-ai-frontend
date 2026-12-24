@@ -230,3 +230,14 @@ test('standard-only story shows just the supported 480p option',async()=>{
   assert.equal(quality.disabled,provider!=='magic-hour');dom.window.close();
  }
 });
+
+test('reviewing a new story leaves an unfinished story and its credits alone',async()=>{
+ const saved={owner:USER,storyId:STORY,title:'Older story',scenes:[],completed:false};
+ const s=await setup({saved,selected:true});
+ await s.w.neneGenerateDurableStory(plan);
+ assert.match(s.w.document.querySelector('dialog').textContent,/Review story credits/);
+ assert.equal(paid(s).length,0);
+ assert.deepEqual(JSON.parse(s.w.localStorage.getItem('nene_durable_story_v1:'+USER)),saved);
+ assert.ok(!s.calls.some(c=>c.url.endsWith('/api/stories/'+STORY)));
+ s.dom.window.close();
+});

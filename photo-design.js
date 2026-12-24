@@ -91,7 +91,17 @@
         image.loading = 'lazy';
         image.style.maxWidth = '100%';
         link.append(image);
-        container.append(link);
+        const remove = node('button', 'Delete photo', 'btn');
+        remove.type = 'button';
+        remove.onclick = async () => {
+          if (!window.confirm('Delete this edited photo from My Creations?')) return;
+          remove.disabled = true;
+          try {
+            await request(owner, 'edits/' + edit.id, {method:'DELETE'});
+            if (container.isConnected) await window.neneLoadSavedPhotos(container);
+          } catch (error) { remove.disabled = false; window.alert(error.message); }
+        };
+        container.append(link, remove);
       }
       if (Number.isInteger(data.next_offset) && data.next_offset > offset) {
         const more = node('button', 'Load older photos', 'btn');

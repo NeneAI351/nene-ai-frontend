@@ -448,7 +448,17 @@
         play.onclick=()=>load(true);
         const report=el('button','Report AI content','btn');report.type='button';
         report.onclick=()=>window.neneOpenOutputReport?.({kind:'video',id:item.id,owner});
-        card.append(player,el('p',title,'subtitle'),play,status,report);
+        const remove=el('button','Delete video','btn');
+        remove.type='button';
+        remove.onclick=async()=>{
+          if(!window.confirm('Remove “'+title+'” from My Creations?'))return;
+          remove.disabled=true;
+          try{
+            await api({owner},'/api/generations/'+item.id,{method:'DELETE'});
+            if(current())await window.neneLoadFinishedVideos(root);
+          }catch(error){status.textContent=error.message;remove.disabled=false;}
+        };
+        card.append(player,el('p',title,'subtitle'),play,status,report,remove);
         root.append(card);
         if(index===0)void load(false);
       }
