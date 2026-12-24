@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v109';
+const CACHE = 'nene-ai-shell-v110';
 
 const SHELL = [
   './',
@@ -18,7 +18,7 @@ const SHELL = [
   './characters.js?v=52',
   './script-writer.js?v=50',
   './video-editor.js?v=60',
-  './lip-sync.js?v=1',
+  './lip-sync.js?v=2',
   './translate-subtitles.js?v=3',
   './editor-model.js?v=50',
   './editor-store.js?v=50',
@@ -30,7 +30,7 @@ const SHELL = [
   './ad-studio.js?v=55',
   './social-content.js?v=53',
   './prompt-assist.js?v=50',
-  './video-studio.js?v=67',
+  './video-studio.js?v=68',
   './output-report.js?v=50',
   './story-studio.js?v=70',
   './video-studio.css?v=50',
