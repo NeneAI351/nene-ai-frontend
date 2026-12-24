@@ -158,18 +158,35 @@
     for(const job of jobs){if(!UUID.test(job.id))continue;const button=el('button',job.title||'Saved social video','btn');button.type='button';button.onclick=()=>poll(v,job.id,0);v.jobs.append(button);}
     if(!v.jobs.childElementCount)v.jobs.textContent='No saved social videos yet.';
   }
+  function removeFromList(v,id){
+    write(v,'jobs',read(v,'jobs',[]).filter(job=>job.id!==id));
+    renderJobs(v);v.output.replaceChildren();v.selected=null;v.refresh.disabled=true;say(v,'');
+  }
   async function media(v,id){
     const data=await api(v,`/api/generations/${id}/media-url`);if(!alive(v)||v.selected!==id)return;
     const url=new URL(data.url);if(url.protocol!=='https:')throw new Error('A secure video link is not available.');
     v.output.replaceChildren();const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.width='100%';video.src=url.href;
     const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
     v.output.append(video,download);
+    if(v.library){
+      const remove=el('button','Delete video','btn');remove.type='button';
+      remove.onclick=async()=>{
+        if(!window.confirm('Remove this video from My Creations?'))return;
+        remove.disabled=true;
+        try{
+          await api(v,'/api/generations/'+id,{method:'DELETE'});
+          if(alive(v))removeFromList(v,id);
+        }catch(error){say(v,error.message);remove.disabled=false;}
+      };
+      v.output.append(remove);
+    }
   }
   async function poll(v,id,attempt){
     if(!alive(v)||!UUID.test(id))return;clearTimeout(v.timer);v.selected=id;v.refresh.disabled=false;
     try{
       const data=await api(v,`/api/generations/${id}`);if(!alive(v)||v.selected!==id)return;
       const job=data.generation||{};v.output.replaceChildren();
+      if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
         say(v,'Your social video is ready. Tap play to watch.');await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
