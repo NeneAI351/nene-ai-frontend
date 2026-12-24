@@ -7,7 +7,7 @@
   const el = (tag,text,cls) => {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   function helpLink(){
     const link=el('a','AI Advertisement help');
-    link.href='./advertisement-help.html';link.target='_blank';link.rel='noopener';
+    link.className='btn';link.href='./advertisement-help.html';link.target='_blank';link.rel='noopener';
     return link;
   }
   function say(v,text){if(active===v && v.root.isConnected)v.message.textContent=text;}
@@ -213,7 +213,8 @@
     v.output=el('div');v.output.id='ad-output';
     const library=el('button','Open advertisements in My Creations','btn');library.type='button';
     library.onclick=()=>{if(v.busy){say(v,'Please wait for the current submission.');return;}window.renderCreations('ads');};
-    root.append(v.form,v.message,v.review,v.generate,signin,check,v.refresh,v.output,library,helpLink());
+    root.append(helpLink());
+    root.append(v.form,v.message,v.review,v.generate,signin,check,v.refresh,v.output,library);
     document.getElementById('screen').replaceChildren(root);
     window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:true});
     await checkAccount(v);
