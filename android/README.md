@@ -1,54 +1,45 @@
-# NENE AI Android package
+# NENE AI Android
 
-This is a Trusted Web Activity using Android Browser Helper. It reuses the
-existing app and browser media engine rather than introducing a second editor
-or a JavaScript/native bridge. Build success is not real-device verification.
+Version 0.1.2 (3) opens https://neneai.app/ in Android System WebView.
+The launcher and verified root app link use MainActivity. No Chrome launch or
+Custom Tabs fallback is configured. External HTTPS and email links may open
+their handlers after a user gesture. The website and AI services need internet.
 
-## Build
+## Build and test
 
-JDK 17, Gradle 8.13, Android SDK 36 and build tools 35.0.0 are required.
-From this directory run:
+Use JDK 17, Gradle 8.13, Android SDK 36 and build tools 35.0.0.
+Run these commands in the android directory.
 
 ```sh
+node --test tests/downloads.test.cjs
 gradle --no-daemon :app:lintDebug :app:assembleDebug :app:bundleRelease
 ```
 
-The Android internal build GitHub workflow installs these tools and uploads
-an installable debug APK (`com.neneai.app.internal`), an **unsigned** release
-bundle (`com.neneai.app`) and the lint report. No Play publishing credentials
-or owner upload key are used. Debug is a separate app and cannot update a
-release installation. Confirm the release package ID before Play registration.
+The CI debug APK installs alongside the Play build with a separate app ID
+and separate login state. The release bundle uses com.neneai.app and needs
+the original upload key before Play accepts it. Keep the key and passwords
+outside Git and build artifacts. Keep the website association for Android App
+Links. The debug package cannot confirm production link handling.
 
-The launch URL is the current public GitHub Pages app. **A draft frontend PR is
-not automatically visible in this Android package.** Merge/deploy a reviewed
-frontend to the launch URL, or use a separately reviewed test host, before
-testing new web features. This wrapper does not bundle the web app's source.
+## Checks on a physical phone before rollout
 
-## Fullscreen origin verification
+1. Launch from the icon, then relaunch with Chrome closed. Confirm NENE AI
+   owns the window in Recents and has no address bar. Check keyboard, system
+   bars, rotation, offline retry and missing or outdated WebView.
+2. Sign in again after upgrading from the browser-based build. Browser data
+   stays in the browser. Close and reopen and verify session persistence,
+   existing wallet and My Creations. Test verification and reset links on
+   a Play-signed install, including returning while already running.
+3. Open a tool and press Back. Confirm the dashboard returns. Test file
+   selection and cancellation, private playback and fullscreen exit. Save
+   video, voice and editor exports, then play the downloaded files. Use a
+   current Android System WebView supporting document-start scripts and web
+   messages. Only the main NENE AI origin can request the system save dialog.
+4. Check device memory on long videos and network interruption during saves.
+   Test an upgrade over the closed track before production. Do not enable
+   sales until Google Play Billing is independently implemented and tested.
 
-The browser must verify a Digital Asset Links statement for this Android app
-and its signing certificate. The required destination is:
 
-`https://neneai351.github.io/.well-known/assetlinks.json`
-
-It is at the origin root, **not** inside `/nene-ai-frontend/`. Adding a file to
-this project site's `.well-known` folder does not meet that requirement.
-Use the owner's root Pages site or a domain the owner controls. Do not create
-another host or buy a domain just to hide a verification failure.
-
-Use the installed APK's SHA-256 signing certificate for internal verification;
-the Play release needs the **Play app signing** certificate, which differs from
-the upload key. The app must fall back to visible browser controls until the
-association is verified. Do not bypass verification with Chrome flags.
-
-## Gates before Play submission
-
-- Permanent owner-controlled upload signing key and Play App Signing setup.
-  No signing private key, passwords or service account JSON in Git or chat.
-- Verified origin association and final app/website URLs.
-- Google Play Billing product setup, purchase-token backend validation,
-  acknowledgement/consumption, replay protection and refund/revocation handling.
-  This package does not yet implement billing. Keep credit sales closed.
 - Real phone: sign-in/verification/reset, session persistence, file pickers,
   text/image/video/voice generation, previews, audio mix/sync, text placement,
   export, downloads, refresh, low storage, backgrounding and offline errors.
@@ -57,13 +48,3 @@ association is verified. Do not bypass verification with Chrome flags.
 - Final SDK/permissions/privacy inventory, Data Safety, rating, listing assets,
   reviewer app access and applicable Play testing requirements.
 
-Only INTERNET is requested by this project. Inspect the final merged manifest
-and browser-helper dependency for the complete permission/component inventory.
-The browser handles the website and has its own data/permission behavior;
-absence of native analytics is not a claim of no data processing.
-
-Official references checked on 30 October 2026:
-- https://developer.android.com/google/play/requirements/target-sdk
-- https://developer.android.com/build/releases/agp-8-11-0-release-notes
-- https://github.com/GoogleChrome/android-browser-helper
-- https://developer.android.com/develop/ui/views/layout/webapps/trusted-web-activities
