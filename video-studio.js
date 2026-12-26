@@ -13,6 +13,17 @@
   function lock(v,locked){for(const name of fields){v.form.elements[name].disabled=locked;const button=v.form.querySelector('[data-choice-for="'+name+'"]');if(button)button.disabled=locked;}if(v.file)v.file.disabled=locked;if(v.audioFile)v.audioFile.disabled=locked;if(v.form.elements.audio?.value==='Silent')v.form.elements.sound.disabled=true;v.review.disabled=locked;}
   function alive(v){return active===v && v.root.isConnected;}
   async function api(v,path,options={}){
+    const retryable = v.mode === 'text' && ['/api/providers','/api/generation-availability','/api/pricing/quote'].includes(path);
+    try {
+      return await videoRequest(v,path,options);
+    } catch (error) {
+      if (!retryable || !(error.connectionFailure || [502,503,504].includes(error.status))) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400));
+      if (!alive(v)) throw new Error('Video Studio was closed.');
+      return videoRequest(v,path,options);
+    }
+  }
+  async function videoRequest(v,path,options){
     const owner=await window.neneAuthGetUserId?.();
     const token=await window.neneAuthGetAccessToken?.();
     let subject;try{subject=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;}catch(_){}
@@ -27,7 +38,12 @@
       if(await window.neneAuthGetUserId?.()!==owner || v.owner!==owner)throw new Error('The account changed. Reopen Video Studio.');
       if(!response.ok){const raw=typeof data.detail==='string'?data.detail:'The video service could not complete this request.';const e=new Error(/LTX|Pixazo|Magic Hour|provider|durable|configuration|worker|database/i.test(raw)?'Video creation is temporarily unavailable. Please try again later.':raw);e.status=response.status;e.code=raw;throw e;}
       return data;
-    }catch(error){if(error.name==='AbortError')throw new Error('The request timed out.');throw error;}
+    }catch(error){if(error.name==='AbortError' || error.name==='TypeError'){
+        const failure=new Error(error.name==='AbortError'?'The request timed out.':'NENE AI could not connect to the video service. Please try again in a moment.');
+        failure.connectionFailure=true;
+        throw failure;
+      }
+      throw error;}
     finally{clearTimeout(timer);}
   }
   function draft(v){const data={};for(const name of fields)data[name]=v.form.elements[name].value.trim();if(v.mode==='talking'){data.audioId=v.audioAsset?.source_audio_id||null;data.imageRevision=v.imageRevision||null;}return data;}
