@@ -8,13 +8,28 @@
   async function api(session, method = 'GET') {
     const base = window.NENE_DIRECTOR_CONFIG?.backendUrl;
     if (!base || !session?.access_token) throw new Error('Sign in to finish account setup.');
-    const response = await fetch(base.replace(/\/$/, '') + '/api/account/agreement', {
-      method, cache:'no-store', headers:{Authorization:'Bearer ' + session.access_token,
-        ...(method === 'POST' ? {'Content-Type':'application/json'} : {})},
-      ...(method === 'POST' ? {body:JSON.stringify({accepted:true,terms_version:version})} : {})
-    });
-    if (!response.ok) throw new Error('Account setup could not be verified. Please try again.');
-    return response.json();
+    const attempts = method === 'GET' ? 2 : 1;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      let response;
+      try {
+        response = await fetch(base.replace(/\/$/, '') + '/api/account/agreement', {
+          method, signal:controller.signal, cache:'no-store', headers:{Authorization:'Bearer ' + session.access_token,
+            ...(method === 'POST' ? {'Content-Type':'application/json'} : {})},
+          ...(method === 'POST' ? {body:JSON.stringify({accepted:true,terms_version:version})} : {})
+        });
+        if (response.ok) return await response.json();
+      } catch {
+        // The next read can recover after a temporary connection failure.
+      } finally {
+        clearTimeout(timer);
+      }
+      if (response && !response.ok && ![502,503,504].includes(response.status))
+        throw new Error('Account setup could not be verified. Please try again.');
+      if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, 400));
+    }
+    throw new Error('NENE AI could not reach the account service. Please try again in a moment.');
   }
   async function sync(session) {
     const id = session?.user?.id;
