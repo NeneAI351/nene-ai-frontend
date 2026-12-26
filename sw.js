@@ -1,10 +1,10 @@
-const CACHE = 'nene-ai-shell-v115';
+const CACHE = 'nene-ai-shell-v116';
 
 const SHELL = [
   './',
   './index.html',
   './auth-config.js?v=53',
-  './account-setup.js?v=50',
+  './account-setup.js?v=51',
   './terms.html',
   './privacy.html',
   './delete-account.html',

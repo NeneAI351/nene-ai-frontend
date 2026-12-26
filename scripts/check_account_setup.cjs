@@ -82,6 +82,24 @@ function browser(){
   assert.equal(calls.filter(x=>x.kind==='agreement' && x.options.method==='POST').length,1);
   dom.window.close();
  }
+ {
+  const {dom,w}=browser();await flush();
+  const session={access_token:'test',user:{id:'recover'}};
+  let reads=0;
+  w.fetch=async(_,opts)=>{
+   assert.equal(opts.method,'GET');
+   if(++reads===1)throw new TypeError('Failed to fetch');
+   return {ok:true,json:async()=>({accepted:true})};
+  };
+  assert.equal(await w.neneAccountSetup.require(session),true);
+  assert.equal(reads,2);
+  let notice='';
+  w.toast=value=>{notice=value;};
+  w.fetch=async()=>({ok:false,status:503});
+  assert.equal(await w.neneAccountSetup.require({...session,user:{id:'offline'}}),false);
+  assert.match(notice,/account service/);
+  dom.window.close();
+ }
  const terms=fs.readFileSync('terms.html','utf8');
  assert.match(terms,/Terms of Service and Refund Policy/);
  assert.match(terms,/2026-10-23-account-v1/);
