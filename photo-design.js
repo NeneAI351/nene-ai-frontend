@@ -81,16 +81,31 @@
       for (const edit of edits) {
         const url = new URL(edit.image_url);
         if (url.protocol !== 'https:') continue;
-        const link = node('a');
-        link.href = url.href;
-        link.target = '_blank';
-        link.rel = 'noopener';
+        const preview = node('button', '', 'btn');
+        preview.type = 'button';
+        preview.setAttribute('aria-label', 'View edited photo');
         const image = node('img');
         image.src = url.href;
-        image.alt = 'Open edited photo';
+        image.alt = 'Edited photo';
         image.loading = 'lazy';
         image.style.maxWidth = '100%';
-        link.append(image);
+        preview.append(image);
+        preview.onclick = () => {
+          const viewer = node('dialog', '', 'card');
+          viewer.setAttribute('aria-label', 'Edited photo');
+          viewer.style.cssText = 'width:min(94vw,960px);max-height:94vh;box-sizing:border-box';
+          const close = node('button', 'Close photo', 'btn');
+          close.type = 'button';
+          close.onclick = () => viewer.close();
+          const fullImage = node('img');
+          fullImage.alt = 'Edited photo';
+          fullImage.src = url.href;
+          fullImage.style.cssText = 'display:block;width:100%;height:auto;max-height:75vh;object-fit:contain;margin-top:8px';
+          viewer.append(close, fullImage);
+          viewer.onclose = () => { viewer.remove(); preview.focus(); };
+          container.append(viewer);
+          viewer.showModal();
+        };
         const remove = node('button', 'Delete photo', 'btn');
         remove.type = 'button';
         remove.onclick = async () => {
@@ -101,7 +116,7 @@
             if (container.isConnected) await window.neneLoadSavedPhotos(container);
           } catch (error) { remove.disabled = false; window.alert(error.message); }
         };
-        container.append(link, remove);
+        container.append(preview, remove);
       }
       if (Number.isInteger(data.next_offset) && data.next_offset > offset) {
         const more = node('button', 'Load older photos', 'btn');
