@@ -154,11 +154,12 @@
     }
 
     const form = node('form', '', 'list');
-    const fileLabel = node('label', 'Upload a photo', 'block');
+    const fileLabel = node('label', 'Choose one photo or combine up to six', 'block');
     const file = node('input');
     file.type = 'file';
     file.accept = [...formats].join(',');
     file.required = true;
+    file.multiple = true;
     fileLabel.append(file);
     const promptLabel = node('label', 'Describe what to change', 'block');
     const prompt = node('textarea');
@@ -205,14 +206,58 @@
       }
     });
     observer.observe(screen, { childList: true });
-    file.onchange = () => {
+    let selection = 0;
+    let preparedPhoto;
+    file.onchange = async () => {
+      const version = ++selection;
       reset();
       clearPreview();
-      const photo = file.files[0];
-      if (photo && formats.has(photo.type) && photo.size > 0 && photo.size <= limit) {
+      preparedPhoto = undefined;
+      const photos = Array.from(file.files);
+      if (!photos.length) return;
+      try {
+        if (photos.length > 6 || photos.some(photo => !formats.has(photo.type) || !photo.size || photo.size > limit)) {
+          throw Error('Choose up to six PNG, JPEG or WebP photos, each under 7 MB.');
+        }
+        let photo = photos[0];
+        if (photos.length > 1) {
+          status.textContent = 'Combining your photos…';
+          const canvas = document.createElement('canvas');
+          const columns = Math.ceil(Math.sqrt(photos.length));
+          const rows = Math.ceil(photos.length / columns);
+          canvas.width = 1536;
+          canvas.height = Math.round(canvas.width * rows / columns);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          for (const [i, source] of photos.entries()) {
+            if (version !== selection || !root.isConnected) return;
+            const url = URL.createObjectURL(source);
+            try {
+              const image = new Image();
+              image.src = url;
+              await image.decode();
+              const row = Math.floor(i / columns);
+              const width = canvas.width / Math.min(columns, photos.length - row * columns);
+              const height = canvas.height / rows;
+              const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+              const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+              ctx.drawImage(image, i % columns * width + (width-w)/2, row * height + (height-h)/2, w, h);
+            } finally { URL.revokeObjectURL(url); }
+          }
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .92));
+          if (!blob || blob.size > limit) throw Error('Could not prepare this picture. Try smaller photos.');
+          photo = new File([blob], 'combined-photos.jpg', {type: blob.type});
+        }
+        if (version !== selection || !root.isConnected) return;
+        preparedPhoto = photo;
         objectUrl = URL.createObjectURL(photo);
         original.src = objectUrl;
+        original.alt = photos.length > 1 ? 'Combined photos preview' : 'Original photo';
         original.hidden = false;
+        status.textContent = photos.length > 1 ? 'Photos combined. Describe how the finished picture should look.' : '';
+      } catch (error) {
+        if (version === selection) status.textContent = error.message;
       }
     };
     prompt.oninput = reset;
@@ -220,7 +265,7 @@
     form.onsubmit = async event => {
       event.preventDefault();
       if (busy) return;
-      const photo = file.files[0];
+      const photo = file.files.length === 1 ? file.files[0] : preparedPhoto;
       const direction = prompt.value.trim();
       if (!photo || !formats.has(photo.type) || !photo.size || photo.size > limit || !direction) {
         status.textContent = 'Choose a supported photo up to 7 MB and describe the edit.';
