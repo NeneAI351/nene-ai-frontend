@@ -55,8 +55,14 @@
         // context, so detach the source element afterwards and recreate on reload.
         const player=video.cloneNode();player.src=resource.url;player.preload='auto';player.playsInline=true;player.setAttribute('playsinline','');player.muted=false;player.style.cssText='position:fixed;width:1px;height:1px;opacity:.01;pointer-events:none;bottom:0;left:0';document.body.append(player);nodes.push({player});
         const loaded=wait(player,'loadeddata',12000,signal);player.load();await loaded;await seek(player,clip.start,signal);
-        const original=context.createMediaElementSource(player),gain=context.createGain();gain.gain.value=clip.volume;original.connect(gain);gain.connect(mixer);Object.assign(nodes[nodes.length-1],{original,gain});
-        M.draw(ctx,player,project,offset,w,h);
+        const original=context.createMediaElementSource(player),gain=context.createGain();gain.gain.value=clip.volume;if (clip.voiceTone) {
+          const filter = context.createBiquadFilter();
+          filter.type = clip.voiceTone === 'radio' ? 'bandpass' : 'lowpass';
+          filter.frequency.value = clip.voiceTone === 'radio' ? 1600 : 950;
+          original.connect(filter);
+          filter.connect(gain);
+        } else original.connect(gain);gain.connect(mixer);Object.assign(nodes[nodes.length-1],{original,gain});
+        M.draw(ctx,player,project,offset,w,h,clip);
         if(recordingError||signal?.aborted)throw recordingError||Error('Export cancelled.');
         await bounded(player.play(),'Video playback could not start. Try another browser. No fee was charged.',signal);if(recorder){if(recorder.state==='inactive')recorder.start(250);else if(recorder.state==='paused')recorder.resume();}
         const clipLength=clip.end-clip.start;
@@ -71,7 +77,7 @@
           const finish=error=>{if(completed)return;completed=true;failClip=null;clearTimeout(deadline);cancelAnimationFrame(raf);player.removeEventListener('error',failure);signal?.removeEventListener('abort',cancel);if(error)reject(error);else resolve();};failClip=finish;
           const failure=()=>finish(Error('A clip stopped playing. No export fee was charged.')),cancel=()=>finish(Error('Export or preview cancelled.'));
           const deadline=setTimeout(()=>finish(Error('Playback stalled. No export fee was charged.')),clipLength*1000+20000);
-          const tick=()=>{try{if(recordingError||signal?.aborted)return finish(recordingError||Error('Export cancelled.'));if(document.hidden)return finish(Error('Keep the app visible during export. No fee was charged.'));const progress=Math.min(clipLength,Math.max(0,player.currentTime-clip.start));M.draw(ctx,player,project,offset+progress,w,h);onProgress(offset+progress,valid.duration);if(player.currentTime>=clip.end-.015||(player.ended&&player.currentTime>=clip.end-.1))return finish();if(player.ended||performance.now()-started>(clipLength+18)*1000)return failure();raf=requestAnimationFrame(tick);}catch(_){finish(Error('The video frame could not be rendered. Try a standard MP4 or a shorter clip. No export fee was charged.'));}};
+          const tick=()=>{try{if(recordingError||signal?.aborted)return finish(recordingError||Error('Export cancelled.'));if(document.hidden)return finish(Error('Keep the app visible during export. No fee was charged.'));const progress=Math.min(clipLength,Math.max(0,player.currentTime-clip.start));M.draw(ctx,player,project,offset+progress,w,h,clip);onProgress(offset+progress,valid.duration);if(player.currentTime>=clip.end-.015||(player.ended&&player.currentTime>=clip.end-.1))return finish();if(player.ended||performance.now()-started>(clipLength+18)*1000)return failure();raf=requestAnimationFrame(tick);}catch(_){finish(Error('The video frame could not be rendered. Try a standard MP4 or a shorter clip. No export fee was charged.'));}};
           player.addEventListener('error',failure,{once:true});signal?.addEventListener('abort',cancel,{once:true});tick();
         });
         player.pause();stopAudio();original.disconnect();gain.disconnect();player.removeAttribute('src');player.load();offset+=clipLength;
