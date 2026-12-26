@@ -118,6 +118,22 @@
     }
   };
 
+  window.neneOpenMediaEditing = () => {
+    const root = node('main', '', 'list');
+    const header = node('div', '', 'toolhead');
+    const back = node('button', '‹', 'back');
+    back.setAttribute('aria-label', 'Back to AI Studio');
+    back.onclick = () => window.neneOpenStudio();
+    header.append(back, node('h1', 'Video or Picture Editing'));
+    const video = node('button', 'Edit a video', 'btn');
+    video.onclick = () => window.neneOpenVideoEditor();
+    const picture = node('button', 'Edit a picture', 'btn');
+    picture.onclick = () => window.neneOpenPhotoDesign();
+    root.append(header, video, picture);
+    window.setNav('create');
+    document.getElementById('screen').replaceChildren(root);
+  };
+
   window.neneOpenPhotoDesign = async () => {
     const screen = document.getElementById('screen');
     const root = node('main');
@@ -284,8 +300,8 @@
             throw new Error('A valid price could not be confirmed.');
           }
           quote = reviewed;
-          button.textContent = `Edit photo · ${quote.credit_cost} paid credits`;
-          status.textContent = `This edit costs ${quote.credit_cost} paid credits.`;
+          button.textContent = `Edit photo · ${quote.credit_cost} credits`;
+          status.textContent = `This edit costs ${quote.credit_cost} credits.`;
           return;
         }
         button.textContent = 'Creating…';
@@ -316,7 +332,7 @@
           ? 'The connection was interrupted. Check My Creations or retry this edit to recover the result.'
           : error.message;
       } finally {
-        button.textContent = quote ? `Edit photo · ${quote.credit_cost} paid credits` : 'Review credit cost';
+        button.textContent = quote ? `Edit photo · ${quote.credit_cost} credits` : 'Review credit cost';
         busy = file.disabled = prompt.disabled = button.disabled = false;
       }
     };
