@@ -88,9 +88,53 @@
   bind(document.querySelector('[data-profile-page]'));
   let id=null;try{id=await window.neneAuthGetUserId?.();}catch(_){}
   if(ticket!==epoch||!document.querySelector('[data-profile-page]'))return;
-  owner=id;let value=read(),synced=false;if(owner){try{const result=await api('profile',{},id);if(ticket!==epoch||!document.querySelector('[data-profile-page]'))return;value=fromServer(result.profile,value);saveLocal(value);synced=true;}catch(_){} }if(ticket!==epoch||!document.querySelector('[data-profile-page]'))return;document.getElementById('profileDisplayName').textContent=value.displayName||'NENE AI Creator';paintPhoto(value);document.getElementById('profileStatus').textContent=owner?(synced?'Synced to your account':'Offline · showing browser copy'):'Sign in to create';document.querySelector('[data-profile-action=signin]').textContent=owner?'Manage account':'Sign in / Create account';
-  document.getElementById('profilePaidBalance').textContent='Video credits: '+(Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET:'unavailable');
-  document.querySelector('[data-profile-action="signout"]').disabled=!owner;
+  owner=id;
+  const page=document.querySelector('[data-profile-page]');
+  const current=()=>page.isConnected && epoch===ticket && owner===id;
+  const status=page.querySelector('#profileStatus');
+  const balance=page.querySelector('#profilePaidBalance');
+  const paint=value=>{
+   page.querySelector('#profileDisplayName').textContent=value.displayName||'NENE AI Creator';
+   paintPhoto(value);
+  };
+  paint(read());
+  page.querySelector('[data-profile-action=signin]').textContent=id?'Manage account':'Sign in / Create account';
+  page.querySelector('[data-profile-action=signout]').disabled=!id;
+  if(!id){status.textContent='Sign in to create';balance.textContent='Video credits: unavailable';return;}
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='btn';retry.textContent='Reconnect';retry.hidden=true;
+  status.after(retry);
+  let synced=false;
+  async function reconnect(attempt=0){
+   if(!current())return;
+   retry.hidden=true;
+   status.textContent='Connecting to your account…';
+   const controller=new AbortController();
+   const deadline=setTimeout(()=>controller.abort(),18000);
+   try{
+    await Promise.all([
+     synced?null:api('profile',{signal:controller.signal},id).then(result=>{
+      if(!current())return;
+      const value=fromServer(result.profile,read());saveLocal(value);paint(value);synced=true;
+     }).catch(()=>{}),
+     Number.isFinite(window.NENE_PAID_WALLET)?null:window.neneRefreshPaidWallet?.({signal:controller.signal})
+    ]);
+   }finally{clearTimeout(deadline);}
+   if(!current())return;
+   const hasBalance=Number.isFinite(window.NENE_PAID_WALLET);
+   balance.textContent='Video credits: '+(hasBalance?window.NENE_PAID_WALLET:'unavailable');
+   if(synced && hasBalance){status.textContent='Synced to your account';return;}
+   if(attempt<4 && navigator.onLine!==false){
+    status.textContent='Reconnecting to your account…';
+    if(!hasBalance)balance.textContent='Video credits: checking…';
+    setTimeout(()=>{if(current())void reconnect(attempt+1);},[3000,7000,15000,25000][attempt]);
+   }else{
+    status.textContent=synced?'Credit balance could not refresh.':'Offline · showing browser copy';
+    retry.hidden=false;
+   }
+  }
+  retry.onclick=()=>{void reconnect();};
+  await reconnect();
  };
  async function form(kind){
   if(!await authenticated())return;

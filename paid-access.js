@@ -5,7 +5,7 @@
   window.NENE_PAID_WALLET = null;
   const policy = 'After purchased credits are delivered to your account, change-of-mind cash refunds are not offered. AI Director charges the displayed plan price for a complete or incomplete planning response. Other failed processing without delivery restores reserved credits to your NENE AI wallet, rather than issuing a cash refund. Applicable law and app-store/payment-platform refund rules still apply. Duplicate charges, unauthorized payments and paid credits not delivered remain eligible for investigation and any required remedy.';
   function draw() { if (typeof updateCredits === 'function') updateCredits(); const profile=document.getElementById('profilePaidBalance'); if(profile) profile.textContent='Video credits: '+(Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET:'unavailable'); }
-  window.neneRefreshPaidWallet = async () => {
+  window.neneRefreshPaidWallet = async (options = {}) => {
     const current = ++requestNumber;
     window.NENE_PAID_WALLET = null; draw();
     try {
@@ -14,7 +14,7 @@
       const base = window.NENE_DIRECTOR_CONFIG?.backendUrl;
       if (!base) return;
       const response = await fetch(base.replace(/\/$/, '') + '/api/wallet/paid', {
-        headers: {Authorization: 'Bearer ' + token}, cache: 'no-store'
+        headers: {Authorization: 'Bearer ' + token}, cache: 'no-store', signal: options?.signal
       });
       if (!response.ok) return;
       const data = await response.json();
