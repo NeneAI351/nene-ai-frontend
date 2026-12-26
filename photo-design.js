@@ -101,7 +101,39 @@
           fullImage.alt = 'Edited photo';
           fullImage.src = url.href;
           fullImage.style.cssText = 'display:block;width:100%;height:auto;max-height:75vh;object-fit:contain;margin-top:8px';
-          viewer.append(close, fullImage);
+          const download = node('button', 'Download photo', 'btn gold');
+          download.type = 'button';
+          const message = node('p');
+          message.setAttribute('role', 'status');
+          download.onclick = async () => {
+            download.disabled = true;
+            message.textContent = 'Preparing download…';
+            try {
+              const response = await fetch(url.href, {credentials: 'omit'});
+              if (!response.ok) throw new Error();
+              const photo = await response.blob();
+              const extension = {'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png'}[photo.type];
+              if (!extension || !photo.size) throw new Error();
+              if (!viewer.isConnected || await window.neneAuthGetUserId?.() !== owner) return;
+              const fileUrl = URL.createObjectURL(photo);
+              const link = node('a');
+              link.href = fileUrl;
+              link.download = 'NENE-AI-' + edit.id + '.' + extension;
+              viewer.append(link);
+              try {
+                link.click();
+              } finally {
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(fileUrl), 60000);
+              }
+              message.textContent = 'Download started. Look in Downloads on your phone.';
+            } catch {
+              message.textContent = 'Could not download this photo. Close it, refresh My Creations, and try again.';
+            } finally {
+              download.disabled = false;
+            }
+          };
+          viewer.append(close, download, message, fullImage);
           viewer.onclose = () => { viewer.remove(); preview.focus(); };
           container.append(viewer);
           viewer.showModal();
