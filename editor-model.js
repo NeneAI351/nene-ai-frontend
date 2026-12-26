@@ -14,7 +14,19 @@
       const end=finite(clip.end,0,source.duration,'Choose a valid clip end.',.001);
       if(Math.round((end-start)*1000)<200)throw Error('Each clip must be at least 0.2 seconds long.');
       duration+=end-start;
-      return {source:clip.source,start,end,volume:finite(clip.volume,0,1,'Set clip volume between 0 and 100%.')};
+      const result = {source:clip.source,start,end,volume:finite(clip.volume,0,1,'Set clip volume between 0 and 100%.')};
+      if (clip.patch) {
+        result.patch = {};
+        for (const key of ['fromX','fromY','toX','toY','width','height']) {
+          const size = key === 'width' || key === 'height';
+          result.patch[key] = finite(clip.patch[key], size ? 1 : 0, 100, 'Choose a valid patch area.');
+        }
+      }
+      if (clip.voiceTone) {
+        if (!['radio','warm'].includes(clip.voiceTone)) throw Error('Choose a supported voice effect.');
+        result.voiceTone = clip.voiceTone;
+      }
+      return result;
     });
     if(duration>60.001)throw Error('Trim the timeline to 60 seconds or less for this mobile editor.');
     const title=String(project.title||'').trim();if(title.length>80)throw Error('Keep the title within 80 characters.');
@@ -52,6 +64,14 @@
     const words=lines(ctx,text,w*.86).slice(0,top?2:3);const lineHeight=size*1.28;let y=top?h*.10:h*.84-(words.length-1)*lineHeight/2;let x=w/2;let boxX=w*.04;let boxWidth=w*.92;if(p){boxWidth=Math.min(w*.92,Math.max(size*2,...words.map(line=>ctx.measureText(line).width))+size);x=Math.min(w-boxWidth/2,Math.max(boxWidth/2,p.x*w));boxX=x-boxWidth/2;y=Math.min(h-lineHeight*(words.length-.4),Math.max(lineHeight*.6,p.y*h-(words.length-1)*lineHeight/2));}
     ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(boxX,y-lineHeight*.6,boxWidth,lineHeight*words.length+size*.15);ctx.fillStyle='#fff';words.forEach((line,i)=>ctx.fillText(line,x,y+i*lineHeight,w*.88));
   }
-  function draw(ctx,video,project,time,w,h){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);const r=frameRect(video.videoWidth,video.videoHeight,w,h,project.fit);ctx.drawImage(video,r.x,r.y,r.w,r.h);if(project.title){const p=project.titlePosition;overlay(ctx,project.title,w,h,true,p&&(p.x!==.5||p.y!==.1)?p:undefined);}const active=project.captions.filter(c=>time>=c.start&&time<c.end).map(c=>({...c,position:c.position&&(c.position.x!==.5||c.position.y!==.84)?c.position:undefined}));if(active.some(c=>c.position)){for(const c of active)if(c.text)overlay(ctx,c.text,w,h,false,c.position);}else{const text=active.map(c=>c.text).join('\n');if(text)overlay(ctx,text,w,h,false);}}
+  function draw(ctx,video,project,time,w,h,clip){ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);const r=frameRect(video.videoWidth,video.videoHeight,w,h,project.fit);ctx.drawImage(video,r.x,r.y,r.w,r.h);if (clip?.patch) {
+      const p = clip.patch;
+      const width = video.videoWidth * p.width / 100, height = video.videoHeight * p.height / 100;
+      const x = (video.videoWidth - width) / 100, y = (video.videoHeight - height) / 100;
+      ctx.drawImage(video, x*p.fromX, y*p.fromY, width, height,
+        r.x + r.w*(1-p.width/100)*p.toX/100, r.y + r.h*(1-p.height/100)*p.toY/100,
+        r.w*p.width/100, r.h*p.height/100);
+    }
+    if(project.title){const p=project.titlePosition;overlay(ctx,project.title,w,h,true,p&&(p.x!==.5||p.y!==.1)?p:undefined);}const active=project.captions.filter(c=>time>=c.start&&time<c.end).map(c=>({...c,position:c.position&&(c.position.x!==.5||c.position.y!==.84)?c.position:undefined}));if(active.some(c=>c.position)){for(const c of active)if(c.text)overlay(ctx,c.text,w,h,false,c.position);}else{const text=active.map(c=>c.text).join('\n');if(text)overlay(ctx,text,w,h,false);}}
   window.NENEEditorModel=Object.freeze({FORMATS,validate,hash,digest,parseSrt,srt,frameRect,draw});
 })();
