@@ -34,6 +34,38 @@
  function download(value,name){const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function modal(title,text,actions=''){showModal(`<h2>${esc(title)}</h2><p class="subtitle">${esc(text)}</p><div class="list">${actions}${button('Close','close')}</div>`);bind(document.getElementById('modal')||document);}
  function bind(root){root.querySelectorAll('[data-profile-action]').forEach(el=>{el.onclick=()=>act(el.dataset.profileAction);});}
+ async function prepareProfilePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+   const image = new Image();
+   await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+    image.src = url;
+   });
+   let output = file;
+   if (file.size > 400 * 1024 || !['image/jpeg','image/png','image/webp'].includes(file.type)) {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    output = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!output || output.size > 400 * 1024) throw new Error('Conversion failed');
+   }
+   return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(output);
+   });
+  } finally {
+   URL.revokeObjectURL(url);
+  }
+ }
  async function authenticated(){if(!await window.neneRequireAccount?.())return false;owner=await window.neneAuthGetUserId?.();return !!owner;}
  const icons={create:'M12 5v14M5 12h14',characters:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 8v6M17 11h6',jobs:'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',brand:'M20 13l-7 7L3 10V3h7zM7 7h.01',account:'M20 21a8 8 0 0 0-16 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8',privacy:'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11',help:'M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 18h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',legal:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'};
  const icon=key=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]||icons.help}"/></svg>`;
@@ -100,7 +132,7 @@
   if(action==='account'){modal('Account & Security','Manage sign-in, password recovery and your account data. Never share your password or reset link with anyone.',button('Your account / Sign in','signin')+button('Account recovery','reset')+button('Edit profile','name')+button('Privacy Center','privacy')+button('Delete account & data','deleteAccount'));return;}
   if(action==='reset'){window.neneOpenAuth('reset');return;}
   if(action==='name'){
-   if(!await authenticated())return;showModal(`<h2>Edit profile</h2><p class="subtitle">Saved privately to your account.</p><form id="profileForm"><label>Name<input class="field" name="displayName" maxlength="80" required></label><label>Profile photo<input class="field" type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label><p class="subtitle">Optional PNG, JPEG or WebP, up to 400 KB. Your photo syncs privately to your account.</p><p id="profilePhotoError" role="status"></p><button class="btn gold">Save profile</button></form>${button('Close','close')}`);const formOwner=owner;const f=document.getElementById('profileForm');f.elements.displayName.value=read().displayName||'';f.onsubmit=async e=>{e.preventDefault();if(formOwner!==await window.neneAuthGetUserId?.()){closeModal();toast('Account changed. Open this form again.');return;}owner=formOwner;const next=read();next.displayName=f.elements.displayName.value.trim();const file=f.elements.photo.files?.[0];if(file){if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>400*1024){document.getElementById('profilePhotoError').textContent='Choose a PNG, JPEG or WebP photo smaller than 400 KB.';return;}try{const photo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});await new Promise((resolve,reject)=>{const img=new Image();img.onload=resolve;img.onerror=reject;img.src=photo;});if(formOwner!==await window.neneAuthGetUserId?.()){closeModal();return;}next.photo=photo;}catch(_){document.getElementById('profilePhotoError').textContent='This image could not be opened. Choose another photo.';return;}}if(next.displayName&&await save(next,['displayName','photo'])){closeModal();window.renderProfile();}};bind(document);return;
+   if(!await authenticated())return;showModal(`<h2>Edit profile</h2><p class="subtitle">Saved privately to your account.</p><form id="profileForm"><label>Name<input class="field" name="displayName" maxlength="80" required></label><label>Profile photo<input class="field" type="file" name="photo" accept="image/*"></label><p class="subtitle">Choose a photo from your phone. Larger pictures are resized automatically.</p><p id="profilePhotoError" role="status"></p><button class="btn gold">Save profile</button></form>${button('Close','close')}`);const formOwner=owner;const f=document.getElementById('profileForm');f.elements.displayName.value=read().displayName||'';f.onsubmit=async e=>{e.preventDefault();if(formOwner!==await window.neneAuthGetUserId?.()){closeModal();toast('Account changed. Open this form again.');return;}owner=formOwner;const next=read();next.displayName=f.elements.displayName.value.trim();const file=f.elements.photo.files?.[0];if(file){try{const photo=await prepareProfilePhoto(file);if(formOwner!==await window.neneAuthGetUserId?.()){closeModal();return;}next.photo=photo;}catch(_){document.getElementById('profilePhotoError').textContent='This picture could not be opened. Try a JPG, PNG or WebP copy.';return;}}if(next.displayName&&await save(next,['displayName','photo'])){closeModal();window.renderProfile();toast('Profile saved.');}};bind(document);return;
   }
   if(action==='privacy'){modal('Privacy Center','Account authentication, private generation storage and server authorization protect your account data. Your profile, brand brief and received reports are stored privately on the server. Browser copies and pending report drafts remain on this device. No toggle here can disable server retention or required security controls.',button('Read privacy policy','policy')+button('Privacy help & requests','privacyHelp')+button('Delete account & data','deleteAccount')+button('Download account records','downloadAccount')+button('Download local profile data','downloadData')+button('Clear local profile drafts','clearDrafts'));return;}
   if(action==='downloadAccount'){try{await window.neneDownloadAccountRecords();toast('Account records downloaded. Keep this personal file private. Media files and browser drafts are downloaded separately.');}catch(error){toast(error.message);}return;}
