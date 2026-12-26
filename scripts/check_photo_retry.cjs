@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  w.neneAuthGetUserId=()=> 'test';
  w.NENE_DIRECTOR_CONFIG={backendUrl:'https://example.org'};
  w.setNav=()=>{};
- const calls=[], replies=[{available:true},{quote_id:'a',credit_cost:10},410,{quote_id:'b',credit_cost:11},{id:'b',image_url:'https://example.org/result'}];
+ const calls=[], replies=[{available:true},{quote_id:'a',credit_cost:10},410,{quote_id:'b',credit_cost:30},{id:'b',image_url:'https://example.org/result'}];
  w.fetch=async(url,opts)=>{
   calls.push(url.pathname.split('/').pop());
   const data=replies.shift();
@@ -22,7 +22,7 @@ const assert=require('node:assert/strict');
  assert.match(form.textContent,/Review credit cost/);
  await submit();
  assert.deepEqual(calls,['availability','quote','edits','quote']);
- assert.match(form.textContent,/11 paid credits/);
+ assert.match(form.textContent,/30 credits/);
  await submit();
  assert.match(form.textContent,/Done\. Check in My Creations for the edited photo/);
  assert.equal(w.document.querySelector('img[src="https://example.org/result"]'),null);

@@ -370,7 +370,7 @@ function renderHome(){
  if(window.neneMountStudioSections)window.neneMountStudioSections();
 }
 function escapeNeneText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function studioSectionMarkup(){return `<section class="studio-section" aria-labelledby="studio-heading"><div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW === true ? 10 : 9} tools →</button></div>${window.NENE_PHOTO_DESIGN_PREVIEW === true ? `<button type="button" class="btn" style="width:100%;min-height:44px;margin-top:10px" onclick="openFeature('photo-design')">AI Photo Editor</button>` : ''}<p class="studio-hint">Swipe to explore more tools <span aria-hidden="true">→</span></p><div data-studio-carousel><p class="subtitle">Loading AI Studio…</p></div></section>`;}
+function studioSectionMarkup(){return `<section class="studio-section" aria-labelledby="studio-heading"><div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW === true ? 10 : 9} tools →</button></div>${window.NENE_PHOTO_DESIGN_PREVIEW === true ? `<button type="button" class="btn" style="width:100%;min-height:44px;margin-top:10px" onclick="openFeature('photo-design')">Video or Picture Editing</button>` : ''}<p class="studio-hint">Swipe to explore more tools <span aria-hidden="true">→</span></p><div data-studio-carousel><p class="subtitle">Loading AI Studio…</p></div></section>`;}
 function miniCard(icon,title,desc,type){return `<button class="tool-mini" onclick="openFeature('${type}')"><div style="font-size:21px">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
 function toolCard(icon,title,desc,type){return `<button class="card" onclick="openTool('${type}')"><div class="icon">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
 
@@ -394,7 +394,7 @@ function renderCreateHub(){
 }
 
 function openFeature(type){
- if(type==='photo-design' && window.NENE_PHOTO_DESIGN_PREVIEW === true) return window.neneOpenPhotoDesign ? window.neneOpenPhotoDesign() : toast('The photo editor could not load. Refresh NENE AI to try again.');
+ if(type==='photo-design' && window.NENE_PHOTO_DESIGN_PREVIEW === true) return window.neneOpenMediaEditing ? window.neneOpenMediaEditing() : toast('The photo editor could not load. Refresh NENE AI to try again.');
  const editingTools={audio:'Audio',captions:'Captions',formats:'Format'};
  if(editingTools[type]){if(window.neneOpenVideoEditor)return window.neneOpenVideoEditor({tool:editingTools[type]});toast('Video Editor could not load. Refresh the app.');return;}
  if(type==='translate' && window.neneOpenTranslateSubtitles)return window.neneOpenTranslateSubtitles();
@@ -1194,8 +1194,8 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-store.js?v=50"></script>
 <script src="./editor-mp4.js?v=51"></script>
 <script src="./editor-media.js?v=51"></script>
-<script src="./editor-billing.js?v=50"></script>
-<script src="./video-editor.js?v=60"></script>
+<script src="./editor-billing.js?v=51"></script>
+<script src="./video-editor.js?v=61"></script>
 <script src="./auth.js?v=54"></script>
 <script src="./studio-ui.js?v=51"></script>
 <script src="./director.js?v=58"></script>
@@ -1208,10 +1208,10 @@ if ('serviceWorker' in navigator) {
 <script src="./story-studio.js?v=71"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
-<script src="./photo-design.js?v=9"></script>
+<script src="./photo-design.js?v=10"></script>
 <script src="./lip-sync.js?v=2"></script>
 <script src="./translate-subtitles.js?v=3"></script>
-<script src="./layout.js?v=64"></script>
+<script src="./layout.js?v=65"></script>
 </body>
 </html>
 

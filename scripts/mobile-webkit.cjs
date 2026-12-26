@@ -6,7 +6,7 @@ const {webkit,devices}=require('playwright');
   page.on('pageerror',err=>console.error(err.message));
   await page.route('https://**/*',route=>route.abort());
   await page.goto('http://127.0.0.1:8765/');
-  const shortcut=page.getByRole('button',{name:'AI Photo Editor',exact:true});
+  const shortcut=page.getByRole('button',{name:'Video or Picture Editing',exact:true});
   await shortcut.scrollIntoViewIfNeeded();
   const box=await shortcut.boundingBox();
   if(box.x<0||box.x+box.width>page.viewportSize().width+1)throw Error('Clipped shortcut');
