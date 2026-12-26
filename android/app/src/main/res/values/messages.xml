@@ -1,0 +1,8 @@
+<resources>
+    <string name="retry">Could not load NENE AI. Tap to retry</string>
+    <string name="webview_missing">Enable or update Android System WebView, then tap to retry</string>
+    <string name="link_error">No app available for this link</string>
+    <string name="save_error">Could not save this file. Please try again.</string>
+    <string name="saved">File saved</string>
+    <string name="busy">Finish the current download first</string>
+</resources>
