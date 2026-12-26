@@ -262,3 +262,25 @@ test('standard AI Voice offers the saved track to the 480p clip flow', async () 
  assert.equal(submissions(s).length,0);
  s.dom.window.close();
 });
+
+test('text video recovers a lost price response and preserves the sound direction', async()=>{
+ const s=await setup({standardOnly:true,backup:true});
+ try {
+  const original=s.w.fetch;
+  let quotes=0;
+  s.w.fetch=async(url,options)=>{
+   if(url.endsWith('/api/pricing/quote') && ++quotes===1)throw new TypeError('Failed to fetch');
+   return original(url,options);
+  };
+  const d=s.w.document;
+  d.getElementById('video-sound').value='Rain on the roof';
+  await review(s);
+  await new Promise(resolve=>setTimeout(resolve,500));
+  assert.equal(quotes,2);
+  assert.equal(submissions(s).length,0);
+  d.getElementById('video-generate').click();
+  await settle();
+  assert.equal(submissions(s).length,1);
+  assert.match(JSON.parse(submissions(s)[0].options.body).prompt,/Sound direction: Rain on the roof/);
+ } finally {s.dom.window.close();}
+});
