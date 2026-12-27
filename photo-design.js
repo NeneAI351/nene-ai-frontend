@@ -228,7 +228,7 @@
     const prompt = node('textarea');
     prompt.required = true;
     prompt.maxLength = 2000;
-    prompt.placeholder = 'Change my shirt to a navy blazer. Keep my face, pose, and background the same.';
+    prompt.placeholder = 'Describe anything you want to change in your picture.';
     promptLabel.append(prompt);
     const original = node('img');
     original.alt = 'Original photo';
@@ -246,7 +246,7 @@
     let quote;
     let objectUrl;
     let busy = false;
-    status.textContent = 'Choose a PNG, JPEG, or WebP photo up to 7 MB. Describe the change you want, such as changing an outfit, replacing the background, or removing an object.';
+    status.textContent = 'Choose a PNG, JPEG, or WebP photo up to 7 MB. Describe anything you want to change in your picture. Add or remove objects, enhance details, change backgrounds, restore photos, or completely transform the scene.';
 
     function reset() {
       if (!creations.hidden) status.textContent = '';
