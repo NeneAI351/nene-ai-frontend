@@ -284,3 +284,69 @@ test('text video recovers a lost price response and preserves the sound directio
   assert.match(JSON.parse(submissions(s)[0].options.body).prompt,/Sound direction: Rain on the roof/);
  } finally {s.dom.window.close();}
 });
+
+test('AI Voice creator keeps its current output and sends saved-track navigation to My Creations',async()=>{
+ const s=await setup({mode:'talking',voiceOnly:true}),w=s.w,d=w.document;
+ let route;w.renderCreations=key=>{route=key;};
+ assert.equal(d.querySelector('#voice-jobs'),null);
+ assert.doesNotMatch(d.querySelector('main').textContent,/Saved voice tracks/);
+ const saved=[...d.querySelectorAll('button')].find(b=>b.textContent==='Open AI Voice in My Creations');
+ assert.ok(saved);saved.click();assert.equal(route,'voice');
+ d.getElementById('talking-dialogue').value='Fresh voice';await voiceTrack(s);
+ assert.ok(d.querySelector('#voice-output audio'),'The newly created voice still previews here');
+ assert.equal(d.querySelector('#voice-jobs'),null);
+ assert.equal(s.calls.filter(c=>c.url.endsWith('/api/speech/generations')&&c.options.method==='POST').length,1);
+ s.dom.window.close();
+});
+
+test('AI Voice My Creations loads owner tracks, opens private preview and never submits paid work',async()=>{
+ const s=await setup({mode:'talking',voiceOnly:true,standardOnly:true}),w=s.w,d=w.document;
+ const calls=[],nextId='44444444-4444-4444-8444-444444444444';
+ w.fetch=async(url,options={})=>{
+  calls.push({url,options});
+  if(url.includes('offset=0'))return {ok:true,json:async()=>({tracks:[{id:JOB,text:'A saved story',voice:'Morgan Freeman',status:'succeeded'}],next_offset:50})};
+  if(url.includes('offset=50'))return {ok:true,json:async()=>({tracks:[{id:nextId,text:'Another narration',voice:'Anne Hathaway',status:'failed'}],next_offset:null})};
+  return {ok:true,json:async()=>({status:'succeeded',audio:{private:true,source_audio_id:ASSET,duration_seconds:6,billable_seconds:6,can_animate:true,url:'https://private.test/voice.wav?temporary-link'}})};
+ };
+ const root=d.createElement('div');d.getElementById('screen').replaceChildren(root);
+ await w.neneLoadSavedVoiceTracks(root);
+ assert.equal(root.querySelector('form'),null);
+ assert.match(root.textContent,/A saved story/);
+ assert.match(root.textContent,/AI Voice · Morgan Freeman/);
+ assert.equal(root.querySelector('audio'),null);
+ root.querySelector('[data-voice-job="'+JOB+'"] button').click();await settle();
+ assert.ok(root.querySelector('audio'));
+ assert.equal(root.querySelector('#voice-download').download,'nene-ai-voice.wav');
+ const lip=[...root.querySelectorAll('button')].find(b=>b.textContent==='Use voice with a 480p video');assert.ok(lip);
+ let selected;w.neneOpenLipSync=opts=>{selected=opts;};lip.click();assert.equal(selected.voiceId,ASSET);
+ [...root.querySelectorAll('button')].find(b=>b.textContent==='Load more voice tracks').click();await settle();
+ assert.match(root.textContent,/Another narration/);
+ assert.equal(calls.some(c=>c.options.method==='POST'),false);
+ assert.equal(Object.values(w.localStorage).some(x=>x.includes('temporary-link')),false);
+ s.dom.window.close();
+});
+
+test('AI Voice library discards delayed account results and old private previews on sign-out',async()=>{
+ const s=await setup({mode:'talking',voiceOnly:true,standardOnly:true}),w=s.w,d=w.document;
+ let release;w.fetch=async()=>{await new Promise(resolve=>release=resolve);return {ok:true,json:async()=>({tracks:[{id:JOB,text:'PRIVATE OLD SCRIPT',status:'succeeded'}],next_offset:null})};};
+ const root=d.createElement('div');d.getElementById('screen').replaceChildren(root);
+ const pending=w.neneLoadSavedVoiceTracks(root);await settle();assert.ok(release);
+ s.setOwner(null);await settle();release();await pending;await settle();
+ assert.doesNotMatch(root.textContent,/PRIVATE OLD SCRIPT/);
+ assert.match(root.textContent,/Sign in to see your saved voice tracks/);
+ assert.equal(root.querySelector('audio'),null);
+ s.dom.window.close();
+});
+
+test('AI Voice library falls back to account-scoped legacy local track IDs while server list is unavailable',async()=>{
+ const s=await setup({mode:'talking',voiceOnly:true}),w=s.w,d=w.document;
+ w.localStorage.setItem('nene_video_talking_speech_jobs_v1:'+USER,JSON.stringify([{id:JOB,text:'Existing local narration',voice:'Anne Hathaway'}]));
+ w.localStorage.setItem('nene_video_talking_speech_jobs_v1:someone-else',JSON.stringify([{id:ASSET,text:'OTHER PRIVATE SCRIPT'}]));
+ w.fetch=async()=>({ok:false,status:503,json:async()=>({detail:'Unavailable'})});
+ const root=d.createElement('div');d.getElementById('screen').replaceChildren(root);
+ await w.neneLoadSavedVoiceTracks(root);
+ assert.match(root.textContent,/Existing local narration/);
+ assert.match(root.textContent,/Showing available tracks saved on this device/);
+ assert.doesNotMatch(root.textContent,/OTHER PRIVATE SCRIPT/);
+ s.dom.window.close();
+});

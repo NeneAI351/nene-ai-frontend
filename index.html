@@ -1130,10 +1130,9 @@ function renderCreations(category){
   ads:['Advertisements','Pending and finished ads.'],
   social:['Social videos','Pending and finished social clips.'],
   edits:['Video edits','Drafts and exports from Video Editor.'],
-  voice:['Voice tracks','Saved narration and downloads.']
+  voice:['AI Voice','Saved voice tracks and narration.']
  };
  if(category==='plans')return window.neneOpenDirectorPlans(true);
- if(category==='voice')return openFeature('voice');
  if(category && Object.hasOwn(sections,category)){
   screen.innerHTML='<main><div class="toolhead"><button type="button" class="back" aria-label="Back to My Creations" onclick="renderCreations()">‹</button><h1>'+sections[category][0]+'</h1></div><button type="button" class="btn secondary" onclick="renderCreations(\''+category+'\')">Refresh</button><div class="list" id="neneCreationCategory" aria-live="polite"></div></main>';
   const list=document.getElementById('neneCreationCategory');
@@ -1196,6 +1195,7 @@ function renderCreations(category){
     list.querySelector('[data-status=done]').append(article);
    }
   }
+  if(category==='voice')window.neneLoadSavedVoiceTracks?.(list);
   if(category==='ads')window.neneLoadAdvertisements?.(list);
   if(category==='social')window.neneLoadSocialVideos?.(list);
   if(category==='edits')window.neneLoadVideoEdits?.(list);
@@ -1243,7 +1243,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=58', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=59', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1268,7 +1268,7 @@ if ('serviceWorker' in navigator) {
 <script src="./social-content.js?v=56"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=73"></script>
+<script src="./video-studio.js?v=74"></script>
 <script src="./story-studio.js?v=72"></script>
 <script src="./privacy-actions.js?v=50"></script>
 
