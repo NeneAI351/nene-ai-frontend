@@ -1,8 +1,9 @@
-const CACHE = 'nene-ai-shell-v125';
+const CACHE = 'nene-ai-shell-v126';
 
 const SHELL = [
   './',
   './index.html',
+  './workspace.css?v=1', './workspace.js?v=1',
   './premiere.js?v=1',
   './lagos.webp', './amber.webp', './day.webp', './neon.webp', './cub.webp', './smile.webp',
   './auth-config.js?v=53',
