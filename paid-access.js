@@ -1,28 +1,50 @@
 /* Paid wallet display. Browser state is never payment evidence. */
 (() => {
   'use strict';
-  let requestNumber = 0;
+  let requestNumber = 0, lookupNumber = 0, pending = null;
   window.NENE_PAID_WALLET = null;
   const policy = 'After purchased credits are delivered to your account, change-of-mind cash refunds are not offered. AI Director charges the displayed plan price for a complete or incomplete planning response. Other failed processing without delivery restores reserved credits to your NENE AI wallet, rather than issuing a cash refund. Applicable law and app-store/payment-platform refund rules still apply. Duplicate charges, unauthorized payments and paid credits not delivered remain eligible for investigation and any required remedy.';
-  function draw() { if (typeof updateCredits === 'function') updateCredits(); const profile=document.getElementById('profilePaidBalance'); if(profile) profile.textContent='Video credits: '+(Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET:'unavailable'); }
+  function draw(checking=false) { if (typeof updateCredits === 'function') updateCredits(); const profile=document.getElementById('profilePaidBalance'); if(profile) profile.textContent='Video credits: '+(Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET:checking?'checking…':'unavailable'); }
+  function clearWallet(){
+    ++requestNumber;
+    if(pending)pending.controller.abort();
+    pending=null;window.NENE_PAID_WALLET=null;draw();
+  }
   window.neneRefreshPaidWallet = async (options = {}) => {
-    const current = ++requestNumber;
-    window.NENE_PAID_WALLET = null; draw();
+    const lookup=++lookupNumber;
+    let token;
     try {
-      const token = await window.neneAuthGetAccessToken?.();
-      if (!token) return;
-      const base = window.NENE_DIRECTOR_CONFIG?.backendUrl;
-      if (!base) return;
-      const response = await fetch(base.replace(/\/$/, '') + '/api/wallet/paid', {
-        headers: {Authorization: 'Bearer ' + token}, cache: 'no-store', signal: options?.signal
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      const value = Number(data.video_available_credits ?? data.paid_available_credits);
-      if (current === requestNumber && Number.isFinite(value) && value >= 0 && data.free_generation === false)
-        window.NENE_PAID_WALLET = value;
-    } catch (_) { /* Unavailable is not a fabricated balance. */ }
-    finally { if (current === requestNumber) draw(); }
+      // Balance reading is not an agreement or payment action. The wallet
+      // endpoint still verifies the signed user; never use a cached balance.
+      token=await (window.neneAuthGetAccountToken?window.neneAuthGetAccountToken():window.neneAuthGetAccessToken?.());
+    }catch(_){}
+    if(lookup!==lookupNumber)return;
+    const base=window.NENE_DIRECTOR_CONFIG?.backendUrl;
+    if(!token||!base){clearWallet();return;}
+    if(pending?.token===token)return pending.promise;
+    if(pending)pending.controller.abort();
+    const current=++requestNumber;
+    window.NENE_PAID_WALLET=null;draw(true);
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+    const abort=()=>controller.abort();
+    if(options?.signal?.aborted)abort();
+    else options?.signal?.addEventListener('abort',abort,{once:true});
+    const task=Promise.resolve().then(async()=>{
+      try{
+        const response=await fetch(base.replace(/\/$/, '')+'/api/wallet/paid',{
+          headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal
+        });
+        if(!response.ok)return;
+        const data=await response.json(),value=Number(data.video_available_credits??data.paid_available_credits);
+        if(current===requestNumber&&!controller.signal.aborted&&Number.isFinite(value)&&value>=0&&data.free_generation===false)window.NENE_PAID_WALLET=value;
+      }catch(_){/* Never substitute a fabricated balance. */}
+      finally{
+        clearTimeout(timeout);options?.signal?.removeEventListener('abort',abort);
+        if(current===requestNumber){pending=null;draw();}
+      }
+    });
+    pending={token,controller,promise:task};
+    return task;
   };
   let modalRevision = 0;
   window.neneOpenPaidCredits = async () => {
@@ -54,7 +76,8 @@
     } finally { clearTimeout(timeout); }
   };
   window.addEventListener('nene-auth-changed', () => { modalRevision++; if (document.getElementById('paidCheckoutStatus')) window.closeModal?.(); });
-  window.addEventListener('nene-auth-changed', window.neneRefreshPaidWallet);
+  window.addEventListener('nene-auth-changed',()=>{++lookupNumber;clearWallet();void window.neneRefreshPaidWallet();});
   window.addEventListener('focus', window.neneRefreshPaidWallet);
+  window.addEventListener('online',()=>{void window.neneRefreshPaidWallet();});
   window.neneRefreshPaidWallet();
 })();
