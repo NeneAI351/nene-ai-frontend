@@ -106,3 +106,6 @@ body,.app {background:#09090a;color:#fafafa;font-family:system-ui,sans-serif}
 #screen .creative-home .studio-section .section-heading{margin-bottom:8px}
 #screen .video-filters button:focus-visible,#screen .shortcuts button:focus-visible,.app button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:380px){.app header .credits{padding-inline:6px}.app header .auth-header-btn{padding-inline:6px}}
+#screen .studio-intro{padding:0;background:none;border:0;box-shadow:none;margin:0 0 14px}
+#screen .studio-intro h1{margin:0}
+#screen .studio-intro p{font-size:13px;color:#c4c4c9;margin:5px 0 0;line-height:1.4}

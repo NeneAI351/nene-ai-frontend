@@ -352,7 +352,7 @@ function renderHome(){
  setNav('home');
  screen.innerHTML=`<main class="creative-home">
  <span hidden id="homePaidBalance"></span>
- <h1>What will you create?</h1>
+ <div class="hero studio-intro"><h1>What will you create?</h1><p>Create videos, stories and ads in one place.</p></div>
  <button class="story-banner" type="button" onclick="openTool('story')">
   <strong>Story to<br>Video</strong><span>Start a story</span>
  </button>
@@ -361,15 +361,15 @@ function renderHome(){
   ${toolCard("🎬","Text to Video","Turn a prompt into a video.","text")}
   ${toolCard("🖼️","Image to Video","Animate one or more images.","image")}
   ${toolCard("📢","AI Advertisement","Create ads for brands and products.","ad")}
-  ${toolCard("📱","Social Video","Make reels, shorts and social videos.","social")}
+  ${toolCard("📱","Social Content","Make reels, shorts and social videos.","social")}
  </div>
  <section class="studio-section" aria-labelledby="studio-heading">
- <div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all →</button></div>
+ <div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW===true?10:9} tools →</button></div>
  <div class="shortcuts">
  <button data-workflow="director" onclick="openTool('director')">AI Director</button>
  <button data-studio-tool="voice" onclick="openFeature('voice')">AI Voice</button>
  <button data-studio-tool="characters" onclick="openFeature('characters')">Characters</button>
- <button data-studio-tool="photo-design" onclick="openFeature('${window.NENE_PHOTO_DESIGN_PREVIEW===true?'photo-design':'editor'}')">Edit</button>
+ <button aria-label="${window.NENE_PHOTO_DESIGN_PREVIEW===true?'Video or Picture Editing':'Video Editor'}" data-studio-tool="photo-design" onclick="openFeature('${window.NENE_PHOTO_DESIGN_PREVIEW===true?'photo-design':'editor'}')">Edit</button>
  </div>
  <div class="more-tools"><h3>More tools</h3><div data-studio-carousel></div></div>
  </section>
