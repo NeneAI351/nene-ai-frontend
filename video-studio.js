@@ -27,6 +27,30 @@
       return videoRequest(v,path,options);
     }
   }
+  // Phone photographs can take most of the normal 30s API deadline just to
+  // upload. Only large references need a smaller transport copy; preserve
+  // the original aspect ratio and alpha (PNG/WebP), and never upscale.
+  const IMAGE_UPLOAD_TIMEOUT=120000, IMAGE_TRANSPORT_TARGET=1536*1024;
+  function transportImage(data,image,mime){
+    if(typeof data!=="string" || data.length<=(IMAGE_TRANSPORT_TARGET*4/3+64))return data;
+    const width=image.naturalWidth,height=image.naturalHeight;
+    if(!Number.isFinite(width)||!Number.isFinite(height)||width<1||height<1)return data;
+    try{
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      if(!ctx)return data;
+      const format=mime==='image/jpeg'?'image/jpeg':'image/webp';
+      for(const edge of [1920,1600,1280]){
+        const scale=Math.min(1,edge/Math.max(width,height));
+        canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        for(const quality of [0.9,0.82,0.74]){
+          const result=canvas.toDataURL(format,quality);
+          if(result.startsWith('data:'+format+';base64,') && result.length<=IMAGE_TRANSPORT_TARGET*4/3 && result.length<data.length)return result;
+        }
+      }
+    }catch(_){/* An unsupported browser can still upload the original safely. */}
+    return data;
+  }
   async function videoRequest(v,path,options){
     const owner=await window.neneAuthGetUserId?.();
     const token=await window.neneAuthGetAccessToken?.();
@@ -34,7 +58,7 @@
     if(!owner || !token || subject!==owner || owner!==v.owner || owner!==await window.neneAuthGetUserId?.())throw new Error('Sign in to the same account, then check your account again.');
     const base=new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl||'');
     if(base.protocol!=='https:')throw new Error('The secure video service is not configured.');
-    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),30000);
+    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),path==='/api/image-upload'?IMAGE_UPLOAD_TIMEOUT:30000);
     try{
       const response=await fetch(base.href.replace(/\/$/,'')+path,{...options,cache:'no-store',signal:controller.signal,
         headers:{Authorization:'Bearer '+token,...options.headers}});
@@ -43,7 +67,7 @@
       if(!response.ok){const raw=typeof data.detail==='string'?data.detail:'The video service could not complete this request.';const e=new Error(/LTX|Pixazo|Magic Hour|provider|durable|configuration|worker|database/i.test(raw)?'Video creation is temporarily unavailable. Please try again later.':raw);e.status=response.status;e.code=raw;throw e;}
       return data;
     }catch(error){if(error.name==='AbortError' || error.name==='TypeError'){
-        const failure=new Error(error.name==='AbortError'?'The request timed out.':'NENE AI could not connect to the video service. Please try again in a moment.');
+        const failure=new Error(path==='/api/image-upload'?(error.name==='AbortError'?'The image upload took too long. Your photo is still selected. Try again on a stronger connection.':'The image upload was interrupted. Your photo is still selected. Try again.'):error.name==='AbortError'?'The request timed out.':'NENE AI could not connect to the video service. Please try again in a moment.');
         failure.connectionFailure=true;
         throw failure;
       }
@@ -169,7 +193,15 @@
         // after a page reload. Never persist tokens or signed video URLs.
       }
       if(['image','talking'].includes(v.mode)&&!v.pending.payload.source_image_id){
-        say(v,'Uploading your image…');
+        // An upload is not billable, but there is no reason to spend mobile data
+        // on it when the server already knows the reviewed video is unaffordable.
+        say(v,'Checking your available video credits…');
+        const wallet=await api(v,'/api/wallet/paid');
+        const available=Number(wallet.video_available_credits??wallet.paid_available_credits);
+        if(wallet.free_generation!==false||!Number.isFinite(available)||available<0)throw Error('Your available video credits could not be confirmed. Check availability and try again.');
+        if(available<Number(v.pending.payload.credit_limit))throw Error('Not enough video credits. You need '+v.pending.payload.credit_limit+' credits and have '+available+'.');
+        if(!alive(v)||v.owner!==await window.neneAuthGetUserId?.())throw Error('The account changed. Reopen Video Studio.');
+        say(v,'Uploading your image securely… On a slow connection this may take up to 2 minutes.');
         const uploaded=await api(v,'/api/image-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data_uri:v.imageData})});
         if(uploaded.private!==true||!UUID.test(uploaded.source_image_id))throw new Error('A private image upload could not be confirmed. No video was submitted.');
         v.sourceImageId=uploaded.source_image_id;v.pending.payload.source_image_id=uploaded.source_image_id;
@@ -567,8 +599,9 @@
       v.file.onchange=async()=>{v.imageRevision=crypto.randomUUID();v.imageData=null;v.sourceImageId=null;v.quote=null;v.generate.disabled=true;preview.style.display='none';const file=v.file.files?.[0];if(!file)return;
         try{if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>7*1024*1024)throw Error('Choose a PNG, JPEG or WebP up to 7 MB.');
           const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('The image could not be read.'));reader.readAsDataURL(file);});
-          await new Promise((resolve,reject)=>{const image=new Image();image.onload=resolve;image.onerror=()=>reject(Error('Choose an image your browser can open.'));image.src=data;});
-          if(!alive(v)||v.file.files?.[0]!==file)return;v.imageData=data;preview.src=data;preview.style.display='block';say(v,'Image ready. Review the price when your motion brief is complete.');
+          const decoded=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Choose an image your browser can open.'));image.src=data;});
+          if(!alive(v)||v.file.files?.[0]!==file)return;
+          v.imageData=transportImage(data,decoded,file.type);preview.src=data;preview.style.display='block';say(v,'Image ready. Review the price when your motion brief is complete.');
         }catch(error){say(v,error.message);}
       };v.form.append(label,v.file,hint,preview);v.preview=preview;
     }
