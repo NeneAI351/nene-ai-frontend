@@ -18,7 +18,16 @@
   if(check){check.textContent='Refresh';check.title='Refresh availability and saved work';check.classList.add('studio-text-button');bar.append(check);}
   const heading=root.querySelector('.toolhead');if(heading)heading.after(bar);else root.prepend(bar);
   const notes=[...root.children].filter(n=>n.matches('p.notice')&&!n.id);
-  if(notes.length){const details=node('details',undefined,'studio-info');details.append(node('summary','About credits and output'));for(const note of notes)details.append(note);const anchor=form||root.querySelector('label');if(ui.compactAccount&&check){check.textContent='Check availability';details.append(check);}if(anchor)anchor.before(details);else bar.after(details);}
+  if(options.removeInfo){
+   // Remove the static section only in the requested creators. Preserve
+   // the account/availability retry and all live cost/status messages.
+   for(const note of notes)note.remove();
+   if(ui.compactAccount&&check){
+    check.textContent='Check availability';
+    const status=root.querySelector('#video-message');
+    if(status)status.after(check);else bar.after(check);
+   }
+  }else if(notes.length){const details=node('details',undefined,'studio-info');details.append(node('summary','About credits and output'));for(const note of notes)details.append(note);const anchor=form||root.querySelector('label');if(ui.compactAccount&&check){check.textContent='Check availability';details.append(check);}if(anchor)anchor.before(details);else bar.after(details);}
   if(options.settings){const target=form||root;const blocks=[...target.children].filter(n=>n.classList.contains('block')&&n.querySelector('select'));
    if(blocks.length){const settings=node('section',undefined,'studio-settings'),grid=node('div',undefined,'studio-settings-grid');settings.append(node('h2','Creation settings'),grid);blocks[0].before(settings);for(const block of blocks){grid.append(block);const select=block.querySelector('select');for(const option of select.options){if(/^\d+$/.test(option.value)&&/duration/i.test(select.name+' '+select.id))option.textContent=option.value+' seconds';if(['16:9','9:16','1:1'].includes(option.value))option.textContent=option.value+' · '+({'16:9':'Landscape','9:16':'Portrait','1:1':'Square'}[option.value]);}}}
   }
