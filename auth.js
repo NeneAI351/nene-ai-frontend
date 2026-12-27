@@ -6,6 +6,7 @@
   let client = null;
   let authSubscription = null;
   let currentAuthUser = null;
+  const verificationEmailCooldown = new Map();
 
   function configured() {
     return typeof config.supabaseUrl === "string" &&
@@ -106,7 +107,7 @@
     return output;
   };
 
-  window.neneOpenAuth = function (mode) {
+  window.neneOpenAuth = function (mode, initialEmail = "", initialMessage = "") {
     if (!mode && currentAuthUser) {
       showModal(
         '<div class="eyebrow">NENE AI account</div><h2>Your account</h2>' +
@@ -136,13 +137,15 @@
 
     const title = mode === "signup" ? "Create your account" :
       mode === "reset" ? "Reset your NENE AI password" :
-      mode === "update" ? "Choose a new password" : "Welcome back";
+      mode === "update" ? "Choose a new password" :
+      mode === "verify" ? "Verify your email address" : "Welcome back";
     const submit = mode === "signup" ? "Create account" :
       mode === "reset" ? "Send reset link" :
-      mode === "update" ? "Update password" : "Sign in";
+      mode === "update" ? "Update password" :
+      mode === "verify" ? "Verify email" : "Sign in";
     const emailField = mode === "update" ? "" :
       '<div class="block"><div class="label" for="neneAuthEmail">Email address</div><input class="field" id="neneAuthEmail" type="email" autocomplete="email" maxlength="254" required></div>';
-    const passwordField = mode === "reset" ? "" :
+    const passwordField = mode === "reset" || mode === "verify" ? "" :
       '<div class="block"><label class="label" for="neneAuthPassword">' +
       (mode === "update" ? "New password" : "Password") +
       '</label><div style="position:relative"><input class="field" id="neneAuthPassword" style="padding-right:54px" type="password" autocomplete="' +
@@ -157,13 +160,16 @@
       '<form id="neneAuthForm" novalidate>' +
       emailField +
       passwordField +
+      (mode === "verify" ? '<p class="subtitle">Enter the verification code from your latest NENE AI confirmation email. You can still use the confirmation link. Never share your code.</p><div class="block"><label class="label" for="neneVerificationCode">Verification code</label><input class="field" id="neneVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>' : '') +
       (mode === "signup" ? '<label class="notice" style="display:block;margin:12px 0"><input type="checkbox" id="neneSignupAgreement" required> I agree to the <a href="./terms.html" target="_blank" rel="noopener" style="color:#ffe7a1">Terms of Service and Refund Policy</a>. <a href="./privacy.html" target="_blank" rel="noopener" style="color:#ffe7a1">Privacy Policy</a></label><p class="subtitle" style="font-size:12px">Generation requires paid credits. No change-of-mind cash refunds after credits are delivered; required legal/store refunds and failed-generation credit restoration remain.</p>' : '') +
       '<button class="btn gold" id="neneAuthSubmit" type="submit">' + submit + '</button>' +
+      (mode === "verify" ? '<button class="btn" id="neneResendVerification" type="button" style="margin-top:8px">Resend confirmation email</button>' : '') +
       '</form>' +
       '<div id="neneAuthMessage" role="status" aria-live="polite" style="font-size:12px;line-height:1.5;margin-top:12px"></div>' +
       '<div class="list" style="margin-top:12px">' +
       (mode !== "signin" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'signin\')">I already have an account</button>' : '') +
       (mode !== "signup" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'signup\')">Create an account</button>' : '') +
+      ((mode === "signin" || mode === "signup") ? '<button class="btn" type="button" id="neneOpenVerification">Verify email with a code</button>' : '') +
       (mode !== "reset" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'reset\')">Forgot password?</button>' : '') +
       '<button class="btn" type="button" onclick="closeModal()">Cancel</button>' +
       '</div>'
@@ -197,8 +203,53 @@
     const form = document.getElementById("neneAuthForm");
     const submitButton = document.getElementById("neneAuthSubmit");
     if (!form) return;
+    const emailInput = document.getElementById("neneAuthEmail");
+    if (emailInput) emailInput.value = initialEmail;
+    if (initialMessage) setMessage(initialMessage, false);
+    const openVerification = document.getElementById("neneOpenVerification");
+    if (openVerification) openVerification.onclick = () => window.neneOpenAuth("verify", emailInput?.value || "");
+    const resend = document.getElementById("neneResendVerification");
+    const emailValue = () => (emailInput?.value || "").trim().toLowerCase();
+    const validEmail = email => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    let busy = false, cooldownTimer;
+    function updateResend() {
+      if (!resend || !form.isConnected) return;
+      window.clearTimeout(cooldownTimer);
+      const seconds = Math.max(0, Math.ceil(((verificationEmailCooldown.get(emailValue()) || 0) - Date.now()) / 1000));
+      resend.disabled = busy || seconds > 0;
+      resend.textContent = seconds ? "Resend confirmation email (" + seconds + "s)" : "Resend confirmation email";
+      if (seconds) cooldownTimer = window.setTimeout(updateResend, 1000);
+    }
+    if (resend) {
+      emailInput.addEventListener("input", updateResend);
+      updateResend();
+      resend.addEventListener("click", async () => {
+        if (busy) return;
+        const email = emailValue();
+        if (!validEmail(email)) { setMessage("Enter a valid email address.", true); return; }
+        if ((verificationEmailCooldown.get(email) || 0) > Date.now()) { updateResend(); return; }
+        busy = true; submitButton.disabled = true; updateResend(); setMessage("", false);
+        try {
+          const result = await initClient().auth.resend({ type: "signup", email,
+            options: { emailRedirectTo: config.redirectTo || window.location.origin } });
+          if (result.error) throw result.error;
+          verificationEmailCooldown.set(email, Date.now() + 60000);
+          if (form.isConnected) setMessage("If your account is awaiting verification, a new confirmation email has been sent. Check your inbox or spam folder.", false);
+        } catch (error) {
+          const rateLimited = error?.status === 429 || error?.code === "over_email_send_rate_limit";
+          if (rateLimited) verificationEmailCooldown.set(email, Date.now() + 60000);
+          if (form.isConnected) setMessage(rateLimited ? "Please wait a minute before requesting another confirmation email." :
+            /network|fetch/i.test(String(error?.message || "")) ? "Could not reach the sign-in service. Check your connection and try again." :
+            "Could not resend the confirmation email. Check the address and try again.", true);
+        } finally {
+          busy = false;
+          if (form.isConnected) { submitButton.disabled = false; updateResend(); }
+        }
+      });
+    }
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
+      if (busy) return;
       const emailNode = document.getElementById("neneAuthEmail");
       const passwordNode = document.getElementById("neneAuthPassword");
       const email = (emailNode?.value || "").trim().toLowerCase();
@@ -217,6 +268,11 @@
         setMessage("Use uppercase and lowercase letters, a number, and a symbol.", true);
         return;
       }
+      const code = (document.getElementById("neneVerificationCode")?.value || "").trim();
+      if (mode === "verify" && !/^\d{6}$/.test(code)) {
+        setMessage("Enter the six-digit code from your latest confirmation email.", true);
+        return;
+      }
       if (mode === "signin" && !password) {
         setMessage("Enter your password.", true);
         return;
@@ -225,7 +281,9 @@
         setMessage("Read and accept the Terms of Service and Refund Policy to create your account.", true);
         return;
       }
+      busy = true;
       submitButton.disabled = true;
+      updateResend();
       submitButton.textContent = "Please wait…";
       setMessage("", false);
       try {
@@ -239,9 +297,13 @@
               data: {nene_terms_accepted:true,nene_terms_version:window.neneAccountSetup.version} }
           });
           if (!result.error && !result.data.session) {
-            setMessage("Account created. Check your email to confirm your address, then sign in.", false);
+            verificationEmailCooldown.set(email, Date.now() + 60000);
+            if (form.isConnected) window.neneOpenAuth("verify", email, "Check your latest NENE AI email for the confirmation link or code. If your email is already verified, sign in instead.");
             return;
           }
+        } else if (mode === "verify") {
+          result = await auth.auth.verifyOtp({ email, token: code, type: "email" });
+          if (!result.error && (!result.data?.session || !result.data?.user)) throw new Error("Verification did not establish a session.");
         } else if (mode === "reset") {
           result = await auth.auth.resetPasswordForEmail(email, {
             redirectTo: config.redirectTo || window.location.origin
@@ -257,25 +319,34 @@
         }
         if (result.error) throw result.error;
         updateAuthUi(result.data?.user || result.data?.session?.user || null);
+        if (!form.isConnected) return;
         if (result.data?.session && window.neneAccountSetup) {
           try { await window.neneAccountSetup.sync(result.data.session); } catch (_) { /* Backend retries later; no repeat acceptance. */ }
         }
-        setMessage(mode === "update" ? "Your NENE AI password has been updated." : "You are signed in to NENE AI.", false);
+        setMessage(mode === "update" ? "Your NENE AI password has been updated." :
+          mode === "verify" ? "Your email is verified. You are signed in to NENE AI." : "You are signed in to NENE AI.", false);
         window.setTimeout(() => closeModal(), 900);
       } catch (error) {
         const raw = String(error?.message || "");
-        const safeMessage = /invalid login credentials/i.test(raw)
+        const rateLimited = error?.status === 429 || error?.code === "over_email_send_rate_limit";
+        if (rateLimited && mode === "signup") verificationEmailCooldown.set(email, Date.now() + 60000);
+        const safeMessage = rateLimited ? "Too many requests. Please wait a minute and check your latest email." :
+          error?.code === "email_not_confirmed" || /email not confirmed/i.test(raw) ? "Confirm your email first. Use the verification link or Verify email with a code." :
+          mode === "verify" && (error?.code === "otp_expired" || /expired|invalid.*token/i.test(raw)) ? "This code is incorrect or expired. Enter the latest code or resend the confirmation email." :
+          /invalid login credentials/i.test(raw)
           ? "Email or password is incorrect."
           : /already registered/i.test(raw)
             ? "An account may already exist. Try signing in or resetting your password."
             : /network|fetch/i.test(raw)
               ? "Could not reach the sign-in service. Check your connection and try again."
               : "We could not complete that request. Check the details and try again.";
-        setMessage(safeMessage, true);
+        if (form.isConnected) setMessage(safeMessage, true);
       } finally {
-        if (document.getElementById("neneAuthSubmit")) {
+        busy = false;
+        if (form.isConnected) {
           submitButton.disabled = false;
           submitButton.textContent = submit;
+          updateResend();
         }
       }
     });
