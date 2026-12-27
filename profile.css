@@ -1,0 +1,49 @@
+#screen>main.profile-page{max-width:680px;padding-top:12px;color:#fafafa}
+.profile-page h1,.profile-page h2{font-family:inherit;color:inherit;letter-spacing:-.035em;margin:0;line-height:1.18}
+.profile-page h1{font-size:clamp(30px,8vw,38px)}
+.profile-page button{font-family:inherit}
+.profile-page i[aria-hidden]{display:block;width:40px;height:40px;flex:none;background:url("./profile-gold.webp") no-repeat;background-size:400% 400%;filter:contrast(1.08);mix-blend-mode:screen}
+.identity-heading,.identity-block{display:flex;align-items:center;gap:14px}
+.identity-heading{justify-content:space-between}
+.identity-heading button,.library-totals button,.gold-wallet button,.leave-profile{background:none;border:0;color:inherit;padding:0}
+.identity-heading button{padding:2px}
+.identity-block{margin:14px 0 18px;overflow-wrap:anywhere}
+.identity-block h2{font-size:clamp(18px,5vw,24px)}
+#profilePortrait{flex:none;width:clamp(80px,26vw,126px);aspect-ratio:1;border:1.5px solid var(--accent);border-radius:50%;overflow:hidden}
+#profilePortrait img{width:100%;height:100%;object-fit:cover}
+#profilePortrait .default-portrait{object-position:90% 50%}
+#profileStatus,#profileEmail{display:block;color:#bdbdc4;font-size:14px;margin-top:4px}
+#profileStatus:empty,#profileEmail:empty,.profile-page [hidden]{display:none!important}
+.edit-name{margin-top:9px;font-weight:650;font-size:13px;border-radius:40px;border:1px solid #898989;color:white;padding:8px 16px;background:none}
+.gold-wallet{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:16px 15px 4px;border-radius:17px;border:1px solid #524738;background:linear-gradient(100deg,#19191cf5 5%,#131315c4 44%,transparent 90%),url("./profile-gold.webp") center top/100% 410% no-repeat}
+.gold-wallet>div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;font-size:14px;font-weight:600}
+.gold-wallet i{grid-row:span 2;margin-left:-6px}
+.gold-wallet strong{font-size:clamp(24px,7vw,34px);line-height:1.2;overflow-wrap:anywhere}
+.gold-wallet [data-profile-action=credits]{border-radius:50px;padding:12px 17px;background:linear-gradient(#ffda7b,#f4b63c);color:#130c00;font-weight:750;font-size:14px}
+.gold-wallet [data-profile-action=history]{grid-column:1/-1;text-align:left;font-size:14px;min-height:42px;font-weight:600}
+.library-totals{display:flex;margin:18px 0 22px}
+.library-totals button{flex:1;font-size:14px;font-weight:600;min-height:52px}
+.library-totals button+button{border-left:1px solid #373739}
+.library-totals strong{display:block;font-size:25px}
+#profile-settings-heading{font-size:21px;margin-bottom:12px;scroll-margin-top:85px}
+.profile-page .profile-groups{background:#121214;border:1px solid #303034;border-radius:15px}
+.profile-page .profile-groups>*+*{border-top:1px solid #2b2b2f}
+.profile-page .profile-group summary,.profile-page .direct-setting{display:flex;align-items:center;width:100%;gap:8px;padding:4px 15px 4px 7px;min-height:48px;font:600 15px system-ui,sans-serif;color:white;background:transparent}
+.profile-page .direct-setting{border-inline:0;border-bottom:0;text-align:left}
+.profile-page :is(summary,.direct-setting)>span{margin-left:auto;color:#ddd;font-size:21px}
+.profile-page details[open] summary>span{transform:rotate(90deg)}
+.profile-page .profile-group-content{padding:0 12px 8px 32px}
+.profile-page .profile-session-footer{padding-top:10px;text-align:left}
+.leave-profile{display:inline-flex;align-items:center;gap:10px;color:#ff886e;font-size:16px;font-weight:650;min-height:48px;padding-left:12px}
+.leave-profile svg{width:22px;height:22px}
+#profileLedger{max-height:50vh;overflow:auto}
+#profileLedger>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #333;overflow-wrap:anywhere}
+#profileLedger small{display:block;color:#bbb}
+#profileLedger b{color:var(--accent)}
+@media(max-width:365px){
+ .gold-wallet{padding:12px 10px 2px}
+ .gold-wallet>div{font-size:12px;column-gap:0}
+ .gold-wallet [data-profile-action=credits]{padding:12px;font-size:13px}
+ .identity-block{gap:10px}
+ .library-totals button{font-size:12px}
+}

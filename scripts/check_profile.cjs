@@ -8,7 +8,11 @@ w.neneAuthGetAccessToken=async()=>id?'a.'+Buffer.from(JSON.stringify({sub:id})).
 w.fetch=async(url,options={})=>{
  const user=JSON.parse(Buffer.from(options.headers.Authorization.split('.')[1],'base64url')).sub;
  const path=new URL(url).pathname;let data;
- if(path.endsWith('/profile')){
+ if(path==='/api/generations')data={videos:Array(50)};
+ else if(path==='/api/photo-design/edits')data={edits:[]};
+ else if(path==='/api/characters')data={items:[{}]};
+ else if(path==='/api/wallet/ledger')data={items:[{entry_type:'reserve',amount:-30,created_at:'2026-12-26'},{entry_type:'generation_charge',amount:0}]};
+ else if(path.endsWith('/profile')){
   if(options.method==='PATCH')profiles.set(user,{...(profiles.get(user)||{}),...JSON.parse(options.body)});
   data={profile:profiles.get(user)||{}};
  }else if(path.endsWith('/reports')){
@@ -21,11 +25,16 @@ w.fetch=async(url,options={})=>{
 };
 const click=async a=>{const el=w.document.querySelector(`[data-profile-action="${a}"]`);assert.ok(el,'Missing '+a);await el.onclick();};
 (async()=>{
- await w.renderProfile();assert.equal(w.document.querySelectorAll('.profile-shortcut').length,4);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.doesNotMatch(w.document.querySelector('.profile-groups').textContent,/coming soon/i);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
- for(const a of ['create','jobs','credits']){await click(a);assert.equal(route,a);}
+ await w.renderProfile();assert.equal(w.document.querySelectorAll('.library-totals button').length,3);assert.equal(w.document.querySelectorAll('.profile-group').length,4);assert.equal(w.document.querySelectorAll('.profile-group[open]').length,0);assert.doesNotMatch(w.document.querySelector('.profile-groups').textContent,/coming soon/i);assert.ok(w.document.querySelector('.profile-session-footer [data-profile-action=signout]'));assert.match(w.document.getElementById('profilePaidBalance').textContent,/17/);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual([...w.document.querySelectorAll('[data-count]')].map(el=>el.textContent),['50+','0','1']);
+ await click('history');
+ assert.match(w.document.querySelector('#profileLedger').textContent,/Credits reserved.*-30.*Settled/);
+ await click('close');
+ for(const a of ['create','credits']){await click(a);assert.equal(route,a);}
  assert.equal(w.document.querySelector('[data-profile-action="teams"]'),null);
  for(const a of ['safety','disclosure','rights','languages','usage','account','privacy','export']){await click(a);assert.ok(w.document.querySelector('#modal').textContent.trim());await click('close');}
- await click('recovery');assert.equal(route,'jobs');
+ await click('notifications');await click('jobs');assert.equal(route,'jobs');await click('recovery');assert.equal(route,'jobs');
  await click('problem');let f=w.document.getElementById('profileForm');f.elements.message.value='<img onerror=evil()> Broken download';await f.onsubmit(new w.Event('submit',{cancelable:true}));assert.match(w.document.getElementById('modal').textContent,/Report received/);await click('close');
  assert.equal(JSON.parse(w.localStorage.getItem('nene_profile_v1:alice')).reports[0].kind,'problem');
  await click('brand');f=w.document.getElementById('profileForm');f.elements.name.value='Brand A';await f.onsubmit(new w.Event('submit',{cancelable:true}));assert.equal(JSON.parse(w.localStorage.getItem('nene_profile_v1:alice')).brand.name,'Brand A');await click('brand');await click('downloadBrand');assert.ok(downloaded);await click('close');await click('suggestion');f=w.document.getElementById('profileForm');f.elements.message.value='Account switch test';id='bob';await f.onsubmit(new w.Event('submit',{cancelable:true}));assert.equal(w.localStorage.getItem('nene_profile_v1:bob'),null,'Stale form cannot save under a different account');
