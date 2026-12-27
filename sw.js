@@ -1,8 +1,10 @@
-const CACHE = 'nene-ai-shell-v122';
+const CACHE = 'nene-ai-shell-v123';
 
 const SHELL = [
   './',
   './index.html',
+  './premiere.js?v=1',
+  './lagos.webp', './amber.webp', './day.webp', './neon.webp', './cub.webp', './smile.webp',
   './auth-config.js?v=53',
   './account-setup.js?v=51',
   './terms.html',
@@ -37,7 +39,7 @@ const SHELL = [
   './photo-design.js?v=12',
   './layout.js?v=67',
   './layout.css?v=56',
-  './creative.css?v=2',
+  './creative.css?v=3',
   './studio-gold.webp',
   './studio-camera.webp',
   './studio-sunset.webp',
@@ -78,7 +80,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
 
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || /\/(cub|smile)\.webm$/.test(request.url)) return;
 
   const url = new URL(request.url);
 

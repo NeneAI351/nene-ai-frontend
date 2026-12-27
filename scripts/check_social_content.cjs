@@ -150,8 +150,9 @@ const posts=calls=>calls.filter(x=>x.url.endsWith('/api/generations'));
   const w=dom.window;w.alert=()=>{};w.fetch=async()=>({ok:false});
   const inline=[...w.document.querySelectorAll('script:not([src])')].map(t=>t.textContent).join('\n');w.eval(inline);
   let opens=0;w.neneOpenSocialContent=()=>{opens++;};
+  w.renderCreateHub();
   const ad=[...w.document.querySelectorAll('button')].find(x=>x.textContent.includes('Social Content'));
-  assert.ok(ad);w.eval(ad.getAttribute('onclick'));assert.equal(opens,1,'Actual home card must open the working social studio');
+  assert.ok(ad);w.eval(ad.getAttribute('onclick'));assert.equal(opens,1,'Actual Create card must open the working social studio');
   w.openFeature('social');assert.equal(opens,2);w.generate('social');assert.equal(opens,3,'Legacy social actions must open the paid studio too');dom.window.close();
  }
  console.log('Social Content verified: real card wiring, auth, reviewed credit limit, no free wallet changes, duplicate-click safety, restart-safe retries, failure handling, private playback and account isolation.');

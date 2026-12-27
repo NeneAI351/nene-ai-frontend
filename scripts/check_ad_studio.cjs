@@ -127,8 +127,9 @@ const posts=calls=>calls.filter(x=>x.url.endsWith('/api/generations'));
   const w=dom.window;w.alert=()=>{};w.fetch=async()=>({ok:false});
   const inline=[...w.document.querySelectorAll('script:not([src])')].map(t=>t.textContent).join('\n');w.eval(inline);
   let opens=0;w.neneOpenAdvertisement=()=>{opens++;};
+  w.renderCreateHub();
   const ad=[...w.document.querySelectorAll('button')].find(x=>x.textContent.includes('AI Advertisement'));
-  assert.ok(ad);w.eval(ad.getAttribute('onclick'));assert.equal(opens,1,'Actual home card must open the working ad studio');
+  assert.ok(ad);w.eval(ad.getAttribute('onclick'));assert.equal(opens,1,'Actual Create card must open the working ad studio');
   w.openFeature('ad');assert.equal(opens,2);dom.window.close();
  }
  console.log('Ad studio verified: real card wiring, auth, reviewed credit limit, no free wallet changes, duplicate-click safety, restart-safe retries, failure handling, private playback and account isolation.');

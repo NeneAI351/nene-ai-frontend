@@ -10,8 +10,7 @@ const projects=Array.from({length:5},(_,i)=>({id:'project-'+i,name:i===4?'<img s
 w.localStorage.setItem('nene_ai_projects_v1',JSON.stringify(projects));
 const inline=[...w.document.querySelectorAll('script:not([src])')].map(t=>t.textContent).join('\n');w.eval(inline+'\nprojects='+JSON.stringify(projects)+';renderHome();');w.eval(source);
 assert.equal(w.document.querySelector('.hero .studio-shortcut'),null,'Welcome section does not repeat the Studio shortcut');
-assert.ok(w.document.querySelector('.hero').textContent.includes('Create videos, stories and ads in one place.'),'Welcome description stays visible');
-assert.ok([...w.document.querySelectorAll('button')].some(button=>button.textContent.includes('View all 10 tools')),'The dedicated Studio section retains its discovery control');
+assert.equal(w.document.querySelectorAll(".shortcuts button").length,4);assert.ok(w.document.querySelector(".comparison input[type=range]"));
 assert.equal(w.document.getElementById('neneProductCompleteness'),null,'No prototype control panel below the app');
 assert.equal(w.document.getElementById('neneBackendPanel'),null,'No developer connection form in the customer page');
 assert.equal(w.document.querySelectorAll('.recent-projects .creation').length,2,'Home shows two recent projects');
@@ -19,6 +18,10 @@ assert.ok(w.document.querySelector('.recent-projects').textContent.includes('<im
 assert.equal(w.document.querySelector('.recent-projects img'),null,'Project names must render as text');
 let selectedProject;w.openProject=id=>{selectedProject=id;};w.document.querySelector('.project-open').click();assert.equal(selectedProject,'project-4');
 let routed;w.openFeature=key=>{routed=key;};
+w.renderCreateHub();assert.equal(w.document.querySelectorAll(".tool-directory button").length,16);
+const search=w.document.querySelector(".tool-directory input");search.value="picture";search.dispatchEvent(new w.Event("input"));assert.equal(w.document.querySelector(".tool-directory button:not([hidden])").dataset.studioTool,"photo-design");
+// Check the standalone carousel separately from the new directory.
+w.document.getElementById("screen").innerHTML=w.studioSectionMarkup();w.neneMountStudioSections();
 const track=w.document.querySelector('.studio-track');
 const pages=[...track.querySelectorAll('.studio-page')];
 assert.deepEqual(pages.map(page=>page.querySelectorAll('[data-studio-tool]').length),[4,4,2]);
@@ -37,7 +40,7 @@ controls.querySelector('[aria-label="Show AI Studio page 1 of 3"]').click();asse
 track.scrollLeft=348;track.dispatchEvent(new w.Event('scroll'));assert.equal(controls.querySelector('.studio-page-status').textContent,'2 / 3','Native swiping updates the indicator');
 track.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(next.disabled,true,'Keyboard can reach the final page');
 pages[2].querySelector('[data-studio-tool="formats"]').click();assert.equal(routed,'formats');
-pages[2].querySelector('[data-studio-tool="photo-design"]').click();assert.equal(routed,'photo-design');
+pages[0].querySelector('[data-studio-tool="photo-design"]').click();assert.equal(routed,'photo-design');
 w.neneOpenStudio();assert.equal(w.document.querySelectorAll('.studio-all-grid [data-studio-tool]').length,10);
 
 // Render the Studio grid with production styles in Chrome on the hosted runner.
@@ -61,8 +64,8 @@ if (process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux') {
 }
 
 w.document.querySelector('[data-studio-tool="voice"]').click();assert.equal(routed,'voice');
-w.document.querySelector('[aria-label="Back to Home"]').click();assert.equal(w.document.querySelectorAll('.studio-page').length,3);
-w.renderCreateHub();assert.equal(w.document.querySelectorAll('.studio-page').length,3,'Create also uses the compact Studio section');
+w.document.querySelector('[aria-label="Back to Home"]').click();assert.ok(w.document.querySelector(".premiere"));
+w.renderCreateHub();assert.ok(w.document.querySelector(".tool-directory"));
 (async()=>{
  let entered=0,exited=0;
  w.document.documentElement.requestFullscreen=async()=>{entered++;Object.defineProperty(w.document,'fullscreenElement',{configurable:true,value:w.document.documentElement});};
