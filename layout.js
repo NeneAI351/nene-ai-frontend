@@ -125,8 +125,8 @@
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>void restorePage(),{once:true});else void restorePage();
 
-  // The Android TWA follows browser history. Keep one in-app entry while a
-  // tool is open so system Back returns to the dashboard instead of exiting.
+  // Keep one in-app history entry. A creator returns to Create first;
+  // Create itself and non-creator screens retain the existing Home behavior.
   if(appScreen&&window.history?.pushState){
     let toolEntry=window.history.state?.neneView==='tool',returning=false;
     const isHome=()=>!!appScreen.querySelector('#homePaidBalance');
@@ -150,8 +150,26 @@
         // A newer tap chose another screen while the Home history change was pending.
         sync();return;
       }
+      const onCreate=!!document.querySelector('.nav[data-nav="create"].active');
+      const onDirectory=!!appScreen.querySelector('.tool-directory');
+      const hadDialog=!!document.querySelector('dialog[open],#modal.show,.video-choice-overlay');
       document.querySelectorAll('dialog[open]').forEach(d=>d.close());
       window.closeModal?.();
+      if(onCreate&&hadDialog){
+        const picker=document.querySelector('.video-choice-overlay');
+        if(picker)picker.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+        // The original tool and its draft stay open when closing a modal.
+        sync();return;
+      }
+      if(onCreate&&!onDirectory&&typeof window.renderCreateHub==='function'){
+        // Re-establish the one in-app entry, then use the tool's own back
+        // action so existing save/busy checks and nested navigation still run.
+        sync();
+        const back=appScreen.querySelector('.toolhead .back');
+        if(back){if(!back.disabled)back.click();}
+        else window.renderCreateHub();
+        return;
+      }
       if(!isHome())window.renderHome();
       markHome();
     });

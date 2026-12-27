@@ -14,3 +14,21 @@ test('My Creations AI Voice opens a library, not the generation form',()=>{
  assert.equal(library,d.getElementById('neneCreationCategory'));assert.equal(creator,false);
  w.renderCreations();assert.ok([...d.querySelectorAll('button.card b')].some(b=>b.textContent==='AI Voice'));w.close();
 });
+
+test('Story creator’s on-screen arrow points to Create, not Home',()=>{
+ const html=fs.readFileSync('index.html','utf8');
+ const storyTool=html.slice(html.indexOf('function openTool(type){'),html.indexOf('const genBtn=document.getElementById(\'neneGenerateBtn\');'));
+ assert.match(storyTool,/aria-label="Back to Create" onclick="renderCreateHub\(\)"/);
+ assert.doesNotMatch(storyTool,/Back to Home/);
+});
+
+test('Studio Edit and Picture Editor arrows return directly to Create',async()=>{
+ const {w}=setup();let destination;
+ w.renderCreateHub=()=>{destination='create';};w.neneOpenStudio=()=>{destination='other studio';};
+ w.neneAuthGetUserId=async()=>null;
+ w.eval(fs.readFileSync('photo-design.js','utf8'));
+ w.neneOpenMediaEditing();
+ w.document.querySelector('.toolhead .back').click();assert.equal(destination,'create');
+ destination=null;await w.neneOpenPhotoDesign();w.document.querySelector('.toolhead .back').click();
+ assert.equal(destination,'create');w.close();
+});
