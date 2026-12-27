@@ -1,7 +1,7 @@
 /* Public, silent examples. The only route out is the existing prompt editor. */
 (()=>{
  const samples=[
-  ['lagos','Lagos After Dark','Lagos at night, a woman in gold with round glasses beside a luminous phoenix, lanterns rising over the bridge, cinematic warm reflections on water.'],
+  ['lagos','NENE AI','Lagos at night, a woman in gold with round glasses beside a luminous phoenix, lanterns rising over the bridge, cinematic warm reflections on water.'],
   ['smile','Live action','A cinematic close-up of a young Nigerian man in a navy jacket smiling at his partner in a sunlit park. Warm natural light, shallow focus.'],
   ['amber','Product ad','Luxury amber perfume bottle, golden liquid splashes and glints of light against dark velvet, slow motion macro product film.'],
   ['cub','Animation','A tiny animated lion cub with teal eyes following a golden firefly through a magical blue forest, expressive 3D animation.']
