@@ -67,24 +67,102 @@
   }
  }
  async function authenticated(){if(!await window.neneRequireAccount?.())return false;owner=await window.neneAuthGetUserId?.();return !!owner;}
- const icons={create:'M12 5v14M5 12h14',characters:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 8v6M17 11h6',jobs:'M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',brand:'M20 13l-7 7L3 10V3h7zM7 7h.01',account:'M20 21a8 8 0 0 0-16 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8',privacy:'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11',help:'M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 18h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',legal:'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'};
- const icon=key=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[key]||icons.help}"/></svg>`;
  const groups=[
- ['account','Account','Sign-in, preferences and workspace',[['Account & security','account'],['Languages & localization','languages','English'],['Downloads','export','My Creations']]],
- ['privacy','Privacy & Safety','Your data, content and rights',[['Privacy Center','privacy'],['Delete account & data','deleteAccount'],['Safety & content controls','safety'],['AI content disclosure','disclosure'],['Rights & commercial use','rights'],['Report abuse','abuse']]],
- ['help','Help & Feedback','Get guidance and share your ideas',[['Your reports','reports'],['Rate NENE AI','rating'],['Report a problem','problem'],['Suggest a feature','suggestion'],['Failed generation & credit recovery','recovery'],['Usage & fair use','usage']]],
- ['legal','Legal','Policies and service terms',[['Privacy notice','policy'],['Terms of Service','terms'],['Paid credits & refund policy','credits']]]
+  ['Personal information',[['Edit name & photo','name'],['Languages & localization','languages','English'],['Downloads','export','My Creations'],['Brand Kit','brand'],['Create','create']]],
+  ['Account & security',[['Manage account','signin'],['Account recovery','reset'],['Security options','account'],['Privacy Center','privacy'],['Delete account & data','deleteAccount']]],
+  ['Notifications',null,'notifications'],
+  ['Help & support',[['Your reports','reports'],['Rate NENE AI','rating'],['Report a problem','problem'],['Suggest a feature','suggestion'],['Failed generation & credit recovery','recovery'],['Usage & fair use','usage'],['Report abuse','abuse']]],
+  ['Privacy policy',null,'policy'],
+  ['Terms & conditions',[['Terms of Service','terms'],['Paid credits & refund policy','credits'],['Safety & content controls','safety'],['AI content disclosure','disclosure'],['Rights & commercial use','rights']]]
  ];
+ const badge=n=>`<i aria-hidden="true" style="background-position:${n%4*100/3}% ${(1+Math.floor(n/4))*100/3}%"></i>`;
  const settingRow=([label,action,note])=>`<button type="button" class="profile-setting-row" data-profile-action="${action}"><span><span class="profile-row-label">${esc(label)}</span>${note?`<small class="profile-row-note">${esc(note)}</small>`:''}</span><span class="profile-chevron" aria-hidden="true">›</span></button>`;
- function paintPhoto(value){const slot=document.getElementById('profilePortrait');if(!slot)return;slot.replaceChildren();if(/^data:image\/(png|jpeg|webp);base64,/.test(value.photo||'')){const img=document.createElement('img');img.src=value.photo;img.alt='Your profile photo';slot.append(img);}else slot.textContent=(value.displayName||'N').slice(0,1).toUpperCase();}
+ function paintPhoto(value){
+  const slot=document.getElementById('profilePortrait');if(!slot)return;
+  const custom=/^data:image\/(png|jpeg|webp);base64,/.test(value.photo||'');
+  const img=document.createElement('img');
+  img.src=custom?value.photo:'./lagos.webp';
+  img.alt=custom?'Your profile photo':'NENE AI portrait';
+  if(!custom)img.className='default-portrait';
+  slot.replaceChildren(img);
+ }
+ async function activity(path,id,signal,session){
+  const token=await (session||window.neneAuthGetAccessToken?.());
+  if(!id||!token||JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub!==id)throw Error();
+  const base=window.NENE_DIRECTOR_CONFIG.backendUrl.replace(/\/$/,'');
+  const response=await fetch(base+'/api/'+path,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  if(owner!==id||await window.neneAuthGetUserId?.()!==id)throw Error();
+  return data;
+ }
+ function counts(page,id,current,signal){
+  const session=window.neneAuthGetAccessToken?.();
+  const requests=[];
+  for(const [key,path,field,limit] of [
+   ['videos','generations','videos',50],
+   ['photos','photo-design/edits','edits',50],
+   ['characters','characters?limit=100','items',100]
+  ]){
+   if(key==='photos'&&window.NENE_PHOTO_DESIGN_PREVIEW!==true)continue;
+   requests.push(activity(path,id,signal,session).then(data=>{
+    if(!current()||!Array.isArray(data?.[field]))return;
+    const count=data[field].length;
+    const limited=key==='photos'?data.next_offset>0:count>=limit;
+    page.querySelector('[data-count='+key+']').textContent=count+(limited?'+':'');
+   }).catch(()=>{})); // Keep unknown totals distinct from an empty library.
+  }
+  return Promise.all(requests);
+ }
+ async function historyView(notifications=false){
+  if(!await authenticated())return;
+  const id=owner;
+  const title=notifications?'Notifications':'Transaction history';
+  const intro=notifications?'Recent credit updates in this app':'Latest 50 credit entries';
+  const links=notifications?button('Generation updates','jobs')+button('Credit history','history')+button('Your reports','reports'):'';
+  showModal('<h2>'+title+'</h2><p class="subtitle">'+intro+'</p><div id="profileLedger" aria-live="polite">Loading…</div>'+links+button('Close','close'));
+  const box=document.getElementById('profileLedger');bind(box.parentElement);
+  const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),18000);
+  try{
+   const data=await activity('wallet/ledger?limit='+(notifications?3:50),id,controller.signal);
+   if(!box.isConnected||id!==owner)return;
+   if(!Array.isArray(data.items))throw Error();
+   box.replaceChildren();
+   if(!data.items.length)box.textContent='No credit transactions yet.';
+   for(const item of data.items){
+    const row=document.createElement('div'),date=new Date(item.created_at),amount=Number(item.amount);
+    const settled=item.entry_type==='generation_charge'&&amount===0;
+    const label=settled?'Reserved credits used':item.entry_type==='reserve'?'Credits reserved':item.entry_type==='release'?'Credits returned':null;
+    const type=label||String(item.entry_type||'Credit activity').replace(/_/g,' ').toLowerCase();
+    row.innerHTML='<span>'+esc(type.charAt(0).toUpperCase()+type.slice(1))+'<small>'+esc(isNaN(date)?'':date.toLocaleString())+'</small></span><b>'+esc(settled?'Settled':Number.isFinite(amount)?amount.toLocaleString(undefined,{signDisplay:'exceptZero'}):'—')+'</b>';
+    box.append(row);
+   }
+  }catch(_){if(box.isConnected&&id===owner){box.innerHTML='Could not load your transactions.'+button('Retry','history');bind(box);}}
+  finally{clearTimeout(deadline);}
+ }
  window.renderProfile=async()=>{
   const ticket=++epoch;setNav('profile');
-  document.getElementById('screen').innerHTML=`<main data-profile-page class="profile-page"><div class="profile-page-heading"><div><div class="eyebrow">Your space</div><h1>Profile</h1></div><span class="profile-brand-label">NENE AI</span></div>
-  <section class="profile-identity" aria-label="Your profile"><div id="profilePortrait" class="profile-portrait" aria-label="Profile picture">N</div><div class="profile-identity-copy"><h2 id="profileDisplayName">NENE AI Creator</h2><span class="profile-status" id="profileStatus">Checking profile…</span></div><button type="button" class="profile-edit" data-profile-action="name">Edit profile</button></section>
-  <section class="profile-wallet" aria-label="Video credits"><div><span class="profile-wallet-label">Your balance</span><p id="profilePaidBalance">Video credits: checking…</p><small>For your next creation</small></div><button type="button" class="profile-credit-button" data-profile-action="credits">View credits <span aria-hidden="true">↗</span></button></section>
-  <section aria-labelledby="profile-workspace-heading"><div class="profile-section-heading"><h2 id="profile-workspace-heading">Workspace</h2><span>Keep creating</span></div><div class="profile-shortcuts">${[['create','Create'],['characters','Characters'],['jobs','Generations'],['brand','Brand Kit']].map(([action,label])=>`<button type="button" class="profile-shortcut" data-profile-action="${action}"><span class="profile-shortcut-icon">${icon(action)}</span><span>${label}</span></button>`).join('')}</div></section>
-  <section aria-labelledby="profile-settings-heading"><div class="profile-section-heading"><h2 id="profile-settings-heading">Settings & support</h2></div><div class="profile-groups">${groups.map(([key,title,description,items])=>`<details class="profile-group"><summary><span class="profile-group-icon">${icon(key)}</span><span class="profile-group-copy"><b>${title}</b><small>${description}</small></span><span class="profile-expand" aria-hidden="true">⌄</span></summary><div class="profile-group-content">${items.map(settingRow).join('')}</div></details>`).join('')}</div></section>
-  <div class="profile-session-footer"><p id="neneAuthSummary" class="profile-auth-summary">Checking sign-in…</p><button type="button" class="profile-session-button" data-profile-action="signin">Account / Sign in</button><button type="button" class="profile-signout" data-profile-action="signout">Sign out</button></div></main>`;
+  document.getElementById('screen').innerHTML=`<main data-profile-page class="profile-page">
+  <div class="identity-heading"><h1>Profile</h1><button aria-label="Go to settings" data-profile-action="settings">${badge(7)}</button></div>
+  <section class="identity-block" aria-label="Your profile">
+   <div id="profilePortrait"></div><div><h2 id="profileDisplayName">NENE AI Creator</h2>
+   <span id="profileEmail"></span><span id="profileStatus" role="status">Checking profile…</span>
+   <button class="edit-name" data-profile-action="name">Edit profile</button></div>
+  </section>
+  <section class="gold-wallet" aria-label="Video credits">
+   <div>${badge(6)}<span>Available credits</span><strong id="profileAmount">—</strong><span hidden id="profilePaidBalance"></span></div>
+   <button data-profile-action="credits">Buy credits</button>
+   <button data-profile-action="history">Transaction history ›</button>
+  </section>
+  <section class="library-totals" aria-label="Saved creations">
+   ${[['videos','Videos'],['photos','Pictures'],['characters','Characters']].filter(([k])=>k!=='photos'||window.NENE_PHOTO_DESIGN_PREVIEW===true).map(([key,title])=>`<button data-profile-action="${key}"><strong data-count="${key}">—</strong>${title}</button>`).join('')}
+  </section>
+  <h2 id="profile-settings-heading" tabindex="-1">Settings &amp; support</h2>
+  <div class="profile-groups">${groups.map(([label,items,action],index)=>{
+    const title=badge(index)+esc(label)+'<span aria-hidden="true">›</span>';
+    return items?`<details class="profile-group"><summary>${title}</summary><div class="profile-group-content">${items.map(settingRow).join('')}</div></details>`:`<button class="direct-setting" data-profile-action="${action}">${title}</button>`;
+  }).join('')}</div>
+  <div class="profile-session-footer"><button class="leave-profile" data-profile-action="signout" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 3H3v18h8M8 12h13m-5-5 5 5-5 5"/></svg>Sign out</button></div></main>`;
   bind(document.querySelector('[data-profile-page]'));
   let id=null;try{id=await window.neneAuthGetUserId?.();}catch(_){}
   if(ticket!==epoch||!document.querySelector('[data-profile-page]'))return;
@@ -93,6 +171,9 @@
   const current=()=>page.isConnected && epoch===ticket && owner===id;
   const status=page.querySelector('#profileStatus');
   const balance=page.querySelector('#profilePaidBalance');
+  const showAmount=()=>{page.querySelector('#profileAmount').textContent=id&&Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET.toLocaleString():'—';};
+  showAmount();
+  new MutationObserver(showAmount).observe(balance,{childList:true});
   const paint=value=>{
    page.querySelector('#profileDisplayName').textContent=value.displayName||'NENE AI Creator';
    paintPhoto(value);
@@ -100,11 +181,21 @@
   paint(read());
   page.querySelector('[data-profile-action=signin]').textContent=id?'Manage account':'Sign in / Create account';
   page.querySelector('[data-profile-action=signout]').disabled=!id;
-  if(!id){status.textContent='Sign in to create';balance.textContent='Video credits: unavailable';return;}
+  page.querySelector('.leave-profile').hidden=!id;
+  if(!id){const edit=page.querySelector('.edit-name');edit.textContent='Sign in';edit.onclick=()=>act('signin');status.textContent='Sign in to create';balance.textContent='Video credits: unavailable';return;}
+  const controllerStats=new AbortController();
+  const statsTimeout=setTimeout(()=>controllerStats.abort(),18000);
+  counts(page,id,current,controllerStats.signal).finally(()=>clearTimeout(statsTimeout));
   const retry=document.createElement('button');
   retry.type='button';retry.className='btn';retry.textContent='Reconnect';retry.hidden=true;
   status.after(retry);
   let synced=false;
+  window.neneAuthGetAccountToken?.().then(token=>{
+   if(!current()||!token)return;
+   const bytes=atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'));
+   const claims=JSON.parse(new TextDecoder().decode(Uint8Array.from(bytes,c=>c.charCodeAt(0))));
+   if(claims.sub===id&&typeof claims.email==='string')page.querySelector('#profileEmail').textContent=claims.email;
+  }).catch(()=>{});
   async function reconnect(attempt=0){
    if(!current())return;
    retry.hidden=true;
@@ -123,7 +214,7 @@
    if(!current())return;
    const hasBalance=Number.isFinite(window.NENE_PAID_WALLET);
    balance.textContent='Video credits: '+(hasBalance?window.NENE_PAID_WALLET:'unavailable');
-   if(synced && hasBalance){status.textContent='Synced to your account';return;}
+   if(synced && hasBalance){status.textContent=page.querySelector('#profileEmail').textContent?'':'Synced to your account';return;}
    if(attempt<4 && navigator.onLine!==false){
     status.textContent='Reconnecting to your account…';
     if(!hasBalance)balance.textContent='Video credits: checking…';
@@ -159,6 +250,10 @@
   }bind(document);
  }
  async function act(action){
+  if(action==='settings'){const heading=document.getElementById('profile-settings-heading');heading.focus();heading.scrollIntoView({block:'start'});return;}
+  if(action==='videos'||action==='photos'){window.renderCreations(action);return;}
+  if(action==='history')return historyView();
+  if(action==='notifications')return historyView(true);
   if(action==='close'){closeModal();return;}
   if(action==='signin'){window.neneOpenAuth();return;}
   if(action==='signout'){await window.neneSignOut();window.renderProfile();return;}
@@ -198,5 +293,5 @@
  // Replace prototype feature routes before the authentication allowlist is installed.
  const original=window.openFeature;
  window.openFeature=function(type){if(['brand','privacy','safety','account'].includes(type))return act(type);return original.apply(this,arguments);};
- window.addEventListener('nene-auth-changed',()=>{owner=null;epoch++;if(document.querySelector('[data-profile-page]'))window.renderProfile();});
+ window.addEventListener('nene-auth-changed',()=>{const ledger=document.getElementById('profileLedger');if(ledger){ledger.remove();closeModal();}owner=null;epoch++;if(document.querySelector('[data-profile-page]'))window.renderProfile();});
 })();
