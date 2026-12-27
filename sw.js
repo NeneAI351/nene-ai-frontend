@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v134';
+const CACHE = 'nene-ai-shell-v135';
 
 const SHELL = [
   './',
@@ -19,7 +19,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=1', './creation-assistant.js?v=1', './nene-still.webp',
   './profile.js?v=62', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=55',
+  './auth.js?v=56',
   './characters.js?v=52',
   './script-writer.js?v=51',
   './video-editor.js?v=61',
@@ -108,7 +108,7 @@ self.addEventListener('fetch', event => {
         // until its new worker installs. Do not replace the app shell with
         // another document such as Privacy Policy.
         const appShell=url.pathname.endsWith('/')||url.pathname.endsWith('/index.html');
-        if(!appShell|| (await copy.clone().text()).includes('sw.js?v=64')){
+        if(!appShell|| (await copy.clone().text()).includes('sw.js?v=65')){
           const cache=await caches.open(CACHE);
           await cache.put(request,copy);
         }
