@@ -160,7 +160,7 @@
       '<form id="neneAuthForm" novalidate>' +
       emailField +
       passwordField +
-      (mode === "verify" ? '<p class="subtitle">Enter the verification code from your latest NENE AI confirmation email. You can still use the confirmation link. Never share your code.</p><div class="block"><label class="label" for="neneVerificationCode">Verification code</label><input class="field" id="neneVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>' : '') +
+      (mode === "verify" ? '<p class="subtitle">Enter the verification code from your latest NENE AI confirmation email. You can still use the confirmation link. Never share your code.</p><div class="block"><label class="label" for="neneVerificationCode">Verification code</label><input class="field" id="neneVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></div>' : '') +
       (mode === "signup" ? '<label class="notice" style="display:block;margin:12px 0"><input type="checkbox" id="neneSignupAgreement" required> I agree to the <a href="./terms.html" target="_blank" rel="noopener" style="color:#ffe7a1">Terms of Service and Refund Policy</a>. <a href="./privacy.html" target="_blank" rel="noopener" style="color:#ffe7a1">Privacy Policy</a></label><p class="subtitle" style="font-size:12px">Generation requires paid credits. No change-of-mind cash refunds after credits are delivered; required legal/store refunds and failed-generation credit restoration remain.</p>' : '') +
       '<button class="btn gold" id="neneAuthSubmit" type="submit">' + submit + '</button>' +
       (mode === "verify" ? '<button class="btn" id="neneResendVerification" type="button" style="margin-top:8px">Resend confirmation email</button>' : '') +
@@ -269,8 +269,8 @@
         return;
       }
       const code = (document.getElementById("neneVerificationCode")?.value || "").trim();
-      if (mode === "verify" && !/^\d{6}$/.test(code)) {
-        setMessage("Enter the six-digit code from your latest confirmation email.", true);
+      if (mode === "verify" && !/^\d{8}$/.test(code)) {
+        setMessage("Enter the eight-digit code from your latest confirmation email.", true);
         return;
       }
       if (mode === "signin" && !password) {
