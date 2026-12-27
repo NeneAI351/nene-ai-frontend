@@ -212,7 +212,7 @@
     if(active?.busy){toast('Please wait for the current advertisement request.');return;}
     if(active)clearTimeout(active.timer);
     const root=el('main'),v={root,owner:null,quote:null,pending:null,accepting:false,busy:false};active=v;
-    setNav('create');const back=el('button','‹','back');back.onclick=()=>{clearTimeout(v.timer);active=null;renderHome();};
+    setNav('create');const back=el('button','‹','back');back.setAttribute('aria-label','Back to Create');back.onclick=()=>{clearTimeout(v.timer);active=null;renderCreateHub();};
     const heading=el('div',undefined,'toolhead');heading.append(back,el('h1','AI Advertisement'));root.append(heading,
       el('p','Create a short product or business video from your brief.','subtitle'),
       el('p','Paid credits are required. Exact logos, written text, voiceovers and captions may need editing after generation.','notice'));

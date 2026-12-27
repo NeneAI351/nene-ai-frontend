@@ -233,7 +233,7 @@
     if(active?.busy){toast('Please wait for the current social video request.');return;}
     if(active)clearTimeout(active.timer);
     const root=el('main'),v={root,owner:null,quote:null,pending:null,accepting:false,busy:false};active=v;
-    setNav('create');const back=el('button','‹','back');back.onclick=()=>{clearTimeout(v.timer);active=null;renderHome();};
+    setNav('create');const back=el('button','‹','back');back.setAttribute('aria-label','Back to Create');back.onclick=()=>{clearTimeout(v.timer);active=null;renderCreateHub();};
     const heading=el('div',undefined,'toolhead');heading.append(back,el('h1','Social Content'));root.append(heading,
       el('p','Create a short social video for your chosen platform, audience and template.','subtitle'),
       el('p','Paid credits are required. This creates a 6–10 second video clip. Captions, voiceovers, added music and automatic posting are not connected here; add them separately before publishing.','notice'));

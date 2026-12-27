@@ -150,3 +150,12 @@ test('AI Director hides Signed in and Refresh row after authentication; other to
   other.dom.window.close();
  }
 });
+
+for(const [tool,mode,voiceOnly] of [['video-studio','text',false],['video-studio','image',false],['video-studio','talking',true],['ad-studio','text',false],['social-content','text',false],['director','text',false]])test(tool+' '+mode+': primary workspace arrow returns to Create rather than Home',async()=>{
+ const s=await setup(tool,{mode,voiceOnly});let route='';
+ s.w.renderCreateHub=()=>{route='create';};s.w.renderHome=()=>{route='home';};
+ s.w.document.querySelector('.toolhead .back').click();
+ assert.equal(route,'create');
+ assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
+ s.dom.window.close();
+});

@@ -169,8 +169,8 @@
     const root = node('main', '', 'list');
     const header = node('div', '', 'toolhead');
     const back = node('button', '‹', 'back');
-    back.setAttribute('aria-label', 'Back to AI Studio');
-    back.onclick = () => window.neneOpenStudio();
+    back.setAttribute('aria-label', 'Back to Create');
+    back.onclick = () => window.renderCreateHub();
     header.append(back, node('h1', 'Video or Picture Editing'));
     const video = node('button', 'Edit a video', 'btn');
     video.onclick = () => window.neneOpenVideoEditor();
@@ -186,8 +186,8 @@
     const root = node('main');
     const head = node('div', '', 'toolhead');
     const back = node('button', '‹', 'back');
-    back.setAttribute('aria-label', 'Back to AI Studio');
-    back.onclick = () => window.neneOpenStudio();
+    back.setAttribute('aria-label', 'Back to Create');
+    back.onclick = () => window.renderCreateHub();
     head.append(back, node('h1', 'AI Photo Editor'));
     const status = node('p', 'Checking availability…', 'notice');
     status.setAttribute('role', 'status');

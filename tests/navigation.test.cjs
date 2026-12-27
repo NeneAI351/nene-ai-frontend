@@ -30,3 +30,52 @@ test('refresh keeps the dashboard hidden until the signed-in story page is ready
  w.eval(source);await wait();assert.equal(w.getComputedStyle(w.document.querySelector('#screen main')).display,'none');ready('owner-a');await wait();
  assert.equal(w.document.getElementById('screen').textContent,'Story → Video');assert.equal(w.document.documentElement.hasAttribute('data-nene-restoring'),false);assert.notEqual(w.getComputedStyle(w.document.querySelector('#screen main')).display,'none');dom.window.close();
 });
+
+function creatorSetup(){
+ const dom=new JSDOM('<div id="screen"><main><b id="homePaidBalance">194</b></main></div><button class="nav active" data-nav="home"></button><button class="nav" data-nav="create"></button><button class="nav" data-nav="creations"></button><div id="modal"></div>',{url:'https://neneai.app/',runScripts:'outside-only'}),w=dom.window,d=w.document,screen=d.getElementById('screen');
+ const nav=key=>{for(const button of d.querySelectorAll('.nav'))button.classList.toggle('active',button.dataset.nav===key);};
+ w.renderHome=()=>{nav('home');screen.innerHTML='<main><b id="homePaidBalance">194</b></main>';};
+ w.renderCreateHub=()=>{nav('create');screen.innerHTML='<main class="tool-directory"><h1>Create</h1></main>';};
+ w.openTool=kind=>{nav('create');screen.innerHTML='<main><div class="toolhead"><button class="back">‹</button><h1>'+kind+'</h1></div><input value="saved draft"></main>';screen.querySelector('.back').onclick=()=>w.renderCreateHub();};
+ w.closeModal=()=>d.getElementById('modal').classList.remove('show');
+ w.eval(source);
+ return {dom,w,screen,nav};
+}
+test('Android Back returns from every primary creator to Create, then Home without accumulating history',async()=>{
+ const {dom,w,screen}=creatorSetup();await wait();const initial=w.history.length;
+ for(const tool of ['Text to Video','Image to Video','Story to Video','AI Director','AI Voice','AI Advertisement','Social Content','Studio Edit','AI Video Editor','Character Studio','AI Script Writer','Music + SFX','Captions','Formats & Reframe','Translate & Dub']){
+  w.renderCreateHub();await wait();w.openTool(tool);await wait();
+  w.history.back();await wait();
+  assert.ok(screen.querySelector('.tool-directory'),tool+' returns to Create');
+  assert.equal(w.document.querySelector('.nav.active').dataset.nav,'create');
+  assert.equal(w.history.length,initial+1);
+ }
+ w.history.back();await wait();
+ assert.ok(screen.querySelector('#homePaidBalance'));
+ dom.window.close();
+});
+test('Android Back uses a creator’s own guard and preserves the page if leaving is blocked',async()=>{
+ const {dom,w,screen}=creatorSetup();await wait();
+ w.renderCreateHub();await wait();w.openTool('AI Video Editor');await wait();
+ let attempts=0;screen.querySelector('.back').onclick=()=>{attempts++;};
+ w.history.back();await wait();assert.equal(attempts,1);
+ assert.equal(screen.querySelector('input').value,'saved draft');
+ assert.equal(w.history.state.neneView,'tool');
+ screen.querySelector('.back').onclick=()=>w.renderCreateHub();
+ w.history.back();await wait();assert.ok(screen.querySelector('.tool-directory'));
+ dom.window.close();
+});
+test('Android Back closes a creator dialog without leaving the form; Home button still works',async()=>{
+ const {dom,w,screen}=creatorSetup();await wait();
+ w.renderCreateHub();await wait();w.openTool('Image to Video');await wait();
+ w.document.getElementById('modal').classList.add('show');
+ w.history.back();await wait();assert.equal(screen.querySelector('input').value,'saved draft');
+ assert.equal(w.document.getElementById('modal').classList.contains('show'),false);
+ w.renderHome();await wait();assert.ok(screen.querySelector('#homePaidBalance'));assert.equal(w.history.state.neneView,'home');
+ dom.window.close();
+});
+test('on-screen Back returns to Create while Android Back from the Create directory returns Home',async()=>{
+ const {dom,w,screen}=creatorSetup();await wait();w.renderCreateHub();await wait();w.openTool('AI Voice');await wait();
+ screen.querySelector('.back').click();await wait();assert.ok(screen.querySelector('.tool-directory'));
+ w.history.back();await wait();assert.ok(screen.querySelector('#homePaidBalance'));dom.window.close();
+});
