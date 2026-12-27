@@ -3,6 +3,46 @@
   'use strict';
   const limit = 7 * 1024 * 1024;
   const formats = new Set(['image/png', 'image/jpeg', 'image/webp']);
+  const uploadTarget = 1536 * 1024;
+  const quoteUploadTimeout = 120000;
+
+  // Keep the original selection and preview. Only larger photos need a
+  // smaller transport copy; preserve aspect ratio and transparency.
+  async function photoForUpload(photo) {
+    if (photo.size <= uploadTarget) return photo;
+    let url;
+    try {
+      url = URL.createObjectURL(photo);
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const width = image.naturalWidth, height = image.naturalHeight;
+      if (!width || !height) return photo;
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return photo;
+      const format = photo.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp';
+      let best = photo;
+      for (const edge of [2048, 1792, 1536, 1280]) {
+        const scale = Math.min(1, edge / Math.max(width, height));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.92, 0.84, 0.76]) {
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, format, quality));
+          if (!blob || blob.type !== format || !blob.size || blob.size >= best.size) continue;
+          best = new File([blob], format === 'image/jpeg' ? 'photo-upload.jpg' : 'photo-upload.webp', {type: format});
+          if (best.size <= uploadTarget) return best;
+        }
+      }
+      return best;
+    } catch (_) {
+      // Unsupported decoders/encoders can still upload the original.
+      return photo;
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+  }
 
   const node = (tag, text, className) => {
     const element = document.createElement(tag);
@@ -18,21 +58,39 @@
     }
     const base = new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl);
     if (base.protocol !== 'https:') throw new Error('AI Photo Editor is unavailable.');
-    const response = await fetch(new URL('/api/photo-design/' + path, base), {
-      ...options,
-      cache: 'no-store',
-      headers: { Authorization: 'Bearer ' + token, ...options.headers },
-    });
-    if (await window.neneAuthGetUserId?.() !== owner) {
-      throw new Error('The account changed. Reopen AI Photo Editor.');
-    }
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(typeof data.detail === 'string' ? data.detail : 'AI Photo Editor is unavailable.');
-      error.status = response.status;
+    const uploading = path === 'quote' && options.method === 'POST';
+    const controller = uploading ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), quoteUploadTimeout) : null;
+    try {
+      const response = await fetch(new URL('/api/photo-design/' + path, base), {
+        ...options,
+        cache: 'no-store',
+        ...(controller ? {signal: controller.signal} : {}),
+        headers: { Authorization: 'Bearer ' + token, ...options.headers },
+      });
+      if (await window.neneAuthGetUserId?.() !== owner) {
+        throw new Error('The account changed. Reopen AI Photo Editor.');
+      }
+      const data = await response.json().catch(error => {
+        if (uploading && error.name === 'AbortError') throw error;
+        return {};
+      });
+      if (!response.ok) {
+        const error = new Error(typeof data.detail === 'string' ? data.detail : 'AI Photo Editor is unavailable.');
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    } catch (error) {
+      if (uploading && (error.name === 'AbortError' || error.name === 'TypeError')) {
+        throw new Error(error.name === 'AbortError'
+          ? 'The photo upload took too long. Your photo and instructions are still selected. Try again on a stronger connection. No credits were charged.'
+          : 'The photo upload was interrupted. Your photo and instructions are still selected. Tap Review credit cost to try again. No credits were charged.');
+      }
       throw error;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
     }
-    return data;
   }
 
   function pendingPhotos(owner, id, active) {
@@ -337,10 +395,13 @@
       busy = file.disabled = prompt.disabled = button.disabled = true;
       try {
         if (!quote) {
-          const body = new FormData();
-          body.append('image', photo);
-          body.append('prompt', direction);
           button.textContent = 'Checking price…';
+          status.textContent = 'Preparing your photo for upload…';
+          const upload = await photoForUpload(photo);
+          if (!root.isConnected) return;
+          const body = new FormData();
+          body.append('image', upload);
+          body.append('prompt', direction);
           status.textContent = 'Uploading your photo and checking the price…';
           const reviewed = await request(owner, 'quote', { method: 'POST', body });
           if (!reviewed.quote_id || !Number.isFinite(Number(reviewed.credit_cost)) || Number(reviewed.credit_cost) <= 0) {
