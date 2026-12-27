@@ -126,3 +126,27 @@ test('AI Voice help is visible at the bottom outside optional animation',async()
  assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
  s.dom.window.close();
 });
+
+test('AI Director hides Signed in and Refresh row after authentication; other tools retain it',async()=>{
+ const s=await setup('director',{available:true}),d=s.w.document;
+ const row=d.querySelector('.studio-account');
+ assert.equal(row.hidden,true);
+ assert.equal(row.querySelector('button:last-child').textContent,'Refresh');
+ assert.ok(d.querySelector('#directorGenerate'));
+ assert.equal(d.querySelector('#directorGenerate').disabled,false);
+ assert.equal(s.calls.filter(c=>c.url.endsWith('/status')).length,1);
+ s.setOwner(null);s.w.dispatchEvent(new s.w.Event('nene-auth-changed'));await settle();
+ assert.equal(row.hidden,false);
+ assert.equal(row.querySelector('button').hidden,false);
+ assert.equal(d.querySelector('#directorGenerate').disabled,true);
+ s.setOwner(OWNER);s.w.dispatchEvent(new s.w.Event('nene-auth-changed'));await settle();
+ assert.equal(row.hidden,true);
+ assert.equal(d.querySelector('#directorGenerate').disabled,false);
+ assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
+ s.dom.window.close();
+ for(const tool of ['ad-studio','social-content']){
+  const other=await setup(tool);
+  assert.equal(other.w.document.querySelector('.studio-account').hidden,false);
+  other.dom.window.close();
+ }
+});
