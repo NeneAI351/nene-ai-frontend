@@ -36,14 +36,14 @@
     if(subject!==owner)throw Error('Check your account before continuing.');
     const base=new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl||'');
     if(base.protocol!=='https:')throw Error('Story creation is temporarily unavailable.');
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path==='/api/image-upload'?120000:30000);
     try{
       const response=await fetch(base.href.replace(/\/$/,'')+path,{...options,cache:'no-store',signal:controller.signal,headers:{Authorization:'Bearer '+token,...options.headers}});
       const data=await response.json().catch(()=>({}));
       if(owner!==await window.neneAuthGetUserId?.())throw Error('Account changed. Reopen Story Studio.');
       if(!response.ok){const raw=typeof data.detail==='string'?data.detail:'';throw Error(/provider|database|worker|durable|LTX|configuration/i.test(raw)?'Story creation is temporarily unavailable.':raw||'Story request failed. Try continuing the saved story.');}
       return data;
-    }catch(e){if(e.name==='AbortError')throw Error('The story request timed out.');throw e;}
+    }catch(e){if(e.name==='AbortError')throw Error(path==='/api/image-upload'?'The private character image upload took too long. No new scene was submitted during this upload.':'The story request timed out.');throw e;}
     finally{clearTimeout(timer);}
   }
   const send=(owner,path,body,method='POST',idempotency)=>api(owner,path,{method,headers:{'Content-Type':'application/json',...(idempotency?{'Idempotency-Key':idempotency}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
