@@ -267,8 +267,10 @@
   function speechDraft(v){return {text:v.form.elements.dialogue.value.trim(),voice:v.form.elements.ttsVoice.value};}
   function speechSay(v,text){if(alive(v))v.voiceMessage.textContent=text;}
   function renderSpeechJobs(v){
-    v.voiceJobs.replaceChildren();const jobs=read(v,'speech_jobs',[]);
-    for(const job of Array.isArray(jobs)?jobs:[]){if(!UUID.test(job.id))continue;const b=el('button',job.text||'Saved voice track','btn');b.type='button';b.onclick=()=>pollSpeech(v,job,0);v.voiceJobs.append(b);}
+    if(!v.voiceOnly){
+      v.voiceJobs.replaceChildren();const jobs=read(v,'speech_jobs',[]);
+      for(const job of Array.isArray(jobs)?jobs:[]){if(!UUID.test(job?.id))continue;const b=el('button',job.text||'Saved voice track','btn');b.type='button';b.onclick=()=>pollSpeech(v,job,0);v.voiceJobs.append(b);}
+    }
     const pending=read(v,'speech_pending',null);
     if(pending?.key&&pending?.body){
       v.speechPending=pending;v.form.elements.dialogue.value=pending.body.text;v.form.elements.ttsVoice.value=pending.body.voice;
@@ -313,9 +315,10 @@
     finally{v.busy=false;if(alive(v)){lock(v,!!v.pending);v.voiceGenerate.disabled=true;v.voiceGenerate.textContent='Review voice price / pending request';}}
   }
   async function pollSpeech(v,job,attempt){
-    if(!alive(v))return;clearTimeout(v.speechTimer);v.speechSelected=job.id;v.approvedSpeech=null;v.audioAsset=null;v.quote=null;v.generate.disabled=true;
+    if(!alive(v))return;clearTimeout(v.speechTimer);v.speechSelected=job.id;v.approvedSpeech=null;v.audioAsset=null;v.quote=null;if(v.generate)v.generate.disabled=true;
     try{
       const result=await api(v,`/api/speech/generations/${job.id}`);if(!alive(v)||v.speechSelected!==job.id)return;
+      if(v.libraryOnly){const label=v.root.querySelector('[data-voice-job="'+job.id+'"] .voice-track-status');if(label)label.textContent=voiceTrackStatus(result.status);}
       if(result.status==='succeeded'){
         const data=result.audio;if(data?.private!==true||!UUID.test(data.source_audio_id))throw Error('A private voice track could not be confirmed.');
         const url=new URL(data.url);if(url.protocol!=='https:')throw Error('A secure voice preview is unavailable.');
@@ -355,10 +358,16 @@
         if (v.voiceOnly && window.NENE_STANDARD_VIDEO_ONLY) {
           const useVoice = el('button','Use voice with a 480p video','btn gold');
           useVoice.type = 'button';
-          useVoice.onclick = () => window.neneOpenLipSync({resolution:'480p', voiceId:data.source_audio_id});
+          useVoice.onclick = () => {if(alive(v)&&v.speechSelected===job.id)window.neneOpenLipSync({resolution:'480p', voiceId:data.source_audio_id});};
           v.voiceOutput.append(useVoice);
           speechSay(v,'Voice ready. Listen here or choose a saved 480p video.');
           try { await window.neneRefreshPaidWallet?.(); } catch (_) {}
+          return;
+        }
+        if(v.libraryOnly){
+          const open=el('button','Use this voice in AI Voice','btn gold');open.type='button';
+          open.onclick=()=>{if(alive(v)&&v.speechSelected===job.id)window.neneOpenVideoStudio('talking',{voiceOnly:true,savedVoice:{owner:v.owner,job}});};
+          v.voiceOutput.append(open);speechSay(v,'Voice ready. You can listen, download or use this saved track.');
           return;
         }
         const approve=el('button',v.voiceOnly?'Animate a character with this voice':'Use this voice and script for video','btn gold');approve.type='button';approve.id='voice-approve';approve.disabled=data.can_animate!==true;
@@ -367,10 +376,68 @@
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(result.status==='failed'){speechSay(v,'Voice creation failed. Check your wallet for released credits. A new voice is a separate paid request.');return;}
+      if(v.libraryOnly&&['cancelled','canceled'].includes(result.status)){speechSay(v,'Voice creation was cancelled.');return;}
       speechSay(v,'Voice status: '+result.status+'. This saved job is being checked; no replacement is submitted.');
       if(attempt<120)v.speechTimer=setTimeout(()=>pollSpeech(v,job,attempt+1),5000);
-    }catch(e){speechSay(v,e.message+' Use Saved voice tracks to check the same job again.');}
+    }catch(e){speechSay(v,e.message+(v.voiceOnly?' Open My Creations → AI Voice to check the same job again.':' Use Saved voice tracks to check the same job again.'));}
   }
+  function voiceTrackStatus(status){
+    return status==='succeeded'?'Done':status==='failed'?'Failed':['cancelled','canceled'].includes(status)?'Cancelled':status?'Creating':'Check status';
+  }
+  window.neneLoadSavedVoiceTracks=async function(root){
+    if(!root?.isConnected)return;
+    if(active){clearTimeout(active.timer);clearTimeout(active.speechTimer);}
+    const v={root,owner:null,mode:'talking',voiceOnly:true,libraryOnly:true,speechSelected:null};
+    active=v;
+    const list=el('div',undefined,'list'),summary=el('p','Loading your saved voice tracks…','subtitle');
+    const more=el('button','Load more voice tracks','btn');more.type='button';more.hidden=true;
+    v.voiceMessage=el('p','','subtitle');v.voiceMessage.id='voice-message';v.voiceMessage.setAttribute('role','status');
+    v.voiceOutput=el('div');v.voiceOutput.id='voice-output';
+    root.replaceChildren(summary,list,more,v.voiceMessage,v.voiceOutput);
+    const create=el('button','Create a new voice track','btn gold');create.type='button';create.onclick=()=>window.openFeature('voice');root.append(create);
+    const seen=new Set();
+    const add=tracks=>{
+      for(const job of tracks){
+        if(!UUID.test(job?.id)||seen.has(job.id))continue;
+        seen.add(job.id);
+        const card=el('article',undefined,'block');card.dataset.voiceJob=job.id;
+        const status=el('span',voiceTrackStatus(job.status),'voice-track-status');
+        const open=el('button',job.status==='succeeded'?'Open voice track':'Check voice track','btn');open.type='button';
+        card.append(el('b',job.text||'Saved voice track'),el('p','AI Voice'+(job.voice?' · '+job.voice:''),'subtitle'),status,open);
+        open.onclick=()=>{
+          if(!alive(v))return;
+          v.voiceOutput.replaceChildren();v.voiceMessage.textContent='Checking your voice track…';
+          card.after(v.voiceMessage,v.voiceOutput);void pollSpeech(v,job,0);
+        };
+        list.append(card);
+      }
+    };
+    async function load(offset=0){
+      if(!alive(v))return;
+      more.disabled=true;
+      try{
+        if(!v.owner)v.owner=await window.neneAuthGetUserId?.();
+        if(!alive(v))return;
+        if(!v.owner){summary.textContent='Sign in to see your saved voice tracks.';create.textContent='Open AI Voice';return;}
+        const data=await api(v,'/api/speech/generations?limit=50&offset='+offset);
+        if(!alive(v))return;
+        if(!Array.isArray(data.tracks))throw Error('Voice library is unavailable.');
+        add(data.tracks);
+        summary.textContent=seen.size?'':'No saved voice tracks yet.';
+        const next=data.next_offset;more.hidden=!Number.isInteger(next)||next<=offset;
+        more.onclick=()=>load(next);
+      }catch(_){
+        if(!alive(v))return;
+        let owner;try{owner=await window.neneAuthGetUserId?.();}catch(_){}
+        if(!alive(v))return;
+        if(!owner||owner!==v.owner){summary.textContent='Your voice library could not load. Sign in or tap Refresh to try again.';return;}
+        if(offset===0){const jobs=read(v,'speech_jobs',[]);add(Array.isArray(jobs)?jobs:[]);}
+        summary.textContent=seen.size?'The account library could not load. Showing available tracks saved on this device.':'Your voice library could not load. Tap Refresh to try again.';
+        more.hidden=true;
+      }finally{more.disabled=false;}
+    }
+    await load();
+  };
   window.neneLoadPendingVideos=async function(root){
     if(!root)return;
     root.textContent='Checking pending videos…';
@@ -527,7 +594,11 @@
       v.voiceMessage=el('p','AI voice presets are synthetic voices. Voice creation is paid separately from animation.','notice');v.voiceMessage.id='voice-message';v.voiceMessage.setAttribute('role','status');
       v.voiceOutput=el('div');v.voiceOutput.id='voice-output';v.voiceJobs=el('div');v.voiceJobs.id='voice-jobs';
       const count=el('p','0 / 120 characters · short scripts help control cost.','subtitle');count.id='voice-script-count';dialogue.addEventListener('input',()=>{count.textContent=dialogue.value.length+' / 120 characters · short scripts help control cost.';});
-      v.speechBox.append(count,voiceChoice,v.voiceMessage,v.voiceReview,v.voiceGenerate,v.voiceOutput,el('h3','Saved voice tracks'),v.voiceJobs);v.form.append(v.speechBox);
+      v.speechBox.append(count,voiceChoice,v.voiceMessage,v.voiceReview,v.voiceGenerate,v.voiceOutput);
+      if(v.voiceOnly){
+        const saved=el('button','Open AI Voice in My Creations','btn');saved.type='button';saved.onclick=()=>{if(!v.busy)window.renderCreations('voice');};v.speechBox.append(saved);
+      }else v.speechBox.append(el('h3','Saved voice tracks'),v.voiceJobs);
+      v.form.append(v.speechBox);
       for(const input of [dialogue,ttsVoice]){input.addEventListener('input',()=>{v.speechQuote=null;v.approvedSpeech=null;v.audioAsset=null;v.voiceGenerate.disabled=true;v.voiceGenerate.textContent='Review voice price before generating';});}
     }
     const block=el('div',undefined,'block'),label=el('label',mode==='image'?'Describe the motion':'Your prompt','label'),input=el('textarea');input.id='prompt';input.name='idea';input.maxLength=10000;input.placeholder=mode==='image'?'What should move? Describe the action and camera direction…':'Describe the subject, action, setting and mood…';label.htmlFor=input.id;block.append(label,input);
@@ -603,12 +674,14 @@
     document.getElementById('screen').replaceChildren(root);
     window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:false,compactAccount:true,removeInfo:mode==='text'||mode==='image'});
     await checkAccount(v);
+    if(v.voiceOnly&&options.savedVoice?.owner===v.owner&&v.owner&&UUID.test(options.savedVoice.job?.id))await pollSpeech(v,options.savedVoice.job,0);
   };
   const oldFeature=window.openFeature;
   window.openFeature=function(type,...args){return type==='voice'?window.neneOpenVideoStudio('talking',{voiceOnly:true}):oldFeature.call(this,type,...args);};
   window.addEventListener('nene-auth-changed',()=>{
     window.neneLoadFinishedVideos(document.getElementById('neneFinishedVideos'));
     const v=active;if(!v||!alive(v))return;
+    if(v.libraryOnly){clearTimeout(v.speechTimer);void window.neneLoadSavedVoiceTracks(v.root);return;}
     document.querySelectorAll('.video-choice-overlay').forEach(e=>e.remove());clearTimeout(v.timer);v.library.hidden=v.mode!=='talking';v.owner=null;v.quote=null;v.pending=null;v.accepting=false;v.selected=null;v.output.replaceChildren();v.refresh.hidden=true;v.form.reset();v.backupAvailable=false;v.backupOption.disabled=true;v.form.elements.provider.options[0].disabled=false;v.syncResolution();v.updateProvider();v.updateSpeechUI?.();v.imageData=null;v.sourceImageId=null;v.audioData=null;v.audioAsset=null;v.approvedSpeech=null;v.speechQuote=null;v.speechSelected=null;clearTimeout(v.speechTimer);if(v.voiceOutput)v.voiceOutput.replaceChildren();if(v.voiceJobs)v.voiceJobs.replaceChildren();if(v.voiceGenerate)v.voiceGenerate.disabled=true;if(v.audioFile)v.audioFile.value='';if(v.preview){v.preview.removeAttribute('src');v.preview.style.display='none';}for(const button of v.form.querySelectorAll('[data-choice-for]'))button.textContent=displayValue(button.dataset.choiceFor,v.form.elements[button.dataset.choiceFor].value);lock(v,false);v.generate.disabled=true;
     say(v,'Account changed. Check your account and availability before continuing.');
   });
