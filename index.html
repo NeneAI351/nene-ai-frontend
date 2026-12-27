@@ -1251,14 +1251,14 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=62', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=63', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
+<script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./auth-config.js?v=53"></script>
 <script src="./account-setup.js?v=51"></script>
-<script src="./profile.js?v=61"></script>
+<script src="./profile.js?v=62"></script>
 <script src="./characters.js?v=52"></script>
 <script src="./script-writer.js?v=51"></script>
 <script src="./editor-model.js?v=50"></script>
@@ -1267,10 +1267,10 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-media.js?v=51"></script>
 <script src="./editor-billing.js?v=51"></script>
 <script src="./video-editor.js?v=61"></script>
-<script src="./auth.js?v=54"></script>
+<script src="./auth.js?v=55"></script>
 <script src="./studio-ui.js?v=53"></script>
 <script src="./director.js?v=61"></script>
-<script src="./paid-access.js?v=57"></script>
+<script src="./paid-access.js?v=58"></script>
 <script src="./creation-assistant.js?v=1"></script>
 <script src="./ad-studio.js?v=60"></script>
 <script src="./social-content.js?v=58"></script>

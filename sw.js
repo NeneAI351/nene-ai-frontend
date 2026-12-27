@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v132';
+const CACHE = 'nene-ai-shell-v133';
 
 const SHELL = [
   './',
@@ -6,6 +6,7 @@ const SHELL = [
   './workspace.css?v=1', './workspace.js?v=1',
   './premiere.js?v=1',
   './lagos.webp', './amber.webp', './day.webp', './neon.webp', './cub.webp', './smile.webp',
+  './vendor/supabase-js-2.117.3.js?v=1',
   './auth-config.js?v=53',
   './account-setup.js?v=51',
   './terms.html',
@@ -17,8 +18,8 @@ const SHELL = [
   './privacy-actions.js?v=50',
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=1', './creation-assistant.js?v=1', './nene-still.webp',
-  './profile.js?v=61', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=54',
+  './profile.js?v=62', './profile.css?v=1', './profile-gold.webp',
+  './auth.js?v=55',
   './characters.js?v=52',
   './script-writer.js?v=51',
   './video-editor.js?v=61',
@@ -30,7 +31,7 @@ const SHELL = [
   './editor-media.js?v=51',
   './editor-billing.js?v=51',
   './video-editor.css?v=50',
-  './paid-access.js?v=57',
+  './paid-access.js?v=58',
   './ad-studio.js?v=60',
   './social-content.js?v=58',
   './prompt-assist.js?v=50',
@@ -90,29 +91,46 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/')) return;
 
-  // Always fetch the HTML shell from the network first. This prevents an older
-  // GitHub Pages/service-worker copy from hiding a newly deployed NENE AI build.
   const isShell = request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
-
-  event.respondWith(
-    fetch(request, isShell ? {cache:'no-store'} : undefined)
-      .then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(request, copy));
+  const scope=self.registration?.scope||self.location.origin+'/';
+  const staticAsset=!isShell&&SHELL.some(path=>!path.endsWith('.html')&&!path.endsWith('.webmanifest')&&new URL(path,scope).href===url.href);
+  const offline=()=>new Response('This app file is unavailable offline. Reconnect and refresh NENE AI.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});
+  async function cachedCopy(){
+    try{return await caches.match(request)||(isShell?await caches.match('./index.html'):null);}catch(_){return null;}
+  }
+  async function networkCopy(signal){
+    const response=await fetch(request,isShell?{cache:'no-store',...(signal?{signal}:{})}:undefined);
+    if(response.ok){
+      try{
+        const copy=response.clone();
+        // A newer HTML shell references a different asset set. Serve it to
+        // the browser online, but leave the complete old offline shell intact
+        // until its new worker installs. Do not replace the app shell with
+        // another document such as Privacy Policy.
+        const appShell=url.pathname.endsWith('/')||url.pathname.endsWith('/index.html');
+        if(!appShell|| (await copy.clone().text()).includes('sw.js?v=63')){
+          const cache=await caches.open(CACHE);
+          await cache.put(request,copy);
         }
-        return response;
-      })
-      .catch(() =>
-        caches.match(request).then(
-          cached => cached || (isShell ? caches.match('./index.html') : new Response('This app file is unavailable offline. Reconnect and refresh NENE AI.', {status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}}))
-        )
-      )
-  );
+      }catch(_){/* A cache write must not prevent an online response. */}
+    }
+    return response;
+  }
+  event.respondWith((async()=>{
+    const cached=await cachedCopy();
+    // The URL and cache version pin the exact shipped asset. Repeated opens
+    // no longer download every script, stylesheet and picture again.
+    if(staticAsset&&cached)return cached;
+    const controller=isShell&&cached?new AbortController():null;
+    const maxWait=controller?setTimeout(()=>controller.abort(),15000):null;
+    const network=networkCopy(controller?.signal).then(response=>response.status>=500&&cached?cached:response).catch(()=>cached||offline()).finally(()=>{if(maxWait!==null)clearTimeout(maxWait);});
+    if(!isShell||!cached)return network;
+    // Keep network-first update discovery, but don't leave an installed app
+    // blank when a slow mobile connection stalls. Refresh the cache if the
+    // current-version network shell arrives later.
+    event.waitUntil?.(network.then(()=>{}));
+    let timer;
+    try{return await Promise.race([network,new Promise(resolve=>{timer=setTimeout(()=>resolve(cached),2500);})]);}
+    finally{clearTimeout(timer);}
+  })());
 });
-
-
-
-
-
-

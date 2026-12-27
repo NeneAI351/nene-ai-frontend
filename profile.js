@@ -8,7 +8,11 @@
  function read(){try{return JSON.parse(localStorage.getItem(key())||'{}');}catch(_){return {};}}
  function saveLocal(value){try{localStorage.setItem(key(),JSON.stringify(value));return true;}catch(_){toast('Could not save. Browser storage may be full or blocked.');return false;}}
  async function api(path,options={},expectedOwner=owner){
-  const token=await window.neneAuthGetAccessToken?.();
+  // Read-only profile access still requires verified account ownership on
+  // the backend; do not block it on a separate agreement lookup. Mutations
+  // retain the existing agreement-checked token and account guard.
+  const readOnly=!options.method||options.method==='GET';
+  const token=await (readOnly&&window.neneAuthGetAccountToken?window.neneAuthGetAccountToken():window.neneAuthGetAccessToken?.());
   if(!token||!expectedOwner)throw Error('Sign in again to continue.');
   let subject;try{subject=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;}catch(_){}
   if(subject!==expectedOwner)throw Error('Account changed. Open this screen again.');
@@ -87,7 +91,7 @@
   slot.replaceChildren(img);
  }
  async function activity(path,id,signal,session){
-  const token=await (session||window.neneAuthGetAccessToken?.());
+  const token=await (session||(window.neneAuthGetAccountToken?window.neneAuthGetAccountToken():window.neneAuthGetAccessToken?.()));
   if(!id||!token||JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub!==id)throw Error();
   const base=window.NENE_DIRECTOR_CONFIG.backendUrl.replace(/\/$/,'');
   const response=await fetch(base+'/api/'+path,{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
@@ -97,7 +101,7 @@
   return data;
  }
  function counts(page,id,current,signal){
-  const session=window.neneAuthGetAccessToken?.();
+  const session=window.neneAuthGetAccountToken?window.neneAuthGetAccountToken():window.neneAuthGetAccessToken?.();
   const requests=[];
   for(const [key,path,field,limit] of [
    ['videos','generations','videos',50],
@@ -222,9 +226,13 @@
    }else{
     status.textContent=synced?'Credit balance could not refresh.':'Offline · showing browser copy';
     retry.hidden=false;
+    // A real offline-to-online transition can recover without reopening Profile.
+    window.removeEventListener('online',onOnline);
+    window.addEventListener('online',onOnline,{once:true});
    }
   }
-  retry.onclick=()=>{void reconnect();};
+  const onOnline=()=>{if(current())void reconnect();};
+  retry.onclick=()=>{window.removeEventListener('online',onOnline);void reconnect();};
   await reconnect();
  };
  async function form(kind){

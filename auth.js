@@ -73,7 +73,9 @@
     if (error) throw error;
     updateAuthUi(data.session?.user || null);
     if (data.session && window.neneAccountSetup) {
-      try { await window.neneAccountSetup.sync(data.session); } catch (_) { /* Retry during account setup. */ }
+      // Startup can display the signed-in shell while the agreement is checked.
+      // Protected creation still awaits require() and server-side validation.
+      void window.neneAccountSetup.sync(data.session).catch(() => {});
     }
     return data.session?.user || null;
   }
