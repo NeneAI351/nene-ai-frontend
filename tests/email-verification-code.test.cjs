@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
 const source=fs.readFileSync(__dirname+'/../auth.js','utf8');
-const email='tester@example.invalid',password='SecurePass!123',token='172839',user={id:'account',email},session={user,access_token:'test-session'};
+const email='tester@example.invalid',password='SecurePass!123',token='01728394',user={id:'account',email},session={user,access_token:'test-session'};
 const tick=()=>new Promise(r=>setImmediate(r));
 function setup() {
  const dom=new JSDOM('<button id="neneAuthHeaderButton"></button><div id="modal"></div>',{url:'https://nene.test',runScripts:'outside-only'}),w=dom.window,d=w.document;
@@ -34,7 +34,8 @@ test('signup preserves password and terms, opens code form without resending, ve
   assert.equal(t.calls[0][1].password,password);assert.equal(t.calls[0][1].options.data.nene_terms_accepted,true);
   assert.equal(t.d.getElementById('neneAuthEmail').value,email);assert.ok(!t.d.getElementById('neneAuthPassword'));
   assert.equal(t.d.getElementById('neneResendVerification').disabled,true);
-  t.set('neneVerificationCode','12');await t.submit();assert.equal(t.calls.length,1);
+  assert.equal(t.d.getElementById('neneVerificationCode').maxLength,8);
+  for(const bad of ['12','172839','123456789','1234567x']){t.set('neneVerificationCode',bad);await t.submit();assert.equal(t.calls.length,1);assert.match(t.message(),/eight-digit/);}
   t.set('neneVerificationCode',token);await t.submit();
   assert.equal(t.calls.length,2);assert.deepEqual(JSON.parse(JSON.stringify(t.calls[1])),['verify',{email,token,type:'email'}]);
   assert.ok(t.synced.includes(session));assert.match(t.message(),/email is verified/);
