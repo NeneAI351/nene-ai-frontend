@@ -351,7 +351,7 @@ function setNav(key){
 function renderHome(){
  setNav('home');
  screen.innerHTML=`<main class="creative-home">
- <span hidden id="homePaidBalance"></span>
+ <span hidden id="homePaidBalance">${Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET.toLocaleString():'—'}</span>
  <div class="hero studio-intro"><h1>What will you create?</h1><p>Create videos, stories and ads in one place.</p></div>
  <button class="story-banner" type="button" onclick="openTool('story')">
   <strong>Story to<br>Video</strong><span>Start a story</span>
