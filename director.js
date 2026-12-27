@@ -248,6 +248,11 @@
         const state = await api(view, '/status');
         if (activeView !== view || !view.isConnected) return;
         if(ticket!==view.refreshTicket)return;
+        const duration=view.querySelector('#directorDuration');
+        const lengths=(state.scene_durations||[6,8,10]).filter(n=>[6,8,10,20,30].includes(n));
+        const previous=duration.value;
+        duration.replaceChildren(...lengths.map(n=>new Option(String(n),String(n))));
+        if(lengths.includes(Number(previous)))duration.value=previous;
         view.reviewedCredits=state.credit_cost;
         view.available=state.available===true && Number(view.reviewedCredits)>0;generate.disabled = !view.available; message(view, state.message);
         generate.textContent = state.available && state.credit_cost ? `Create production plan · ${state.credit_cost} paid credits` : 'Create production plan';

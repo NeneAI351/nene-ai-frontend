@@ -1,4 +1,4 @@
-const CACHE = 'nene-ai-shell-v130';
+const CACHE = 'nene-ai-shell-v132';
 
 const SHELL = [
   './',
@@ -20,7 +20,7 @@ const SHELL = [
   './profile.js?v=61', './profile.css?v=1', './profile-gold.webp',
   './auth.js?v=54',
   './characters.js?v=52',
-  './script-writer.js?v=50',
+  './script-writer.js?v=51',
   './video-editor.js?v=61',
   './lip-sync.js?v=2',
   './translate-subtitles.js?v=3',
@@ -31,12 +31,12 @@ const SHELL = [
   './editor-billing.js?v=51',
   './video-editor.css?v=50',
   './paid-access.js?v=57',
-  './ad-studio.js?v=59',
-  './social-content.js?v=57',
+  './ad-studio.js?v=60',
+  './social-content.js?v=58',
   './prompt-assist.js?v=50',
-  './video-studio.js?v=75',
+  './video-studio.js?v=76',
   './output-report.js?v=50',
-  './story-studio.js?v=72',
+  './story-studio.js?v=74',
   './video-studio.css?v=50',
   './photo-design.js?v=14',
   './layout.js?v=68',
@@ -45,7 +45,7 @@ const SHELL = [
   './studio-gold.webp',
   './studio-camera.webp',
   './studio-sunset.webp',
-  './director.js?v=60',
+  './director.js?v=61',
   './studio-ui.js?v=53',
   './studio-ui.css?v=50',
   './manifest.webmanifest',

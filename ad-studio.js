@@ -56,6 +56,7 @@
       if(!owner){v.owner=null;say(v,'Sign in to review pricing and create a paid advertisement.');return;}
       if(!alive(v))return;v.owner=owner;
       const state=await api(v,'/api/generation-availability');if(!alive(v))return;
+      v.videoDurations=state.video_durations||{};v.syncDuration();
       v.accepting=state.accepting_requests===true;say(v,state.message||'Check the current generation price before continuing.');
       v.pending=read(v,'pending',null);
       if(v.pending?.payload && v.pending?.key && v.pending?.draft){
@@ -224,6 +225,15 @@
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id='ad-'+name;caption.htmlFor=select.id;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}block.append(caption,select);v.form.append(block);
     }
+    v.syncDuration=()=>{
+      const duration=v.form.elements.duration,previous=duration.value;
+      const lengths=(v.videoDurations?.[v.form.elements.resolution.value==='480p'?'magic-hour':'ltx']||[6,8,10]).filter(n=>[6,8,10,20,30].includes(n));
+      if([...duration.options].map(o=>Number(o.value)).join(',')!==lengths.join(',')){
+        duration.replaceChildren(...lengths.map(n=>new Option(String(n),String(n))));
+        if(lengths.includes(Number(previous)))duration.value=previous;
+      }
+    };
+    v.form.elements.resolution.addEventListener('change',v.syncDuration);
     v.form.addEventListener('input',()=>{if(!v.pending){v.quote=null;v.generate.disabled=true;v.generate.textContent='Review price before generating';}});
     v.message=el('p','Checking paid generation availability…','notice');v.message.id='ad-message';v.message.setAttribute('role','status');v.message.setAttribute('aria-live','polite');
     v.review=el('button','Review price','btn');v.review.type='button';v.review.id='ad-review';v.review.onclick=()=>review(v);

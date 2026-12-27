@@ -2,11 +2,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const OWNER='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222';
 const read=name=>fs.readFileSync(__dirname+'/../'+name,'utf8');
 async function settle(){for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r));}
-async function setup(tool,{signed=true,available=false,mode='text',voiceOnly=false,standardOnly=false}={}){
+async function setup(tool,{signed=true,available=false,mode='text',voiceOnly=false,standardOnly=false,long=false}={}){
  const dom=new JSDOM('<div id="screen"></div>',{url:'https://nene.test',runScripts:'outside-only'}),w=dom.window;let owner=signed?OWNER:null;const calls=[];
  w.setNav=()=>{};w.renderHome=()=>{};w.renderCreateHub=()=>{};w.toast=()=>{};w.openFeature=()=>{};w.neneOpenAuth=()=>{};w.neneRequireAccount=async()=>true;
  w.neneAuthGetUserId=async()=>owner;w.neneAuthGetAccessToken=async()=>owner?'x.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.x':null;w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};
- w.fetch=async(url,options={})=>{calls.push({url,options});let data=url.includes('/pricing/quote')?{recommended_credits:120}:url.endsWith('/api/providers')?{providers:[{id:'ltx',available:true,generation_types:['text-to-video']}]}:url.endsWith('/plans')?{items:[]}:url.endsWith('/status')?{available,credit_cost:'10',message:available?'10 paid credits':'Planning is not enabled yet.'}:{accepting_requests:available,message:'Paid generation is not enabled yet.',generate_audio_supported:true};return {ok:true,json:async()=>data};};
+ w.fetch=async(url,options={})=>{calls.push({url,options});let data=url.includes('/pricing/quote')?{recommended_credits:120}:url.endsWith('/api/providers')?{providers:long?[{id:'magic-hour',available:true,generation_types:['text-to-video']}]:[{id:'ltx',available:true,generation_types:['text-to-video']}]}:url.endsWith('/plans')?{items:[]}:url.endsWith('/status')?{available,credit_cost:'10',message:available?'10 paid credits':'Planning is not enabled yet.',...(long?{scene_durations:[6,8,10,20,30]}:{})}:{accepting_requests:available,message:'Paid generation is not enabled yet.',generate_audio_supported:true,...(long?{video_durations:{'magic-hour':[6,8,10,20,30]}}:{})};return {ok:true,json:async()=>data};};
  w.NENE_STANDARD_VIDEO_ONLY=standardOnly;
  w.eval(read('index.html').match(/function neneAddCreationHelp\(root,tool\)\{[\s\S]*?\n\}/)[0]);
  w.eval(read('studio-ui.js'));w.eval(read(tool+'.js'));
@@ -158,4 +158,28 @@ for(const [tool,mode,voiceOnly] of [['video-studio','text',false],['video-studio
  assert.equal(route,'create');
  assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
  s.dom.window.close();
+});
+
+for(const [tool,prefix] of [['ad-studio','ad'],['social-content','social']]) test(tool+' exposes a new 30-second quote only when the provider supports it',async()=>{
+ const s=await setup(tool,{available:true,standardOnly:true,long:true}),d=s.w.document;
+ try{
+  const select=d.getElementById(prefix+'-duration');
+  assert.deepEqual([...select.options].map(o=>o.value),['6','8','10','20','30']);
+  select.value='30';select.dispatchEvent(new s.w.Event('change',{bubbles:true}));
+  for(const [name,value] of Object.entries({product:'Cake',audience:'Families',benefit:'Fresh cake',cta:'Order today',idea:'A family decorating a cake'})){const field=d.querySelector('[name="'+name+'"]');if(field)field.value=value;}
+  d.getElementById(prefix+'-review').click();await settle();
+  const quote=s.calls.find(c=>c.url.endsWith('/pricing/quote'));
+  assert.equal(JSON.parse(quote.options.body).duration,30);
+  assert.equal(JSON.parse(quote.options.body).resolution,'480p');
+  assert.equal(s.calls.filter(c=>c.url.endsWith('/api/generations')).length,0);
+ }finally{s.dom.window.close();}
+});
+test('AI Director offers four 30-second scenes for a two-minute production plan',async()=>{
+ const s=await setup('director',{available:true,long:true}),d=s.w.document;
+ try{
+  assert.deepEqual([...d.getElementById('directorDuration').options].map(o=>o.value),['6','8','10','20','30']);
+  d.getElementById('directorDuration').value='30';d.getElementById('directorScenes').value='4';
+  assert.equal(Number(d.getElementById('directorDuration').value)*Number(d.getElementById('directorScenes').value),120);
+  assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
+ }finally{s.dom.window.close();}
 });
