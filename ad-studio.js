@@ -10,7 +10,11 @@
     link.className='btn';link.href='./advertisement-help.html';link.target='_blank';link.rel='noopener';
     return link;
   }
-  function say(v,text){if(active===v && v.root.isConnected)v.message.textContent=text;}
+  function say(v,text,phase){
+    if(active!==v||!v.root.isConnected)return;
+    if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
+    else v.message.textContent=text;
+  }
   function storageKey(v,suffix){return `nene_ad_${suffix}_v1:${v.owner}`;}
   function read(v,suffix,fallback){try{return JSON.parse(localStorage.getItem(storageKey(v,suffix))||'null')||fallback;}catch(_){return fallback;}}
   function write(v,suffix,value){localStorage.setItem(storageKey(v,suffix),JSON.stringify(value));}
@@ -168,15 +172,15 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your advertisement video is ready. The private viewing link expires; refresh it here when needed.');await media(v,id);
+        say(v,'Your advertisement video is ready. The private viewing link expires; refresh it here when needed.','done');await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
         say(v,'Advertisement generation failed. Check your wallet for restored credits. Creating another ad is a separate paid request.');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
-      say(v,['canceled','cancelled'].includes(job.status)?'Advertisement canceled.':'Creating…');
-      if(['canceled','cancelled'].includes(job.status))return;
+      if(['canceled','cancelled'].includes(job.status)){say(v,'Advertisement canceled.');return;}
+      say(v,'Creating…',['queued','pending'].includes(job.status)?'queued':'video');
       if(attempt<120)v.timer=setTimeout(()=>poll(v,id,attempt+1),7000);
     }catch(error){if(alive(v)&&v.selected===id)say(v,error.message+' Your advert is saved. Tap '+v.refresh.textContent+' to check again.');}
   }
