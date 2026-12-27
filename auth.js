@@ -298,7 +298,7 @@
           });
           if (!result.error && !result.data.session) {
             verificationEmailCooldown.set(email, Date.now() + 60000);
-            if (form.isConnected) window.neneOpenAuth("verify", email, "Check your latest NENE AI email for the confirmation link or code. If your email is already verified, sign in instead.");
+            if (form.isConnected) window.neneOpenAuth("verify", email, "Check your email for the latest NENE AI confirmation link or code. If your email is already verified, sign in instead.");
             return;
           }
         } else if (mode === "verify") {
