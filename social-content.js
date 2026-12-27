@@ -5,7 +5,11 @@
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const fields = ['idea','audience','hook','cta','platform','template','style','duration','resolution','ratio'];
   const el = (tag,text,cls) => {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-  function say(v,text){if(active===v && v.root.isConnected)v.message.textContent=text;}
+  function say(v,text,phase){
+    if(active!==v||!v.root.isConnected)return;
+    if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
+    else v.message.textContent=text;
+  }
   function storageKey(v,suffix){return `nene_social_${suffix}_v1:${v.owner}`;}
   function read(v,suffix,fallback){try{return JSON.parse(localStorage.getItem(storageKey(v,suffix))||'null')||fallback;}catch(_){return fallback;}}
   function write(v,suffix,value){localStorage.setItem(storageKey(v,suffix),JSON.stringify(value));}
@@ -188,15 +192,15 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your social video is ready. Tap play to watch.');await media(v,id);
+        say(v,'Your social video is ready. Tap play to watch.','done');await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
         say(v,'Social video generation failed. Check your wallet for restored credits. Creating another social video is a separate paid request.');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
-      say(v,['canceled','cancelled'].includes(job.status)?'Canceled.':'Creating…');
-      if(['canceled','cancelled'].includes(job.status))return;
+      if(['canceled','cancelled'].includes(job.status)){say(v,'Canceled.');return;}
+      say(v,'Creating…',['queued','pending'].includes(job.status)?'queued':'video');
       if(attempt<120)v.timer=setTimeout(()=>poll(v,id,attempt+1),7000);
     }catch(error){say(v,error.message+' Your job remains saved. Use Refresh saved video status.');}
   }

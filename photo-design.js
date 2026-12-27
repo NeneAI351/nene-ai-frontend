@@ -352,7 +352,8 @@
           return;
         }
         button.textContent = 'Creating…';
-        status.textContent = 'Creating your edit. It will appear in My Creations when ready.';
+        if (window.neneCreationStatus) window.neneCreationStatus(status, 'Creating your edit. It will appear in My Creations when ready.', 'photo');
+        else status.textContent = 'Creating your edit. It will appear in My Creations when ready.';
         pendingPhotos(owner, quote.quote_id, true);
         const result = await request(owner, 'edits', {
           method: 'POST',
@@ -364,7 +365,8 @@
         pendingPhotos(owner, quote.quote_id, false);
         if (!root.isConnected) return;
         quote = undefined;
-        status.textContent = 'Done. Check in My Creations for the edited photo.';
+        if (window.neneCreationStatus) window.neneCreationStatus(status, 'Done. Check in My Creations for the edited photo.', 'done');
+        else status.textContent = 'Done. Check in My Creations for the edited photo.';
         creations.hidden = false;
       } catch (error) {
         if (quote && (error.status < 500 || error.message.includes('No credits were charged'))) {

@@ -47,7 +47,10 @@
     finally{clearTimeout(timer);}
   }
   const send=(owner,path,body,method='POST',idempotency)=>api(owner,path,{method,headers:{'Content-Type':'application/json',...(idempotency?{'Idempotency-Key':idempotency}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
-  function message(text){let box=document.getElementById('neneStoryProgress');if(!box){box=node('div');box.id='neneStoryProgress';box.className='notice';box.setAttribute('role','status');document.querySelector('main')?.append(box);}box.textContent=text;}
+  function message(text,phase){let box=document.getElementById('neneStoryProgress');if(!box){box=node('div');box.id='neneStoryProgress';box.className='notice';box.setAttribute('role','status');document.querySelector('main')?.append(box);}
+    if(phase&&window.neneCreationStatus)window.neneCreationStatus(box,text,phase);
+    else box.textContent=text;
+  }
   const storyPages=new WeakMap();
   function onStoryPage(state){
     if(!storyPages.has(state))storyPages.set(state,document.querySelector('main'));
@@ -55,7 +58,8 @@
   }
   function progress(state,label,text){
     if(!onStoryPage(state))return;
-    message(text);
+    const phase={'Creating…':'story','Combining…':'combining','Done':'done'}[label];
+    message(text,document.getElementById('storyScenes')?phase:null);
     const box=document.getElementById('neneStoryProgress');box.dataset.state=label;box.setAttribute('aria-live','polite');
     const button=document.getElementById('neneGenerateStoryScenesBtn');
     if(button){button.textContent=label;button.disabled=['Creating…','Combining…','Done'].includes(label);}

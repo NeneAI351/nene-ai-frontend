@@ -6,7 +6,11 @@
   const fields = ['idea','style','shot','camera','lighting','motion','duration','resolution','ratio','audio','sound','dialogue','speechMode','ttsVoice','provider'];
   const el = (tag,text,cls) => {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   const displayValue=(name,value)=>name==='duration'?value+' seconds':name==='ratio'?({'16:9':'16:9 · Landscape','9:16':'9:16 · Portrait','1:1':'1:1 · Square','source':'Match source image'}[value]||value):value;
-  function say(v,text){if(active===v && v.root.isConnected)v.message.textContent=text;}
+  function say(v,text,phase){
+    if(active!==v||!v.root.isConnected)return;
+    if(phase&&window.neneCreationStatus)window.neneCreationStatus(v.message,text,phase);
+    else v.message.textContent=text;
+  }
   function storageKey(v,suffix){return `nene_video_${v.mode}_${suffix}_v1:${v.owner}`;}
   function read(v,suffix,fallback){try{return JSON.parse(localStorage.getItem(storageKey(v,suffix))||'null')||fallback;}catch(_){return fallback;}}
   function write(v,suffix,value){localStorage.setItem(storageKey(v,suffix),JSON.stringify(value));}
@@ -235,9 +239,9 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(job.status==='succeeded'){
         if(v.mode==='talking'){
-          say(v,'Done. Your video is ready to play here or in My Creations → Videos.');await media(v,id);
+          say(v,'Done. Your video is ready to play here or in My Creations → Videos.','done');await media(v,id);
         }else{
-          say(v,'Done. Check in My Creations for the finished video.');
+          say(v,'Done. Check in My Creations for the finished video.','done');
           appendReport(v,id);
         }
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
@@ -246,7 +250,7 @@
         say(v,'Video generation failed. Check your wallet for restored credits. Creating another video is a separate paid request.');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
-      say(v,videoProgress(job.status)+' Follow your video in My Creations → Videos.');
+      say(v,videoProgress(job.status)+' Follow your video in My Creations → Videos.',['queued','pending'].includes(job.status)?'queued':'video');
       if(attempt<120)v.timer=setTimeout(()=>poll(v,id,attempt+1),7000);
     }catch(error){say(v,error.message+' Your video is saved in My Creations → Videos. Tap Refresh selected video to check again.');}
   }
