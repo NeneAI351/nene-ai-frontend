@@ -492,7 +492,6 @@
     setNav('create');const back=el('button','‹','back');back.type='button';back.setAttribute('aria-label','Back to Home');back.onclick=()=>{clearTimeout(v.timer);clearTimeout(v.speechTimer);active=null;renderHome();};
     const heading=el('div',undefined,'toolhead');heading.append(back,el('h1',mode==='talking'?(v.voiceOnly?'AI Voice':'Talking Character'):mode==='image'?'Image → Video':'Text → Video'));root.append(heading,
       el('p',mode==='talking'?(v.voiceOnly?'Turn a short script into a voice track. Preview and download it, then optionally animate a character.':'Give your character dialogue or a voice recording.'):mode==='image'?'Bring your image to life with a clear motion brief.':'Describe your scene. Choose your look. Create your video.','subtitle'));
-    if(v.voiceOnly)window.neneAddCreationHelp?.(root,'voice');
     v.form=el('form');v.form.onsubmit=e=>e.preventDefault();
     if(['image','talking'].includes(mode)){
       const label=el('label','Source image','label');v.file=el('input');v.file.type='file';v.file.accept='image/png,image/jpeg,image/webp';v.file.id='video-source';label.htmlFor=v.file.id;
@@ -600,8 +599,9 @@
       }
       let afterForm=false;for(const child of [...root.children]){if(child===v.form){afterForm=true;continue;}if(afterForm&&child!==signin&&child!==check)details.append(child);}
     }
+    if(v.voiceOnly)window.neneAddCreationHelp?.(root,'voice');
     document.getElementById('screen').replaceChildren(root);
-    window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:false,compactAccount:true});
+    window.NENEStudioUI?.enhance({root,form:v.form,signin,check,refresh:v.refresh,review:v.review,generate:v.generate,getState:()=>v,settings:false,compactAccount:true,removeInfo:mode==='text'||mode==='image'});
     await checkAccount(v);
   };
   const oldFeature=window.openFeature;

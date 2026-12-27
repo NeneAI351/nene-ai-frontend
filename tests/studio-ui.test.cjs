@@ -2,13 +2,15 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const OWNER='11111111-1111-4111-8111-111111111111',OTHER='22222222-2222-4222-8222-222222222222';
 const read=name=>fs.readFileSync(__dirname+'/../'+name,'utf8');
 async function settle(){for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r));}
-async function setup(tool,{signed=true,available=false}={}){
+async function setup(tool,{signed=true,available=false,mode='text',voiceOnly=false,standardOnly=false}={}){
  const dom=new JSDOM('<div id="screen"></div>',{url:'https://nene.test',runScripts:'outside-only'}),w=dom.window;let owner=signed?OWNER:null;const calls=[];
  w.setNav=()=>{};w.renderHome=()=>{};w.renderCreateHub=()=>{};w.toast=()=>{};w.openFeature=()=>{};w.neneOpenAuth=()=>{};w.neneRequireAccount=async()=>true;
  w.neneAuthGetUserId=async()=>owner;w.neneAuthGetAccessToken=async()=>owner?'x.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.x':null;w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};
  w.fetch=async(url,options={})=>{calls.push({url,options});let data=url.includes('/pricing/quote')?{recommended_credits:120}:url.endsWith('/api/providers')?{providers:[{id:'ltx',available:true,generation_types:['text-to-video']}]}:url.endsWith('/plans')?{items:[]}:url.endsWith('/status')?{available,credit_cost:'10',message:available?'10 paid credits':'Planning is not enabled yet.'}:{accepting_requests:available,message:'Paid generation is not enabled yet.',generate_audio_supported:true};return {ok:true,json:async()=>data};};
+ w.NENE_STANDARD_VIDEO_ONLY=standardOnly;
+ w.eval(read('index.html').match(/function neneAddCreationHelp\(root,tool\)\{[\s\S]*?\n\}/)[0]);
  w.eval(read('studio-ui.js'));w.eval(read(tool+'.js'));
- const open=()=>tool==='ad-studio'?w.neneOpenAdvertisement():tool==='social-content'?w.neneOpenSocialContent():tool==='director'?w.neneOpenDirector():w.neneOpenVideoStudio('text');
+ const open=()=>tool==='ad-studio'?w.neneOpenAdvertisement():tool==='social-content'?w.neneOpenSocialContent():tool==='director'?w.neneOpenDirector():w.neneOpenVideoStudio(mode,{voiceOnly});
  await open();await settle();return {w,dom,calls,open,setOwner:id=>owner=id};
 }
 for(const tool of ['ad-studio','social-content','video-studio','director'])test(tool+': sign-in action follows actual session and private work clears on account change',async()=>{
@@ -85,5 +87,42 @@ test('standard-only social content quotes and sends the same 480p request', asyn
  d.querySelector('#social-generate').click();await settle();
  const submitted=requests.find(r=>r.url.endsWith('/generations')).body;
  assert.equal(submitted.provider,'magic-hour');assert.equal(submitted.resolution,'480p');assert.equal(submitted.credit_limit,'142');
+ s.dom.window.close();
+});
+
+for(const [tool,mode] of [['video-studio','text'],['video-studio','image'],['director','text']])test(tool+' '+mode+': removes only the static About credits and output section',async()=>{
+ const s=await setup(tool,{mode}),d=s.w.document;
+ assert.equal(d.querySelector('.studio-info'),null);
+ assert.doesNotMatch(d.querySelector('main').textContent,/About credits and output/);
+ assert.ok(d.querySelector('[role="status"]'));
+ assert.ok(d.querySelector('[id$="-generate"],#directorGenerate').disabled);
+ if(tool==='video-studio'){
+  const retry=[...d.querySelectorAll('button')].find(b=>b.textContent==='Check availability');
+  assert.ok(retry);
+  assert.equal(retry.closest('[hidden]'),null);
+  const before=s.calls.length;
+  retry.click();await settle();
+  assert.ok(s.calls.length>before,'Availability retry still works');
+  assert.ok(d.querySelector('#video-review'));
+ }
+ assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
+ s.dom.window.close();
+});
+
+for(const tool of ['ad-studio','social-content'])test(tool+': existing other creator information is unchanged',async()=>{
+ const s=await setup(tool);
+ assert.equal(s.w.document.querySelector('.studio-info summary').textContent,'About credits and output');
+ s.dom.window.close();
+});
+
+test('AI Voice help is visible at the bottom outside optional animation',async()=>{
+ const s=await setup('video-studio',{mode:'talking',voiceOnly:true,standardOnly:true}),d=s.w.document;
+ const main=d.querySelector('main'),help=main.querySelector('a[href="./creation-help.html#voice"]');
+ assert.ok(help);
+ assert.equal(help.parentNode,main);
+ assert.equal(help,main.lastElementChild);
+ assert.equal(help.closest('[hidden]'),null);
+ assert.ok(d.querySelector('#voice-review'));
+ assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
  s.dom.window.close();
 });
