@@ -65,7 +65,12 @@
   };
   window.neneOpenStudio=()=>{
     const main=node('main');const header=node('div',undefined,'toolhead');const back=node('button','‹','back');back.type='button';back.setAttribute('aria-label','Back to Home');back.onclick=()=>window.renderHome();
-    header.append(back,node('h1','AI Studio'));main.append(header,node('p',`Explore all ${tools.length} Studio tools. Choose a tool to continue.`,'subtitle'));
+    header.append(back,node('h1','AI Studio'));
+    const banner=node('button',undefined,'story-banner camera-banner');
+    banner.type='button';
+    banner.append(node('strong','AI Director'),node('small','Plan your next film'),node('span',''));
+    banner.onclick=()=>window.openTool('director');
+    main.append(header,banner,node('h2','All tools'));
     const grid=node('div',undefined,'studio-all-grid');for(const tool of tools)grid.append(card(tool));main.append(grid);
     window.setNav('create');document.getElementById('screen').replaceChildren(main);window.scrollTo?.({top:0,behavior:'auto'});
   };
