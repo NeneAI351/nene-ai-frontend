@@ -259,7 +259,7 @@
     view.append(generate, signIn, check, results);
     window.neneAddCreationHelp?.(view,'director');
     document.getElementById('screen').replaceChildren(view);view.refresh=refresh;
-    window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,settings:true,removeInfo:true});
+    window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,settings:true,removeInfo:true,hideSignedInRow:true});
     await refresh();
   };
   window.addEventListener('nene-auth-changed',()=>{

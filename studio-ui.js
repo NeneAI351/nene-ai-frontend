@@ -6,14 +6,14 @@
  async function account(ui){
   const version=++ui.version;
   try{const owner=await window.neneAuthGetUserId?.();if(version!==ui.version||!ui.root.isConnected)return;
-   ui.signin.hidden=!!owner;if(ui.compactAccount)ui.bar.hidden=!!owner;ui.badge.textContent=owner?'Signed in':'Sign in to create';ui.badge.classList.toggle('is-connected',!!owner);
+   ui.signin.hidden=!!owner;if(ui.compactAccount||ui.hideSignedInRow)ui.bar.hidden=!!owner;ui.badge.textContent=owner?'Signed in':'Sign in to create';ui.badge.classList.toggle('is-connected',!!owner);
   }catch(_){if(version===ui.version){ui.signin.hidden=false;ui.bar.hidden=false;ui.badge.textContent='Check your sign-in';}}
  }
  function enhance(options){
   for(const old of views)if(!old.root.isConnected){old.observer.disconnect();old.emptyObserver?.disconnect();views.delete(old);}
   const {root,form,signin,check,refresh,review,generate,jobs,getState}=options;
   root.classList.add('creation-studio');
-  const ui={root,signin,version:0},bar=node('div',undefined,'studio-account'),badge=node('span','Checking account…','studio-account-status');ui.badge=badge;ui.bar=bar;ui.compactAccount=options.compactAccount===true;
+  const ui={root,signin,version:0},bar=node('div',undefined,'studio-account'),badge=node('span','Checking account…','studio-account-status');ui.badge=badge;ui.bar=bar;ui.compactAccount=options.compactAccount===true;ui.hideSignedInRow=options.hideSignedInRow===true;
   signin.textContent='Sign in';signin.classList.add('studio-text-button');bar.append(badge,signin);
   if(check){check.textContent='Refresh';check.title='Refresh availability and saved work';check.classList.add('studio-text-button');bar.append(check);}
   const heading=root.querySelector('.toolhead');if(heading)heading.after(bar);else root.prepend(bar);
