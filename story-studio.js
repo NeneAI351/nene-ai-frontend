@@ -67,7 +67,7 @@
   const statusLabel=status=>status==='succeeded'||status==='completed'?'Done':status==='failed'?'Failed':status==='queued'?'Queued':['pending','planned','draft'].includes(status)?'Not started':'Creating…';
   function prepare(plan,profile,filmFormat){
     const duration=Number(document.getElementById('neneDuration')?.value),resolution=document.getElementById('neneResolution')?.value;
-    if(![6,8,10].includes(duration)||!(profile.resolutions||['720p','1080p']).includes(resolution))throw Error('Choose a supported scene length and quality.');
+    if(!(profile.durations||[6,8,10]).includes(duration)||!(profile.resolutions||['720p','1080p']).includes(resolution))throw Error('Choose a supported scene length and quality.');
     return plan.scenes.map((scene,i)=>{
       const chars=scene.characters||[];
       const sound=String(scene.sound_direction||'').trim();
@@ -92,6 +92,10 @@
       if(selectable)row.append(check);
       row.append(document.createTextNode(`Scene ${state.scenes[i].scene_index+1}: ${scene.credits} paid credits`));dialog.append(row);
     });
+    if(state.autoAssemble){
+      const seconds=state.scenes.reduce((n,scene)=>n+scene.duration_seconds,0);
+      dialog.append(node('p',seconds/60+'-minute film · '+state.scenes.length+' × 30-second clips. All selected clips are joined automatically into one 480p film when finished. You can close the app while processing.'));
+    }
     dialog.append(node('p',selectable?'Select scenes to generate now. Unselected scenes stay saved in your account for later. Remaining prices are estimates and will be reviewed again.':'Scene sound and combining the film are included. Editing preview is free; an edited export has its own price confirmation. Failed scene reservations are released before a paid replacement.'));
     const cancel=node('button','Back');cancel.className='btn';cancel.onclick=()=>dialog.close();
     const confirm=node('button');confirm.className='btn gold';
@@ -228,8 +232,14 @@
       if(state.storyId){const stored=await api(state.owner,`/api/stories/${state.storyId}`);for(const scene of state.scenes){const remote=stored.scenes?.find(s=>s.scene_index===scene.scene_index);if(remote?.generation_id){scene.generationId=remote.generation_id;scene.linked=true;}}}
       save(state,true);
       // Confirm every private reference before the first paid scene request.
+      // Long films reuse an already-uploaded owned character reference instead
+      // of uploading the same image repeatedly for all ten clips.
+      const referenceCache=new Map(state.autoAssemble?state.scenes.filter(s=>s.referenceCharacterId&&s.body.source_image_id).map(s=>[s.referenceCharacterId,s.body.source_image_id]):[]);
       for(const scene of state.scenes){
         if(scene.body.type!=='image-to-video'||scene.body.source_image_id)continue;
+        if(state.autoAssemble&&scene.referenceCharacterId&&referenceCache.has(scene.referenceCharacterId)){
+          scene.body.source_image_id=referenceCache.get(scene.referenceCharacterId);save(state);continue;
+        }
         if(!scene.reference&&UUID.test(scene.referenceCharacterId)){
           const character=await api(state.owner,`/api/characters/${scene.referenceCharacterId}`);
           scene.reference=character.profile?.referenceImage;
@@ -237,10 +247,10 @@
         if(!scene.reference)throw Error('The saved character reference is unavailable. No new scene was submitted.');
         const uploaded=await send(state.owner,'/api/image-upload',{data_uri:scene.reference});
         if(uploaded.private!==true||!UUID.test(uploaded.source_image_id))throw Error('A private character reference could not be confirmed.');
-        scene.body.source_image_id=uploaded.source_image_id;save(state);
+        scene.body.source_image_id=uploaded.source_image_id;if(state.autoAssemble&&scene.referenceCharacterId)referenceCache.set(scene.referenceCharacterId,uploaded.source_image_id);save(state);
       }
       if(!state.storyId){
-        const created=await send(state.owner,'/api/stories',{title:state.title,prompt:state.prompt,character_lock:{film_aspect_ratio:state.filmFormat||'16:9',character_ids:state.characterIds,...(state.batchMode?{scene_settings:Object.fromEntries(state.scenes.map(s=>[String(s.scene_index),Object.fromEntries(['type','provider','model','resolution','aspect_ratio','source_image_id'].filter(k=>s.body[k]!==undefined).map(k=>[k,s.body[k]]))]))}:{})}});
+        const created=await send(state.owner,'/api/stories',{title:state.title,prompt:state.prompt,character_lock:{film_aspect_ratio:state.filmFormat||'16:9',character_ids:state.characterIds,...(state.autoAssemble?{auto_assemble:true}:{}),...(state.batchMode?{scene_settings:Object.fromEntries(state.scenes.map(s=>[String(s.scene_index),Object.fromEntries(['type','provider','model','resolution','aspect_ratio','source_image_id'].filter(k=>s.body[k]!==undefined).map(k=>[k,s.body[k]]))]))}:{})}});
         if(!UUID.test(created.id))throw Error('The saved story could not be confirmed.');
         state.storyId=created.id;save(state);localStorage.removeItem(key(state.owner)+':'+state.localId);
       }
@@ -299,6 +309,7 @@
       if(!profile||!['ltx','magic-hour'].includes(profile.provider)||!profile.model)throw Error('Story creation is temporarily unavailable. No credits were charged.');
       state.filmFormat=document.getElementById('storyFormat')?.value==='9:16'?'9:16':'16:9';
       state.scenes=prepare(plan,profile,state.filmFormat);
+      state.autoAssemble=state.batchMode&&profile.provider==='magic-hour'&&[2,4,10].includes(state.scenes.length)&&state.scenes.every(s=>s.duration_seconds===30&&s.body.resolution==='480p');
       const quote=await storyQuote(owner,state.scenes);
       quote.scenes.forEach((q,i)=>state.scenes[i].body.credit_limit=String(q.credits));
       review(state,quote,indices=>run(state,indices),state.batchMode);
@@ -369,11 +380,42 @@
     }
     await refresh();
   };
+  function installFilmLengthPreset(duration){
+    const main=duration.closest('main'),count=main?.querySelector('#storyScenes');
+    if(!main||!count||main.querySelector('#neneFilmLength'))return;
+    const wrapper=node('div');wrapper.className='block';
+    const label=node('label','Finished film length');label.className='label';label.htmlFor='neneFilmLength';
+    const preset=node('select');preset.id='neneFilmLength';
+    for(const [value,title] of [['custom','Custom scene settings'],['60','1 minute · 2 clips'],['120','2 minutes · 4 clips'],['300','5 minutes · 10 clips']]){
+      const option=node('option',title);option.value=value;preset.append(option);
+    }
+    const hint=node('small','Long films are made from 30-second clips and combined automatically. Review the full credit cost before creating.');hint.className='subtitle';
+    wrapper.append(label,preset,hint);
+    (count.closest('.block')||count).before(wrapper);
+    const sync=()=>{
+      const total=Number(count.value)*Number(duration.value);
+      preset.value=Number(duration.value)===30&&[60,120,300].includes(total)?String(total):'custom';
+    };
+    count.addEventListener('change',sync);duration.addEventListener('change',sync);
+    preset.addEventListener('change',()=>{
+      if(preset.value==='custom')return;
+      const number=Number(preset.value)/30;
+      if(![2,4,10].includes(number)||![...duration.options].some(o=>o.value==='30'))return;
+      if(![...count.options].some(o=>o.value===String(number)))count.append(new Option(number+' scenes',String(number)));
+      // Set both values before rendering so the scene editor sees the selected length.
+      duration.value='30';count.value=String(number);
+      count.dispatchEvent(new Event('change',{bubbles:true}));duration.dispatchEvent(new Event('change',{bubbles:true}));
+      sync();
+    });
+    sync();
+  }
   const original=window.openTool;
   window.openTool=async function(type,...args){
     const result=await original.call(this,type,...args);
     if(type!=='story'||!document.getElementById('storyScenes'))return result;
-    document.getElementById('neneDuration').innerHTML='<option value="6">6 seconds per scene</option><option value="8">8 seconds per scene</option><option value="10">10 seconds per scene</option>';
+    const lengthInput=document.getElementById('neneDuration'),previousLength=lengthInput.value;
+    lengthInput.innerHTML='<option value="6">6 seconds per scene</option><option value="8">8 seconds per scene</option><option value="10">10 seconds per scene</option>';
+    lengthInput.disabled=true;
     const quality=document.getElementById('neneResolution');
     quality.replaceChildren();
     document.getElementById('neneProvider')?.closest('.block')?.remove();
@@ -383,9 +425,26 @@
     window.neneAddCreationHelp?.(quality.closest('main'),'story');
     quality.disabled=true;
     try{const owner=await window.neneAuthGetUserId?.();const saved=JSON.parse(localStorage.getItem(key(owner))||'null');resume.hidden=!saved||saved.completed;
+      let savedDraft=null;
+      try{savedDraft=JSON.parse(sessionStorage.getItem('nene_story_draft:'+owner)||'null');}catch(_){}
       const availability=await api(owner,'/api/generation-availability');
+      const duration=lengthInput;
+      if(duration?.isConnected){
+        const lengths=(availability.story_generation?.durations||[6,8,10]).filter(n=>[6,8,10,20,30].includes(n));
+        const previous=savedDraft?.duration||previousLength||duration.value;
+        duration.replaceChildren(...lengths.map(n=>new Option(n+' seconds per scene',String(n))));
+        if(lengths.includes(Number(previous)))duration.value=previous;
+        duration.disabled=false;
+      }
       for(const r of availability.story_generation?.resolutions||['720p','1080p']){if(!['480p','720p','1080p'].includes(r) || (window.NENE_STANDARD_VIDEO_ONLY && r !== '480p'))continue;const option=node('option',r==='480p'?'480p — Standard':r==='720p'?'720p — HD':'1080p — Full HD');option.value=r;quality.append(option);}
       quality.disabled=!quality.options.length;
+      if(!quality.disabled&&availability.story_selected_scenes_supported===true&&availability.story_generation?.provider==='magic-hour'&&availability.story_generation?.durations?.includes(30)&&[...quality.options].some(o=>o.value==='480p')){
+        // The presets select 480p; choosing a different resolution afterward
+        // retains the manual scene workflow without claiming long-film optimization.
+        installFilmLengthPreset(duration);
+        const preset=duration.closest('main')?.querySelector('#neneFilmLength');
+        preset?.addEventListener('change',()=>{if(preset.value!=='custom'){quality.value='480p';quality.dispatchEvent(new Event('change',{bubbles:true}));}});
+      }
       if(quality.disabled)message('Story video creation is temporarily unavailable at 480p.');
     }catch(e){if(quality.isConnected)message('Story quality options are temporarily unavailable.');}
     return result;

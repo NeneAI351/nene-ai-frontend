@@ -2,13 +2,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const USER='11111111-1111-4111-8111-111111111111',STORY='22222222-2222-4222-8222-222222222222',JOB='33333333-3333-4333-8333-333333333333';
 const source=fs.readFileSync(__dirname+'/../story-studio.js','utf8');
 async function settle(){for(let i=0;i<30;i++)await new Promise(r=>setImmediate(r));}
-async function setup({enabled=true,fail=false,saved,sceneFailure=false,brokenQuote=false,provider="ltx",selected=false,remoteStory}={}){
+async function setup({enabled=true,fail=false,saved,sceneFailure=false,brokenQuote=false,provider="ltx",selected=false,remoteStory,long=false}={}){
  const dom=new JSDOM('<main><select id="neneDuration"></select><select id="neneResolution"></select><select id="storyScenes"></select><div class="block"><select id="neneProvider"></select></div><div id="neneProviderNotice"></div></main>',{url:'https://app.test',runScripts:'outside-only'}),w=dom.window,calls=[];
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.remove();};
  w.openTool=async()=>{};w.neneAuthGetUserId=async()=>USER;w.neneAuthGetAccessToken=async()=>'x.'+Buffer.from(JSON.stringify({sub:USER})).toString('base64url')+'.x';w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};
  if(saved)w.localStorage.setItem('nene_durable_story_v1:'+USER,JSON.stringify(saved));
  let serverLock=remoteStory?.character_lock||{},batchJobs=new Map((remoteStory?.scenes||[]).filter(s=>s.generation_id).map(s=>[s.scene_index,s.generation_id]));
- let retried=false,assembled=false;w.HTMLMediaElement.prototype.play=async()=>{};w.fetch=async(url,options={})=>{calls.push({url,options});let data={};if(url.endsWith('/generate-selected')){const scenes=JSON.parse(options.body).scenes;for(const scene of scenes)batchJobs.set(scene.scene_index,JOB);data={scenes:scenes.map(s=>({scene_index:s.scene_index,generation_id:JOB}))};}else if(selected&&url.endsWith('/api/stories/'+STORY)){data=remoteStory||{title:'River story',prompt:'River',character_lock:serverLock,scenes:plan.scenes.map((s,i)=>({scene_index:i,prompt:s.brief,duration_seconds:6,generate_audio:s.generate_audio,generation_id:batchJobs.get(i)||null,status:batchJobs.has(i)?'succeeded':'planned'}))};data={...data,status:assembled?'completed':'generating',scenes:data.scenes.map(s=>({...s,generation_id:batchJobs.get(s.scene_index)||null,status:batchJobs.has(s.scene_index)?'succeeded':'planned'}))};}else if(url.endsWith('/api/generation-availability'))data={accepting_requests:enabled,story_selected_scenes_supported:selected,generate_audio_supported:true,story_audio_supported:true,story_generation:{provider,model:provider==="magic-hour"?"minimax-h3":"ltx-2-5-fast",resolutions:provider==="magic-hour"?["480p","720p","1080p"]:["720p","1080p"],reference_aspect_ratio:provider==="magic-hour"?null:"16:9"}};else if(url.endsWith('/api/stories/quote')){const scenes=JSON.parse(options.body).scenes;data={scenes:scenes.map((_,i)=>({scene_index:i,credits:'120'})),total_credits:brokenQuote?'invalid':String(scenes.length*120)};}else if(url.endsWith('/api/stories')){if(options.method)serverLock=JSON.parse(options.body).character_lock;data=options.method?{id:STORY}:{items:[]};}else if(url.endsWith('/api/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.endsWith('/retry')){retried=true;data={generation_id:JOB};}else if(url.endsWith('/assemble')){assembled=true;data={};}else if(url.endsWith('/api/stories/'+STORY))data={title:'River story',status:assembled?'completed':'generating',scenes:[{scene_index:0,generation_id:saved&&!saved.scenes[0]?.generationId?null:JOB,status:sceneFailure&&!retried?'failed':'succeeded'},{scene_index:1,generation_id:saved&&!saved.scenes[1]?.generationId?null:JOB,status:'succeeded'}]};else if(url.endsWith('/media-url'))data={url:'https://private.test/scene.mp4?signature=secret'};else if(url.endsWith('/assembly'))data={assembly:{status:'succeeded'}};else if(url.endsWith('/video'))data={video_url:'https://private.test/story.mp4?signature=secret'};else data={generation:{status:sceneFailure&&!retried?'failed':'succeeded'}};return {ok:true,json:async()=>data};};
+ let retried=false,assembled=false;w.HTMLMediaElement.prototype.play=async()=>{};w.fetch=async(url,options={})=>{calls.push({url,options});let data={};if(url.endsWith('/generate-selected')){const scenes=JSON.parse(options.body).scenes;for(const scene of scenes)batchJobs.set(scene.scene_index,JOB);data={scenes:scenes.map(s=>({scene_index:s.scene_index,generation_id:JOB}))};}else if(selected&&url.endsWith('/api/stories/'+STORY)){data=remoteStory||{title:'River story',prompt:'River',character_lock:serverLock,scenes:plan.scenes.map((s,i)=>({scene_index:i,prompt:s.brief,duration_seconds:6,generate_audio:s.generate_audio,generation_id:batchJobs.get(i)||null,status:batchJobs.has(i)?'succeeded':'planned'}))};data={...data,status:assembled?'completed':'generating',scenes:data.scenes.map(s=>({...s,generation_id:batchJobs.get(s.scene_index)||null,status:batchJobs.has(s.scene_index)?'succeeded':'planned'}))};}else if(url.endsWith('/api/generation-availability'))data={accepting_requests:enabled,story_selected_scenes_supported:selected,generate_audio_supported:true,story_audio_supported:true,story_generation:{provider,model:provider==="magic-hour"?"minimax-h3":"ltx-2-5-fast",resolutions:provider==="magic-hour"?["480p","720p","1080p"]:["720p","1080p"],reference_aspect_ratio:provider==="magic-hour"?null:"16:9",...(long?{durations:[6,8,10,20,30]}:{})}};else if(url.endsWith('/api/stories/quote')){const scenes=JSON.parse(options.body).scenes;data={scenes:scenes.map((_,i)=>({scene_index:i,credits:'120'})),total_credits:brokenQuote?'invalid':String(scenes.length*120)};}else if(url.endsWith('/api/stories')){if(options.method)serverLock=JSON.parse(options.body).character_lock;data=options.method?{id:STORY}:{items:[]};}else if(url.endsWith('/api/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.endsWith('/retry')){retried=true;data={generation_id:JOB};}else if(url.endsWith('/assemble')){assembled=true;data={};}else if(url.endsWith('/api/stories/'+STORY))data={title:'River story',status:assembled?'completed':'generating',scenes:[{scene_index:0,generation_id:saved&&!saved.scenes[0]?.generationId?null:JOB,status:sceneFailure&&!retried?'failed':'succeeded'},{scene_index:1,generation_id:saved&&!saved.scenes[1]?.generationId?null:JOB,status:'succeeded'}]};else if(url.endsWith('/media-url'))data={url:'https://private.test/scene.mp4?signature=secret'};else if(url.endsWith('/assembly'))data={assembly:{status:'succeeded'}};else if(url.endsWith('/video'))data={video_url:'https://private.test/story.mp4?signature=secret'};else data={generation:{status:sceneFailure&&!retried?'failed':'succeeded'}};return {ok:true,json:async()=>data};};
  w.eval(source);await w.openTool('story');return {w,dom,calls};
 }
 const plan={owner:USER,title:'River story',storyPrompt:'Friends cross a river',characters:[{id:USER}],scenes:[{title:'Opening',brief:'Establish river',generate_audio:true,sound_direction:'Flowing water',characters:[]},{title:'Ending',brief:'Reach home',generate_audio:false,sound_direction:'ignored',characters:[]}]};
@@ -240,4 +240,37 @@ test('reviewing a new story leaves an unfinished story and its credits alone',as
  assert.deepEqual(JSON.parse(s.w.localStorage.getItem('nene_durable_story_v1:'+USER)),saved);
  assert.ok(!s.calls.some(c=>c.url.endsWith('/api/stories/'+STORY)));
  s.dom.window.close();
+});
+
+for(const seconds of [20,30]) test('Story reviews and saves '+seconds+' seconds per scene without submitting before confirmation',async()=>{
+ const s=await setup({provider:'magic-hour',long:true});
+ try{
+  const duration=s.w.document.getElementById('neneDuration');assert.deepEqual([...duration.options].map(o=>o.value),['6','8','10','20','30']);duration.value=String(seconds);
+  await s.w.neneGenerateDurableStory(plan);
+  assert.equal(paid(s).length,0);
+  const quote=JSON.parse(s.calls.find(c=>c.url.endsWith('/api/stories/quote')).options.body);assert.ok(quote.scenes.every(scene=>scene.duration===seconds));
+  s.w.document.querySelector('dialog .gold').click();await settle();
+  assert.equal(paid(s).length,2);assert.ok(paid(s).every(c=>JSON.parse(c.options.body).duration===seconds));
+ }finally{s.dom.window.close();}
+});
+
+for(const [seconds,clips] of [[60,2],[120,4],[300,10]]) test('Long film preset '+seconds+' seconds reviews '+clips+' clips at 30 seconds without spending before approval',async()=>{
+ const s=await setup({provider:'magic-hour',long:true,selected:true});
+ try{
+  const d=s.w.document,preset=d.getElementById('neneFilmLength'),duration=d.getElementById('neneDuration'),count=d.getElementById('storyScenes');
+  assert.ok(preset);preset.value=String(seconds);preset.dispatchEvent(new s.w.Event('change',{bubbles:true}));
+  assert.equal(duration.value,'30');assert.equal(count.value,String(clips));assert.equal(d.getElementById('neneResolution').value,'480p');
+  const film={...plan,scenes:Array.from({length:clips},(_,i)=>({...plan.scenes[i%2],title:'Film scene '+(i+1)}))};
+  await s.w.neneGenerateDurableStory(film);
+  const request=JSON.parse(s.calls.find(c=>c.url.endsWith('/api/stories/quote')).options.body);
+  assert.equal(request.scenes.length,clips);assert.ok(request.scenes.every(scene=>scene.duration===30&&scene.resolution==='480p'));
+  assert.match(d.querySelector('dialog').textContent,new RegExp(seconds/60+'-minute film'));
+  assert.equal(s.calls.filter(c=>c.url.endsWith('/generate-selected')).length,0);
+  if(clips===2){
+   d.querySelector('dialog .gold').click();await settle();
+   const created=s.calls.find(c=>c.url.endsWith('/api/stories')&&c.options.method==='POST');
+   assert.equal(JSON.parse(created.options.body).character_lock.auto_assemble,true);
+   assert.equal(s.calls.filter(c=>c.url.endsWith('/generate-selected')).length,1);
+  }
+ }finally{s.dom.window.close();}
 });

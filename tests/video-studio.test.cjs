@@ -9,12 +9,12 @@ test('completed video offers an in-app report with its owner and durable ID, nev
  assert.equal(context.kind,'video');assert.equal(context.id,JOB);assert.equal(context.owner,USER);assert.equal(Object.keys(context).length,3);s.dom.window.close();
 });
 async function settle(){for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}
-async function setup({mode='text',enabled=true,fail=false,pending=null,privateImage=true,speechPending=null,voiceOnly=false,standardOnly=false,primary=true,backup=false}={}){
+async function setup({mode='text',enabled=true,fail=false,pending=null,privateImage=true,speechPending=null,voiceOnly=false,standardOnly=false,primary=true,backup=false,long=false}={}){
  const dom=new JSDOM('<div id="screen"></div>',{url:'https://nene.test',runScripts:'outside-only'}),w=dom.window;let owner=USER;const calls=[];
  w.setNav=()=>{};w.renderHome=()=>{};w.toast=()=>{};w.neneOpenAuth=()=>{};w.neneRequireAccount=async()=>!!owner;w.neneAuthGetUserId=async()=>owner;w.neneAuthGetAccessToken=async()=>owner?'x.'+Buffer.from(JSON.stringify({sub:owner})).toString('base64url')+'.x':null;w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};w.credits=800;
  if(speechPending)w.localStorage.setItem(`nene_video_talking_speech_pending_v1:${USER}`,JSON.stringify(speechPending));
  if(pending)w.localStorage.setItem(`nene_video_${mode}_pending_v1:${USER}`,JSON.stringify(pending));
- w.fetch=async(url,options={})=>{calls.push({url,options});let data;if(url.endsWith('/api/providers'))data={providers:[{id:'ltx',available:primary},{id:'magic-hour',available:backup}]};else if(url.endsWith('/api/speech/availability'))data={accepting_requests:enabled};else if(url.endsWith('/api/speech/quote'))data={recommended_credits:5};else if(url.endsWith('/api/speech/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.includes('/api/speech/generations/'))data={status:'succeeded',audio:{private:true,source_audio_id:ASSET,duration_seconds:6.4,billable_seconds:7,can_animate:true,url:'https://private.test/voice.wav?temporary-link'}};else if(url.endsWith('/api/generation-availability'))data={accepting_requests:enabled,generate_audio_supported:true,talking_character_supported:true};else if(url.endsWith('/api/pricing/quote'))data={recommended_credits:120};else if(url.endsWith('/api/speech-assets'))data={private:true,source_audio_id:ASSET,duration_seconds:6.4,billable_seconds:7};else if(url.endsWith('/api/image-upload'))data={private:privateImage,source_image_id:ASSET,image_url:'https://public.test/image.png'};else if(url.endsWith('/api/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.endsWith('/media-url'))data={url:'https://private.test/video.mp4?temporary-link'};else data={generation:{status:'succeeded'}};return {ok:true,status:200,json:async()=>data};};
+ w.fetch=async(url,options={})=>{calls.push({url,options});let data;if(url.endsWith('/api/providers'))data={providers:[{id:'ltx',available:primary},{id:'magic-hour',available:backup}]};else if(url.endsWith('/api/speech/availability'))data={accepting_requests:enabled};else if(url.endsWith('/api/speech/quote'))data={recommended_credits:5};else if(url.endsWith('/api/speech/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.includes('/api/speech/generations/'))data={status:'succeeded',audio:{private:true,source_audio_id:ASSET,duration_seconds:6.4,billable_seconds:7,can_animate:true,url:'https://private.test/voice.wav?temporary-link'}};else if(url.endsWith('/api/generation-availability'))data={accepting_requests:enabled,generate_audio_supported:true,talking_character_supported:true,...(long?{video_durations:{'magic-hour':[6,8,10,20,30],ltx:[6,8,10]}}:{})};else if(url.endsWith('/api/pricing/quote'))data={recommended_credits:120};else if(url.endsWith('/api/speech-assets'))data={private:true,source_audio_id:ASSET,duration_seconds:6.4,billable_seconds:7};else if(url.endsWith('/api/image-upload'))data={private:privateImage,source_image_id:ASSET,image_url:'https://public.test/image.png'};else if(url.endsWith('/api/generations')){if(fail)throw Error('Connection lost');data={generation_id:JOB};}else if(url.endsWith('/media-url'))data={url:'https://private.test/video.mp4?temporary-link'};else data={generation:{status:'succeeded'}};return {ok:true,status:200,json:async()=>data};};
  w.NENE_STANDARD_VIDEO_ONLY=standardOnly;
  w.eval(source);await w.neneOpenVideoStudio(mode,{voiceOnly});
  return {dom,w,calls,setOwner:id=>{owner=id;w.dispatchEvent(new w.Event('nene-auth-changed'));}};
@@ -349,4 +349,26 @@ test('AI Voice library falls back to account-scoped legacy local track IDs while
  assert.match(root.textContent,/Showing available tracks saved on this device/);
  assert.doesNotMatch(root.textContent,/OTHER PRIVATE SCRIPT/);
  s.dom.window.close();
+});
+
+for(const seconds of [20,30]) test('Text-to-Video sends exact '+seconds+'-second 480p provider quote and generation',async()=>{
+ const s=await setup({mode:'text',backup:true,primary:false,standardOnly:true,long:true}),d=s.w.document;
+ try{
+  assert.deepEqual([...d.getElementById('neneDuration').options].map(o=>o.value),['6','8','10','20','30']);
+  assert.deepEqual([...d.getElementById('neneResolution').options].map(o=>o.value),['480p']);
+  d.getElementById('choice-duration').click();
+  [...d.querySelectorAll('[role=radio]')].find(b=>b.textContent===seconds+' seconds').click();
+  await review(s);
+  const quote=JSON.parse(s.calls.find(c=>c.url.endsWith('/api/pricing/quote')).options.body);
+  assert.equal(quote.duration,seconds);assert.equal(quote.provider,'magic-hour');assert.equal(submissions(s).length,0);
+  d.getElementById('video-generate').click();await settle();
+  assert.equal(submissions(s).length,1);
+  const body=JSON.parse(submissions(s)[0].options.body);assert.equal(body.duration,seconds);assert.equal(body.credit_limit,'120');
+ }finally{s.dom.window.close();}
+});
+test('Image-to-Video offers the longer engine-supported lengths, without offering HD',async()=>{
+ const s=await setup({mode:'image',backup:true,primary:false,standardOnly:true,long:true});
+ try{assert.deepEqual([...s.w.document.getElementById('neneDuration').options].map(o=>o.value),['6','8','10','20','30']);
+ assert.deepEqual([...s.w.document.getElementById('neneResolution').options].map(o=>o.value),['480p']);assert.equal(submissions(s).length,0);}
+ finally{s.dom.window.close();}
 });

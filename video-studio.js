@@ -92,11 +92,12 @@
       if(!owner){v.owner=null;say(v,'Sign in to review pricing and create a paid video.');return;}
       if(!alive(v))return;v.owner=owner;
       const state=await api(v,'/api/generation-availability');if(!alive(v))return;
+      v.videoDurations=state.video_durations||{};
       v.backupAvailable=false;v.primaryAvailable=true;
       try{const catalog=await api(v,'/api/providers');if(!alive(v))return;if(Array.isArray(catalog.providers)){v.primaryAvailable=!catalog.providers.some(p=>p.id==='ltx'&&p.available===false);v.backupAvailable=catalog.providers.some(p=>p.id==='magic-hour'&&p.available===true);}}catch(_){}
       v.form.elements.provider.options[0].disabled=!v.primaryAvailable;
       v.backupOption.disabled=!v.backupAvailable||v.mode==='talking';
-      v.syncResolution();
+      v.syncResolution();v.updateProvider();
       v.accepting=state.accepting_requests===true;v.audioSupported=state.generate_audio_supported===true&&(v.mode!=='talking'||state.talking_character_supported===true);say(v,v.accepting?'Choose your options, then review the price.':'Video creation is temporarily unavailable. Your work has not been submitted and no credits were charged.');
       v.pending=read(v,'pending',null);
       if(v.pending?.payload && v.pending?.key && v.pending?.draft){
@@ -636,7 +637,16 @@
         v.updateProvider();
       }
     });
-    v.updateProvider=()=>{const ratio=v.form.elements.ratio;const values=mode==='image'&&provider.value==='magic-hour'?['source']:['16:9','9:16','1:1'];const previous=ratio.value;ratio.replaceChildren();for(const value of values){const option=el('option',displayValue('ratio',value));option.value=value;ratio.append(option);}if(values.includes(previous))ratio.value=previous;const button=v.form.querySelector('[data-choice-for="ratio"]');button.textContent=displayValue('ratio',ratio.value);};
+    v.updateProvider=()=>{
+      const duration=v.form.elements.duration;
+      const lengths=v.mode==='talking'?[6,8,10]:(v.videoDurations?.[provider.value]||[6,8,10]).filter(n=>[6,8,10,20,30].includes(n));
+      const chosen=duration.value;
+      if([...duration.options].map(o=>Number(o.value)).join(',')!==lengths.join(',')){
+        duration.replaceChildren(...lengths.map(n=>new Option(String(n),String(n))));
+        if(lengths.includes(Number(chosen)))duration.value=chosen;
+        duration.dispatchEvent(new Event('change'));
+      }
+      const ratio=v.form.elements.ratio;const values=mode==='image'&&provider.value==='magic-hour'?['source']:['16:9','9:16','1:1'];const previous=ratio.value;ratio.replaceChildren();for(const value of values){const option=el('option',displayValue('ratio',value));option.value=value;ratio.append(option);}if(values.includes(previous))ratio.value=previous;const button=v.form.querySelector('[data-choice-for="ratio"]');button.textContent=displayValue('ratio',ratio.value);};
     provider.addEventListener('change',()=>{if(v.pending)return;v.updateProvider();v.quote=null;v.generate.disabled=true;v.generate.textContent='Review price before generating';say(v,'Review the updated price before generating.');});
     const soundBlock=el('div',undefined,'block'),soundLabel=el('label','Sound description (optional)','label'),sound=el('input');sound.name='sound';sound.id='video-sound';sound.className='field';sound.maxLength=500;sound.placeholder='e.g. birdsong, flowing water, soft wind';soundLabel.htmlFor=sound.id;soundBlock.append(soundLabel,sound,el('small','AI sound follows the scene and your description. Specific dialogue, music or voices are not guaranteed.','subtitle'));v.form.append(soundBlock);v.form.elements.audio.addEventListener('change',()=>{sound.disabled=v.form.elements.audio.value==='Silent';});
     if(mode==='talking'){
