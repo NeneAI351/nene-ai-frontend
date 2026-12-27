@@ -27,10 +27,16 @@
     container.replaceChildren();
     const track=node('div',undefined,'studio-track');track.tabIndex=0;track.setAttribute('role','region');
     track.setAttribute('aria-roledescription','carousel');track.setAttribute('aria-label','AI Studio tools. Swipe left or right, or use the page controls.');
+    // Create has no separate Edit shortcut. Keep the editor on its first swipe page.
+    const cards=tools.slice();
+    if(container.hasAttribute('data-create-tools')){
+      const editorIndex=cards.findIndex(tool=>tool[3]==='photo-design');
+      if(editorIndex>3)cards.splice(3,0,cards.splice(editorIndex,1)[0]);
+    }
     const pages=[];
     for(let start=0;start<tools.length;start+=4){
       const page=node('div',undefined,'studio-page');page.setAttribute('role','group');page.setAttribute('aria-label',`Tools ${start+1} to ${Math.min(start+4,tools.length)} of ${tools.length}`);
-      for(const tool of tools.slice(start,start+4))page.append(card(tool));track.append(page);pages.push(page);
+      for(const tool of cards.slice(start,start+4))page.append(card(tool));track.append(page);pages.push(page);
     }
     const controls=node('div',undefined,'studio-controls');
     const previous=node('button','‹','studio-page-button'),next=node('button','›','studio-page-button');
