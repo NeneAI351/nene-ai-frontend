@@ -7,6 +7,57 @@
   let authSubscription = null;
   let currentAuthUser = null;
   const verificationEmailCooldown = new Map();
+  const installedEntry = window.NENE_INSTALLED_ENTRY === true;
+  const recoveryKey = "nene_password_recovery_v1";
+  let authReady = false, authFormBusy = false, recoveryUser = null;
+  function setEntryGate(state) {
+    const root = document.documentElement;
+    if (state) root.dataset.neneAuthGate = state;
+    else root.removeAttribute("data-nene-auth-gate");
+    for (const node of document.querySelectorAll(".app > header, .app > #screen, .app > .bottom")) {
+      if (state) node.setAttribute("inert", "");
+      else node.removeAttribute("inert");
+    }
+    if (state === "welcome" && !navigator.connection?.saveData) {
+      const picture = document.querySelector("#neneWelcomeContent picture");
+      const source = picture?.querySelector("source[data-srcset]");
+      const img = picture?.querySelector("img");
+      if (source && img && !source.srcset) {
+        img.addEventListener("error", () => source.removeAttribute("srcset"), {once:true});
+        source.srcset = source.dataset.srcset;
+      }
+    }
+    const status = document.getElementById("neneEntryStatusText");
+    if (status) status.textContent = state === "recovery" ? "Finish resetting your password to continue." :
+      state === "retry" ? "Could not check your session. Check your connection and try again." : "Opening NENE AI…";
+  }
+  function reconcileEntry() {
+    if (!authReady) return;
+    if (recoveryUser && currentAuthUser?.id === recoveryUser) setEntryGate("recovery");
+    else if (installedEntry && !currentAuthUser) setEntryGate("welcome");
+    else setEntryGate(null);
+  }
+  function rememberRecovery(user) {
+    recoveryUser = user?.id || null;
+    try {
+      if (recoveryUser) sessionStorage.setItem(recoveryKey, recoveryUser);
+      else sessionStorage.removeItem(recoveryKey);
+    } catch (_) {}
+  }
+  function restoreRecovery(user) {
+    try {
+      if (user && sessionStorage.getItem(recoveryKey) === user.id) recoveryUser = user.id;
+      else if (!recoveryUser) sessionStorage.removeItem(recoveryKey);
+    } catch (_) {}
+  }
+  function brandMarkup() {
+    return '<div class="nene-entry-brand"><img src="./brand-mark.svg?v=50" alt=""><div><b>NENE AI</b><small>Create. Imagine. Bring it to life.</small></div></div>' +
+      '<span class="nene-entry-portrait"><img src="./nene-still.webp" alt="Nene, your AI assistant"></span>';
+  }
+  function legalMarkup() {
+    return '<div class="nene-entry-legal"><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of Use</a></div>';
+  }
+
 
   function configured() {
     return typeof config.supabaseUrl === "string" &&
@@ -32,9 +83,32 @@
     });
     if (!authSubscription) {
       const result = client.auth.onAuthStateChange((event, session) => {
-        updateAuthUi(session?.user || null);
-        if (event === "PASSWORD_RECOVERY") {
-          window.setTimeout(() => window.neneOpenAuth("update"), 0);
+        const user = session?.user || null;
+        if (event === "PASSWORD_RECOVERY" && user) {
+          // Only the SDK's verified recovery session starts the reset flow.
+          rememberRecovery(user);
+          setEntryGate("recovery");
+          window.setTimeout(() => {
+            if (recoveryUser === user.id && currentAuthUser?.id === user.id) window.neneOpenAuth("update");
+          }, 0);
+        } else if (event === "SIGNED_OUT" || (recoveryUser && user && recoveryUser !== user.id)) {
+          rememberRecovery(null);
+        }
+        const entryWasOpen = !!document.querySelector(".nene-auth-entry");
+        const changed = currentAuthUser?.id !== user?.id;
+        if (event === "SIGNED_IN" && user) authReady = true;
+        updateAuthUi(user);
+        if (event === "SIGNED_IN" && changed && session && !recoveryUser && window.neneAccountSetup) {
+          window.setTimeout(() => {
+            if (currentAuthUser?.id === user.id && !recoveryUser) void window.neneAccountSetup.sync(session).catch(() => {});
+          }, 0);
+        }
+        if (event === "SIGNED_IN" && user && !recoveryUser && entryWasOpen && !authFormBusy) {
+          // A confirmation link opened in another same-origin browser tab can
+          // finish signing in here without asking for the password a second time.
+          window.setTimeout(() => {
+            if (!authFormBusy && currentAuthUser?.id === user.id && !recoveryUser && document.querySelector(".nene-auth-entry")) closeModal();
+          }, 0);
         }
       });
       authSubscription = result?.data?.subscription || null;
@@ -65,6 +139,7 @@
     }
     const accountName = document.getElementById("neneAuthAccountName");
     if (accountName) accountName.textContent = user?.email || "Not signed in";
+    reconcileEntry();
   }
 
   async function currentUser() {
@@ -72,6 +147,7 @@
     if (!auth) return null;
     const { data, error } = await auth.auth.getSession();
     if (error) throw error;
+    restoreRecovery(data.session?.user || null);
     updateAuthUi(data.session?.user || null);
     if (data.session && window.neneAccountSetup) {
       // Startup can display the signed-in shell while the agreement is checked.
@@ -118,7 +194,8 @@
       if (email) email.textContent = currentAuthUser.email || "NENE AI user";
       return;
     }
-    mode = mode || "signin";
+    mode = ["signin", "signup", "reset", "verify", "update"].includes(mode) ? mode : "signin";
+    if (recoveryUser && currentAuthUser?.id === recoveryUser) mode = "update";
     if (!configured()) {
       showModal(
         '<div class="eyebrow">Secure account</div>' +
@@ -136,7 +213,7 @@
     }
 
     const title = mode === "signup" ? "Create your account" :
-      mode === "reset" ? "Reset your NENE AI password" :
+      mode === "reset" ? "Forgot password?" :
       mode === "update" ? "Choose a new password" :
       mode === "verify" ? "Verify your email address" : "Welcome back";
     const submit = mode === "signup" ? "Create account" :
@@ -144,35 +221,39 @@
       mode === "update" ? "Update password" :
       mode === "verify" ? "Verify email" : "Sign in";
     const emailField = mode === "update" ? "" :
-      '<div class="block"><div class="label" for="neneAuthEmail">Email address</div><input class="field" id="neneAuthEmail" type="email" autocomplete="email" maxlength="254" required></div>';
+      '<div class="block"><label class="label" for="neneAuthEmail">Email address</label><input class="field" id="neneAuthEmail" type="email" autocomplete="email" placeholder="Enter your email address" maxlength="254" required></div>';
     const passwordField = mode === "reset" || mode === "verify" ? "" :
       '<div class="block"><label class="label" for="neneAuthPassword">' +
       (mode === "update" ? "New password" : "Password") +
       '</label><div style="position:relative"><input class="field" id="neneAuthPassword" style="padding-right:54px" type="password" autocomplete="' +
       (mode === "signup" || mode === "update" ? "new-password" : "current-password") +
-      '" minlength="12" required><button type="button" id="neneAuthPasswordToggle" aria-label="Show password" aria-controls="neneAuthPassword" aria-pressed="false" title="Show password" style="position:absolute;right:2px;top:2px;bottom:2px;width:46px;min-height:40px;display:flex;align-items:center;justify-content:center;background:transparent;color:#d7b45d;border:0;border-radius:8px;cursor:pointer"></button></div></div>';
+      '" placeholder="' + (mode === "signin" ? "Enter your password" : "Create a password") + '" minlength="12" required><button type="button" id="neneAuthPasswordToggle" aria-label="Show password" aria-controls="neneAuthPassword" aria-pressed="false" title="Show password" style="position:absolute;right:2px;top:2px;bottom:2px;width:46px;min-height:40px;display:flex;align-items:center;justify-content:center;background:transparent;color:#d7b45d;border:0;border-radius:8px;cursor:pointer"></button></div></div>';
 
+    const subtitle = mode === "signup" ? "Start creating with Nene." :
+      mode === "reset" ? "Enter your registered email address. We’ll send you a link to reset your password." :
+      mode === "update" ? "Choose a strong new password to continue to NENE AI." :
+      mode === "verify" ? "Open the confirmation link in your email to verify and sign in, or enter the code below." :
+      "Sign in to continue creating with Nene.";
     showModal(
-      '<div class="eyebrow">NENE AI account</div>' +
-      '<h2>' + title + '</h2>' +
-      '<p class="subtitle">Use your email to securely access your account across supported devices.</p>' +
-      (mode === "signup" ? '<div class="notice" style="margin:12px 0">A NENE AI account is required to use creation tools and save work. Confirm your email address before signing in.</div>' : '') +
-      '<form id="neneAuthForm" novalidate>' +
-      emailField +
-      passwordField +
+      '<section class="nene-auth-entry" data-mode="' + mode + '">' +
+      (mode === "update" && recoveryUser ? "" : '<button class="nene-entry-back" type="button" aria-label="Back" onclick="neneAuthBack()">‹</button>') +
+      brandMarkup() + '<div class="nene-auth-heading"><h2>' + title + '</h2><p class="subtitle">' + subtitle + '</p></div>' +
+      '<form id="neneAuthForm" novalidate>' + emailField + passwordField +
+      ((mode === "signup" || mode === "update") ? '<p class="subtitle" style="text-align:left;font-size:11px">Use at least 12 characters, including uppercase and lowercase letters, a number and a symbol.</p>' : '') +
+      (mode === "signin" ? '<button type="button" class="nene-auth-link nene-auth-forgot" onclick="neneOpenAuth(\'reset\',document.getElementById(\'neneAuthEmail\').value)">Forgot password?</button>' : '') +
       (mode === "verify" ? '<p class="subtitle">Enter the verification code from your latest NENE AI confirmation email. You can still use the confirmation link. Never share your code.</p><div class="block"><label class="label" for="neneVerificationCode">Verification code</label><input class="field" id="neneVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></div>' : '') +
       (mode === "signup" ? '<label class="notice" style="display:block;margin:12px 0"><input type="checkbox" id="neneSignupAgreement" required> I agree to the <a href="./terms.html" target="_blank" rel="noopener" style="color:#ffe7a1">Terms of Service and Refund Policy</a>. <a href="./privacy.html" target="_blank" rel="noopener" style="color:#ffe7a1">Privacy Policy</a></label><p class="subtitle" style="font-size:12px">Generation requires paid credits. No change-of-mind cash refunds after credits are delivered; required legal/store refunds and failed-generation credit restoration remain.</p>' : '') +
       '<button class="btn gold" id="neneAuthSubmit" type="submit">' + submit + '</button>' +
       (mode === "verify" ? '<button class="btn" id="neneResendVerification" type="button" style="margin-top:8px">Resend confirmation email</button>' : '') +
       '</form>' +
       '<div id="neneAuthMessage" role="status" aria-live="polite" style="font-size:12px;line-height:1.5;margin-top:12px"></div>' +
-      '<div class="list" style="margin-top:12px">' +
-      (mode !== "signin" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'signin\')">I already have an account</button>' : '') +
-      (mode !== "signup" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'signup\')">Create an account</button>' : '') +
-      ((mode === "signin" || mode === "signup") ? '<button class="btn" type="button" id="neneOpenVerification">Verify email with a code</button>' : '') +
-      (mode !== "reset" ? '<button class="btn" type="button" onclick="neneOpenAuth(\'reset\')">Forgot password?</button>' : '') +
-      '<button class="btn" type="button" onclick="closeModal()">Cancel</button>' +
-      '</div>'
+      // The fallback only appears after a real unconfirmed-email response.
+      (mode === "signin" ? '<button class="btn" type="button" id="neneOpenVerification" hidden>Verify email with a code</button>' : '') +
+      (mode === "signin" ? '<div class="nene-auth-switch"><p>Don’t have an account?</p><button class="nene-auth-link" type="button" onclick="neneOpenAuth(\'signup\')">Create Account</button></div>' :
+        mode === "update" && recoveryUser ? "" :
+        '<div class="nene-auth-switch"><button class="nene-auth-link" type="button" onclick="neneOpenAuth(\'signin\')">' +
+          (mode === "signup" ? "Already have an account? Sign In" : "Back to Sign In") + '</button></div>') +
+      legalMarkup() + '</section>'
     );
 
     const passwordInput = document.getElementById("neneAuthPassword");
@@ -282,6 +363,7 @@
         return;
       }
       busy = true;
+      authFormBusy = true;
       submitButton.disabled = true;
       updateResend();
       submitButton.textContent = "Please wait…";
@@ -298,7 +380,7 @@
           });
           if (!result.error && !result.data.session) {
             verificationEmailCooldown.set(email, Date.now() + 60000);
-            if (form.isConnected) window.neneOpenAuth("verify", email, "Check your email for the latest NENE AI confirmation link or code. If your email is already verified, sign in instead.");
+            if (form.isConnected) window.neneOpenAuth("verify", email, "Check your email. Tap the latest NENE AI confirmation link to verify and sign in automatically, or use the eight-digit code below.");
             return;
           }
         } else if (mode === "verify") {
@@ -318,14 +400,32 @@
           result = await auth.auth.signInWithPassword({ email, password });
         }
         if (result.error) throw result.error;
-        updateAuthUi(result.data?.user || result.data?.session?.user || null);
+        // updateUser returns a user, not a session. The SDK retains the
+        // authenticated recovery session; verify it before returning to Home.
+        let session = result.data?.session;
+        if (mode === "update") {
+          const actual = await auth.auth.getSession();
+          if (actual.error || !actual.data?.session?.user ||
+              actual.data.session.user.id !== result.data?.user?.id ||
+              (recoveryUser && actual.data.session.user.id !== recoveryUser)) {
+            throw new Error("Password changed but no authenticated session was established.");
+          }
+          session = actual.data.session;
+          rememberRecovery(null);
+        }
+        if (!session?.user) throw new Error("No authenticated session was established.");
+        updateAuthUi(session.user);
         if (!form.isConnected) return;
-        if (result.data?.session && window.neneAccountSetup) {
-          try { await window.neneAccountSetup.sync(result.data.session); } catch (_) { /* Backend retries later; no repeat acceptance. */ }
+        if (session && window.neneAccountSetup) {
+          try { await window.neneAccountSetup.sync(session); } catch (_) { /* Backend retries later; no repeat acceptance. */ }
         }
         setMessage(mode === "update" ? "Your NENE AI password has been updated." :
           mode === "verify" ? "Your email is verified. You are signed in to NENE AI." : "You are signed in to NENE AI.", false);
-        window.setTimeout(() => closeModal(), 900);
+        window.setTimeout(() => {
+          if (!form.isConnected) return;
+          closeModal();
+          if (mode === "update" || mode === "verify" || mode === "signup") window.renderHome?.();
+        }, 900);
       } catch (error) {
         const raw = String(error?.message || "");
         const rateLimited = error?.status === 429 || error?.code === "over_email_send_rate_limit";
@@ -340,9 +440,13 @@
             : /network|fetch/i.test(raw)
               ? "Could not reach the sign-in service. Check your connection and try again."
               : "We could not complete that request. Check the details and try again.";
-        if (form.isConnected) setMessage(safeMessage, true);
+        if (form.isConnected) {
+          setMessage(safeMessage, true);
+          if (mode === "signin" && (error?.code === "email_not_confirmed" || /email not confirmed/i.test(raw)) && openVerification) openVerification.hidden = false;
+        }
       } finally {
         busy = false;
+        authFormBusy = false;
         if (form.isConnected) {
           submitButton.disabled = false;
           submitButton.textContent = submit;
@@ -350,6 +454,18 @@
         }
       }
     });
+  };
+
+  window.neneAuthBack = function () {
+    if (recoveryUser && currentAuthUser?.id === recoveryUser) {
+      window.neneOpenAuth("update"); return;
+    }
+    const mode = document.querySelector(".nene-auth-entry")?.dataset.mode;
+    if (mode === "reset" || mode === "verify") {
+      window.neneOpenAuth("signin", document.getElementById("neneAuthEmail")?.value || ""); return;
+    }
+    closeModal();
+    reconcileEntry();
   };
 
   window.neneOpenAccountAgreement = async function () {
@@ -371,6 +487,7 @@
       }
       const { error } = await auth.auth.signOut();
       if (error) throw error;
+      rememberRecovery(null);
       updateAuthUi(null);
       closeModal();
       if (typeof toast === "function") toast("You have signed out.");
@@ -400,6 +517,9 @@
       return false;
     }
     updateAuthUi(session?.user || null);
+    if (recoveryUser && session?.user?.id === recoveryUser) {
+      window.neneOpenAuth("update"); return false;
+    }
     if (session?.user) {
       if (!window.neneAccountSetup) {
         toast('Account setup is still loading. Please reopen the tool.');
@@ -449,10 +569,16 @@
 
   document.addEventListener("DOMContentLoaded", async function () {
     try {
-      if (configured()) await currentUser();
-      else updateAuthUi(null);
+      if (!configured()) throw new Error("Account service unavailable");
+      const user = await currentUser();
+      authReady = true;
+      reconcileEntry();
+      if (recoveryUser && user?.id === recoveryUser && !document.querySelector('.nene-auth-entry[data-mode="update"]')) window.neneOpenAuth("update");
     } catch (_error) {
-      updateAuthUi(null);
+      // A failed session lookup is not a sign-out. Keep stored sessions and
+      // show retry only on installed entry; never force web visitors to login.
+      if (currentAuthUser) { authReady = true; reconcileEntry(); }
+      else if (installedEntry) setEntryGate("retry");
     }
     const screen = document.getElementById("screen");
     if (screen && window.MutationObserver) {
