@@ -1,0 +1,19 @@
+/* Feedback and owner dashboard only. Existing profile and creator styles remain unchanged. */
+#modal:has(.nene-feedback-view){padding:0;align-items:stretch;background:#070707}
+#modalbox:has(.nene-feedback-view){width:min(100%,520px);max-height:100%;border:0;border-radius:0;padding:0;margin:auto;background:radial-gradient(ellipse at 50% 30%,#2b200f,#100e0b 45%,#070707 85%);box-shadow:none}
+.nene-feedback-view{min-height:100dvh;padding:max(20px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));color:#fff8e8}
+.nene-feedback-header{display:flex;align-items:center;gap:8px;margin-bottom:16px}.nene-feedback-header h2{margin:0;font:700 clamp(23px,6vw,30px)/1.15 Georgia,serif;color:#ffe7a1}
+.nene-feedback-back,.nene-feedback-link,.nene-feedback-star{background:none;border:0;color:#f4c95d;cursor:pointer}.nene-feedback-back{font-size:28px;min-width:36px;min-height:44px}
+.nene-feedback-avatar{display:block;width:88px;height:88px;border:2px solid #e8b94e;border-radius:50%;object-fit:cover;margin:6px auto 14px;box-shadow:0 0 22px #ac7d273d}
+.nene-feedback-subtitle{text-align:center;color:#c1b9a9;font-size:14px}
+.nene-feedback-view h2{font-family:Georgia,serif;color:#ffe7a1}.nene-feedback-view p,.nene-feedback-view small{overflow-wrap:anywhere;line-height:1.45}
+.nene-feedback-field{display:block;color:#e6d9c0;font-size:13px;font-weight:650;margin:13px 0}.nene-feedback-field :is(input,select,textarea){margin-top:8px;min-height:48px}
+.nene-feedback-view textarea{min-height:112px}.nene-feedback-view input[type=file]{font-size:12px}
+.nene-feedback-stars{display:flex;justify-content:space-between;gap:4px;margin:2px 0 14px}.nene-feedback-star{font-size:32px;min-width:44px;min-height:44px;padding:0}
+.nene-feedback-view .btn{margin:6px 0;min-height:48px}.nene-feedback-view .btn.gold{background:linear-gradient(130deg,#c18b30,#f9da8b);color:#181105;border-color:#f6d68b;font-weight:750}
+.nene-feedback-owner-row{color:#ffe7a1!important;background:#20180b!important}.nene-feedback-owner-row .nene-feedback-lockmark{margin:0!important;width:40px;text-align:center;color:#f4c95d!important;font-size:22px!important}.nene-feedback-owner-row small{font-size:10px;color:#d7bc77;font-weight:650;margin-left:auto}.nene-feedback-owner-row>span:last-child{margin-left:2px}
+.nene-feedback-lock{border:1px solid #85612b;border-radius:12px;padding:10px;color:#ffe7a1;background:#20180b;font-size:12px;font-weight:700}
+.nene-feedback-qr{display:block;width:min(75%,220px);background:white;padding:10px;border-radius:10px;margin:12px auto}.nene-feedback-secret{display:block;overflow-wrap:anywhere;padding:14px;border:1px solid #6c5429;border-radius:8px;color:#ffe7a1;text-align:center;user-select:all}
+.nene-feedback-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.nene-feedback-stat{border:1px solid #5c492a;background:#16120c;border-radius:14px;padding:12px;color:#f4c95d}.nene-feedback-stat strong{display:block;font:700 26px Georgia,serif}.nene-feedback-stat small{font-size:11px;color:#b9b0a1}
+.nene-feedback-filters{display:grid;grid-template-columns:1fr 1fr;gap:6px}.nene-feedback-filters input,.nene-feedback-filters button{grid-column:1/-1}.nene-feedback-list{display:grid;gap:10px;margin:12px 0}
+.nene-feedback-report{padding:14px;border:1px solid #5c492a;border-radius:14px;background:#17130d;overflow-wrap:anywhere}.nene-feedback-report small{display:block;color:#d7bc77}.nene-feedback-report p{margin:8px 0;white-space:pre-wrap}.nene-feedback-link{display:block;min-height:44px;font-weight:750;padding:0}.nene-feedback-message{white-space:pre-wrap;overflow-wrap:anywhere;background:#13110d;border:1px solid #4e3b1d;padding:14px;border-radius:12px}.nene-feedback-image{display:block;width:100%;max-height:60vh;object-fit:contain;background:#101010;border-radius:12px;margin:12px auto}

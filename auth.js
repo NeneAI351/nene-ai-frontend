@@ -172,6 +172,27 @@
     return data.session?.access_token || null;
   };
 
+  // Narrow authenticator actions used only by the private feedback dashboard.
+  // The backend independently checks the actual owner, pinned factor and AAL2.
+  window.neneSupportMfaEnroll = async function (expectedOwner) {
+    const auth = initClient();
+    if (!auth?.auth?.mfa) throw Error("Authenticator setup is unavailable.");
+    const current = await auth.auth.getSession();
+    if (current.error || current.data?.session?.user?.id !== expectedOwner) throw Error("Account changed. Reopen the dashboard.");
+    const result = await auth.auth.mfa.enroll({factorType:"totp",friendlyName:"NENE AI Admin "+crypto.randomUUID().slice(0,8),issuer:"NENE AI"});
+    if (result.error || !result.data) throw Error("Could not set up the authenticator. Try again.");
+    return result.data;
+  };
+  window.neneSupportMfaVerify = async function (expectedOwner, factorId, code) {
+    const auth = initClient();
+    if (!auth?.auth?.mfa || !/^[0-9a-f-]{36}$/i.test(factorId) || !/^\d{6}$/.test(code)) throw Error("Invalid authenticator request.");
+    const current = await auth.auth.getSession();
+    if (current.error || current.data?.session?.user?.id !== expectedOwner) throw Error("Account changed. Reopen the dashboard.");
+    const result = await auth.auth.mfa.challengeAndVerify({factorId,code});
+    if (result.error || !result.data) throw Error("Authenticator code was not accepted. Check the latest code and try again.");
+    return true;
+  };
+
   // Account erasure must not require accepting terms or opening a creative tool.
   window.neneAuthGetAccountToken = async function(){const auth=initClient();if(!auth)return null;const {data,error}=await auth.auth.getSession();if(error)throw error;return data.session?.access_token||null;};
   window.nenePrivacyLocalSignOut = async function(){const auth=initClient();if(auth){try{await auth.auth.signOut({scope:'local'});}finally{updateAuthUi(null);}}};

@@ -75,7 +75,7 @@
   ['Personal information',[['Edit name & photo','name'],['Languages & localization','languages','English'],['Downloads','export','My Creations'],['Brand Kit','brand'],['Create','create']]],
   ['Account & security',[['Manage account','signin'],['Account recovery','reset'],['Security options','account'],['Privacy Center','privacy'],['Delete account & data','deleteAccount']]],
   ['Notifications',null,'notifications'],
-  ['Help & support',[['Your reports','reports'],['Rate NENE AI','rating'],['Report a problem','problem'],['Suggest a feature','suggestion'],['Failed generation & credit recovery','recovery'],['Usage & fair use','usage'],['Report abuse','abuse']]],
+  ['Help & support',[['Send feedback','feedback'],['Your reports','reports'],['Rate NENE AI','rating'],['Report a problem','problem'],['Suggest a feature','suggestion'],['Failed generation & credit recovery','recovery'],['Report a credit issue','feedback-credit'],['Usage & fair use','usage'],['Report abuse','abuse']]],
   ['Privacy policy',null,'policy'],
   ['Terms & conditions',[['Terms of Service','terms'],['Paid credits & refund policy','credits'],['Safety & content controls','safety'],['AI content disclosure','disclosure'],['Rights & commercial use','rights']]]
  ];
@@ -187,6 +187,7 @@
   page.querySelector('[data-profile-action=signout]').disabled=!id;
   page.querySelector('.leave-profile').hidden=!id;
   if(!id){const edit=page.querySelector('.edit-name');edit.textContent='Sign in';edit.onclick=()=>act('signin');status.textContent='Sign in to create';balance.textContent='Video credits: unavailable';return;}
+  void window.neneFeedback?.mountOwnerEntry(page,id);
   const controllerStats=new AbortController();
   const statsTimeout=setTimeout(()=>controllerStats.abort(),18000);
   counts(page,id,current,controllerStats.signal).finally(()=>clearTimeout(statsTimeout));
@@ -258,6 +259,9 @@
   }bind(document);
  }
  async function act(action){
+  if(action==='feedback'){await window.neneFeedback?.open();return;}
+  if(action==='feedback-credit'){await window.neneFeedback?.open('credit_recovery');return;}
+  if(action==='feedback-usage'){await window.neneFeedback?.open('usage');return;}
   if(action==='settings'){const heading=document.getElementById('profile-settings-heading');heading.focus();heading.scrollIntoView({block:'start'});return;}
   if(action==='videos'||action==='photos'){window.renderCreations(action);return;}
   if(action==='history')return historyView();
@@ -273,7 +277,7 @@
   if(action==='deleteAccount'){window.location.href='./delete-account.html';return;}
   if(action==='privacyHelp'){window.location.href='./privacy-help.html';return;}
   if(action==='policy'){window.location.href='./privacy.html';return;}
-  if(action==='reports'){if(!await authenticated())return;const expectedOwner=owner;let state=read();try{const data=await api('reports',{},expectedOwner);const remote=data.reports||[];state.reports=[...remote,...(state.reports||[]).filter(item=>!remote.some(r=>r.request_id===item.request_id))].slice(0,50);saveLocal(state);}catch(error){toast(error.message+' Showing browser drafts.');}if(owner!==expectedOwner)return;showModal('<h2>Your reports</h2><p class=subtitle>Email notifications are not enabled. Received means stored, not reviewed.</p><div class=list>'+((state.reports||[]).map(r=>'<div class=notice><b>'+esc(r.kind)+' · '+esc(r.status||'draft')+'</b><br>'+esc(r.message||r.text)+'<br><small>'+esc(r.id||r.request_id||'Local draft')+'</small></div>').join('')||'<p>No reports yet.</p>')+'</div>'+button('Retry pending reports','retryReports')+button('Download saved reports','downloadReports')+button('Close','close'));bind(document);return;}
+  if(action==='reports'){if(!await authenticated())return;const expectedOwner=owner;let state=read();try{const data=await api('reports',{},expectedOwner);const remote=data.reports||[];state.reports=[...remote,...(state.reports||[]).filter(item=>!remote.some(r=>r.request_id===item.request_id))].slice(0,50);saveLocal(state);}catch(error){toast(error.message+' Showing browser drafts.');}if(owner!==expectedOwner)return;showModal('<h2>Your reports</h2><p class=subtitle>Email notifications are not enabled. Received means stored, not reviewed.</p><div class=list>'+((state.reports||[]).map(r=>'<div class=notice><b>'+esc(({general:'General feedback',rating:'Rating',problem:'Problem',suggestion:'Suggestion',credit_recovery:'Credit recovery',usage:'Usage & fair use',abuse:'Abuse'})[r.category||r.kind]||r.kind)+' · '+esc(r.status||'draft')+'</b><br>'+esc(r.message||r.text)+'<br><small>'+esc(r.id||r.request_id||'Local draft')+'</small>'+(r.has_screenshot&&r.id?'<button class="btn" type="button" data-feedback-own-screenshot="'+esc(r.id)+'">View screenshot</button>':'')+'</div>').join('')||'<p>No reports yet.</p>')+'</div>'+button('Retry pending reports','retryReports')+button('Download saved reports','downloadReports')+button('Close','close'));bind(document);document.querySelectorAll('[data-feedback-own-screenshot]').forEach(b=>b.onclick=()=>window.neneFeedback?.ownScreenshot(b.dataset.feedbackOwnScreenshot));return;}
   if(action==='retryReports'){if(!await authenticated())return;const expectedOwner=owner;try{for(const report of (read().reports||[]).filter(r=>r.status==='pending'&&r.request_id))await sendReport(report,expectedOwner);toast('Pending reports checked.');await act('reports');}catch(error){toast(error.message+' Pending reports are preserved.');}return;}
   if(['rating','problem','suggestion','abuse','brand'].includes(action)){await form(action);return;}
   if(action==='account'){modal('Account & Security','Manage sign-in, password recovery and your account data. Never share your password or reset link with anyone.',button('Your account / Sign in','signin')+button('Account recovery','reset')+button('Edit profile','name')+button('Privacy Center','privacy')+button('Delete account & data','deleteAccount'));return;}
@@ -296,8 +300,9 @@
    teams:['Teams & Collaboration','Team invitations and shared editing are not connected. Your account does not grant anyone else access. Never share your password to collaborate.'],
    usage:['Usage & Fair Use','Generation requires paid credits and a server-approved price. Requests may be rate limited or queued. Retrying a request does not create a new paid job when the original request is still being resolved. See Generation Center before submitting again.']
   };
-  if(info[action])modal(...info[action],action==='safety'?button('Prepare an abuse report','abuse'):action==='rights'?button('Read terms','terms'):'');
+  if(info[action])modal(...info[action],action==='safety'?button('Prepare an abuse report','abuse'):action==='rights'?button('Read terms','terms'):action==='usage'?button('Report a fair-use issue','feedback-usage'):'');
  }
+ window.neneOpenProfileReports=()=>act('reports');
  // Replace prototype feature routes before the authentication allowlist is installed.
  const original=window.openFeature;
  window.openFeature=function(type){if(['brand','privacy','safety','account'].includes(type))return act(type);return original.apply(this,arguments);};
