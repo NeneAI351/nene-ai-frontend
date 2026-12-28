@@ -3,13 +3,13 @@ const source=fs.readFileSync(__dirname+'/../auth.js','utf8');
 const email='tester@example.invalid',password='SecurePass!123',token='01728394',user={id:'account',email},session={user,access_token:'test-session'};
 const tick=()=>new Promise(r=>setImmediate(r));
 function setup(options={}) {
- const dom=new JSDOM('<div class="app"><header><button id="neneAuthHeaderButton"></button></header><div id="screen"></div><div class="bottom"></div><div id="neneWelcomeGate"><p id="neneEntryStatusText"></p></div><div id="modal"></div></div>',{url:'https://nene.test',runScripts:'outside-only'}),w=dom.window,d=w.document;
+ const dom=new JSDOM('<div class="app"><header><button id="neneAuthHeaderButton"></button></header><div id="screen"></div><div class="bottom"></div><div id="neneWelcomeGate"><p id="neneEntryStatusText"></p></div><div id="modal"></div></div>',{url:options.pageUrl||'https://nene.test',runScripts:'outside-only'}),w=dom.window,d=w.document;
  const calls=[],synced=[];let authEvent,homeCount=0;
  const state={session:options.initialSession||null,sessionError:options.sessionError||null,verifyError:null,resendError:null,signupError:null,signinError:null,updateError:null};
  w.NENE_INSTALLED_ENTRY=!!options.installed;
  if(options.installed)d.documentElement.dataset.neneAuthGate='checking';
  w.renderHome=()=>{homeCount++};
- w.NENE_AUTH_CONFIG={supabaseUrl:'https://auth.test',supabaseAnonKey:'fake-public-key',redirectTo:'https://nene.test/'};
+ w.NENE_AUTH_CONFIG={supabaseUrl:'https://auth.test',supabaseAnonKey:'fake-public-key',redirectTo:options.redirectTo||'https://nene.test/'};
  w.neneAccountSetup={version:'test-version',sync:async s=>{synced.push(s)},require:async()=>true};
  w.showModal=html=>{d.querySelector('#modal').innerHTML=html};
  w.closeModal=()=>{d.querySelector('#modal').innerHTML=''};
@@ -137,4 +137,21 @@ test('signup keeps required consent and linked paid-credit and refund terms with
   assert.match(policy,/require purchased credits/); assert.match(policy,/change-of-mind cash refunds are not offered/);
   assert.match(policy,/reserved credits are restored/);
  }finally{t.close()}
+});
+
+test('production password recovery uses the pre-approved explicit index path, not the installed app link',async()=>{
+ const t=setup({installed:true,pageUrl:'https://neneai.app/',redirectTo:'https://neneai.app/'});
+ try{
+  await tick();t.w.neneOpenAuth('reset');t.set('neneAuthEmail',email);await t.submit();
+  assert.equal(t.calls[0][0],'reset');assert.equal(t.calls[0][2].redirectTo,'https://neneai.app/index.html');
+  assert.equal(t.state.session,null);assert.equal(t.d.documentElement.dataset.neneAuthGate,'welcome');
+  t.w.neneOpenAuth('signup');t.set('neneAuthEmail',email);t.set('neneAuthPassword',password);
+  t.d.getElementById('neneSignupAgreement').checked=true;await t.submit();
+  assert.equal(t.calls[1][1].options.emailRedirectTo,'https://neneai.app/');
+ }finally{t.close()}
+});
+test('non-production recovery retains its configured redirect',async()=>{
+ const t=setup({pageUrl:'https://nene.test/',redirectTo:'https://nene.test/recovery'});
+ try{await tick();t.w.neneOpenAuth('reset');t.set('neneAuthEmail',email);await t.submit();assert.equal(t.calls[0][2].redirectTo,'https://nene.test/recovery');}
+ finally{t.close()}
 });

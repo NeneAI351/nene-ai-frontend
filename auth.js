@@ -408,8 +408,16 @@
           result = await auth.auth.verifyOtp({ email, token: code, type: "email" });
           if (!result.error && (!result.data?.session || !result.data?.user)) throw new Error("Verification did not establish a session.");
         } else if (mode === "reset") {
+          // The installed Android app claims only the "/" app link. A recovery
+          // redirect to that route can reopen its welcome screen and lose the
+          // verified URL fragment. The already allowlisted explicit index path
+          // stays in the browser until Supabase confirms PASSWORD_RECOVERY.
+          // Never change signup confirmation or normal sign-in destinations.
+          const recoveryRedirect = window.location.origin === "https://neneai.app"
+            ? "https://neneai.app/index.html"
+            : config.redirectTo || window.location.origin;
           result = await auth.auth.resetPasswordForEmail(email, {
-            redirectTo: config.redirectTo || window.location.origin
+            redirectTo: recoveryRedirect
           });
           if (!result.error) {
             setMessage("If an account exists for that email, a NENE AI password-reset message will be sent. Never share the reset link.", false);
