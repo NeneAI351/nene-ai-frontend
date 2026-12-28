@@ -3,7 +3,7 @@ const source=fs.readFileSync(__dirname+'/../feedback.js','utf8');
 const tick=()=>new Promise(r=>setImmediate(r));const settle=async()=>{for(let i=0;i<7;i++)await tick()};
 const OWNER='owner',USER='user',RID='11111111-1111-4111-8111-111111111111';
 function setup(){
- const dom=new JSDOM('<main id="profile"><div class="profile-groups"><details class="profile-group"><summary>Help &amp; support</summary></details></div></main><div id="modal" class="modal"><div id="modalbox"></div></div>',{url:'https://nene.test',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document,calls=[];
+ const dom=new JSDOM('<main id="profile"><div class="profile-groups"><details id="personal" class="profile-group"><summary>Personal information</summary><div class="profile-group-content"></div></details><details class="profile-group"><summary>Help &amp; support</summary><div class="profile-group-content"></div></details></div></main><div id="modal" class="modal"><div id="modalbox"></div></div>',{url:'https://nene.test',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document,calls=[];
  const state={user:USER,access:{owner:false},fail:false,adminRequests:0};
  w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};
  w.neneAuthGetUserId=async()=>state.user;w.neneAuthGetAccountToken=async()=>'token-for-'+state.user;w.neneRequireAccount=async()=>true;
@@ -43,7 +43,7 @@ test('ordinary profile never shows private dashboard and submits private feedbac
 test('owner entry relies on server; locked admin never loads reports before verification',async()=>{
  const t=setup();try{
   t.state.user=OWNER;t.state.access={owner:true,setup:'ready',factor_id:RID,unlocked:false};
-  await t.mount();assert.ok(t.d.querySelector('[data-feedback-admin]'));
+  await t.mount();assert.ok(t.d.querySelector('#personal .profile-group-content [data-feedback-admin]'));
   t.d.querySelector('[data-feedback-admin]').click();await settle();
   assert.equal(t.state.adminRequests,0);
   t.w.neneSupportMfaVerify=async (owner,id,code)=>{assert.equal(owner,OWNER);assert.equal(id,RID);assert.equal(code,'123456');t.state.access={owner:true,setup:'ready',factor_id:RID,unlocked:true,remaining_seconds:60}};

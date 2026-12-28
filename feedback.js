@@ -238,11 +238,13 @@
   try{
    const a=await access(owner);
    if(!a.owner||!page.isConnected||await currentOwner()!==owner||page.querySelector("[data-feedback-admin]"))return;
-   const row=button("Admin Dashboard",adminOpen,"direct-setting nene-feedback-owner-row");row.dataset.feedbackAdmin="true";
-   const prefix=el("span","◆","nene-feedback-lockmark");prefix.setAttribute("aria-hidden","true");
-   row.prepend(prefix);row.append(el("small","Owner only"),el("span","›"));
-   const group=[...page.querySelectorAll(".profile-group")].find(g=>g.querySelector("summary")?.textContent.includes("Help & support"));
-   if(group)group.before(row);else page.querySelector(".profile-groups")?.append(row);
+   const group=[...page.querySelectorAll(".profile-group")].find(g=>g.querySelector("summary")?.textContent.includes("Personal information"));
+   const content=group?.querySelector(".profile-group-content");
+   if(!content)return;
+   const row=button("",adminOpen,"profile-setting-row nene-feedback-owner-row");row.dataset.feedbackAdmin="true";
+   const label=el("span");label.append(el("span","Admin Dashboard","profile-row-label"),el("small","Owner only","profile-row-note"));
+   const chevron=el("span","›","profile-chevron");chevron.setAttribute("aria-hidden","true");
+   row.append(label,chevron);content.prepend(row);
   }catch(_){/* Never display admin entry if server access could not be verified. */}
  }
  window.addEventListener("nene-auth-changed",()=>{if(active)close()});
