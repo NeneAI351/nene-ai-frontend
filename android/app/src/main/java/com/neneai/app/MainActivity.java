@@ -1,6 +1,7 @@
 package com.neneai.app;
 
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.content.*;
 import android.graphics.Color;
 import android.net.Uri;
@@ -55,6 +56,9 @@ public final class MainActivity extends ComponentActivity {
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Supply an explicit bitmap for the recent-apps card as well as the launcher.
+        setTaskDescription(new ActivityManager.TaskDescription(
+                getString(R.string.app_name), R.drawable.nene_recents_icon, Color.rgb(7, 7, 7)));
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
