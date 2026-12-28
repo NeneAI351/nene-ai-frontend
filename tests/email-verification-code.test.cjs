@@ -124,3 +124,17 @@ test('installed entry detection leaves normal browser public and recognizes TWA 
   assert.equal(w.NENE_INSTALLED_ENTRY,mode!=='browser');assert.equal(w.document.documentElement.dataset.neneAuthGate,mode==='browser'?undefined:'checking');dom.window.close();
  }
 });
+
+test('signup keeps required consent and linked paid-credit and refund terms without repeating the policy on the form',()=>{
+ const t=setup();try{
+  t.w.neneOpenAuth('signup');
+  const entry=t.d.querySelector('.nene-auth-entry');
+  assert.doesNotMatch(entry.textContent,/Generation requires paid credits|change-of-mind cash refunds/);
+  assert.equal(entry.querySelector('#neneSignupAgreement').required,true);
+  assert.equal(entry.querySelector('#neneSignupAgreement').checked,false);
+  assert.ok(entry.querySelector('a[href="./terms.html"]'));
+  const policy=fs.readFileSync(__dirname+'/../terms.html','utf8');
+  assert.match(policy,/require purchased credits/); assert.match(policy,/change-of-mind cash refunds are not offered/);
+  assert.match(policy,/reserved credits are restored/);
+ }finally{t.close()}
+});
