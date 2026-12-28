@@ -16,7 +16,7 @@ test('service worker ignores API, cross-origin and non-GET requests',()=>{
  const call=worker();for(const req of [{method:'POST',url:'https://app.test/'},{method:'GET',url:'https://backend.test/api/wallet'},{method:'GET',url:'https://app.test/api/wallet'}])assert.equal(call(req),undefined);
 });
 test('installed versioned scripts and local authentication SDK load without network round trips',async()=>{
- const urls=['https://app.test/auth.js?v=59','https://app.test/vendor/supabase-js-2.117.3.js?v=1','https://app.test/lagos.webp'];
+ const urls=['https://app.test/auth.js?v=60','https://app.test/vendor/supabase-js-2.117.3.js?v=1','https://app.test/lagos.webp'];
  let networkCalls=0;const call=worker(Object.fromEntries(urls.map(u=>[u,new Response('cached '+u)])),async()=>{networkCalls++;throw Error('network');});
  for(const url of urls)assert.equal(await (await call({method:'GET',url,mode:'cors'})).text(),'cached '+url);
  assert.equal(networkCalls,0);
@@ -29,12 +29,12 @@ test('a slow shell returns the complete cached app within the short deadline wit
  });
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate'});
  assert.match(await response.text(),/installed/);
- finished(new Response('<html>sw.js?v=72 updated</html>'));
+ finished(new Response('<html>sw.js?v=73 updated</html>'));
  await new Promise(r=>setTimeout(r,10));
  assert.ok(call.written.some(w=>w.body.includes('updated')));
 });
 test('fresh HTML remains network-first and newer incomplete shell is not written into the old cache',async()=>{
- const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=73 newer</html>'));
+ const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=74 newer</html>'));
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate'});
  assert.match(await response.text(),/newer/);assert.equal(call.written.length,0);
 });
