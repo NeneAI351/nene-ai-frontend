@@ -47,3 +47,14 @@ test('unconfirmed deletion availability fails closed without claiming deletion',
  assert.match(s.w.document.getElementById('delete-account-summary').textContent,/could not verify/);
  assert.equal(s.calls.length,0);s.dom.window.close();
 });
+test('stale authentication opens a fresh sign-in but never retries deletion automatically',async()=>{
+ const s=await setup(),d=s.w.document,opened=[];
+ s.w.neneOpenAuth=(...args)=>opened.push(args);
+ s.w.fetch=async(url,options)=>{if(url.endsWith('/availability'))return {ok:true,json:async()=>({account_deletion_available:true})};s.calls.push({url,options});return {ok:false,status:403,json:async()=>({detail:'For your security, sign in again before deleting your account or downloading your records. Then retry.'})};};
+ d.getElementById('delete-confirm').checked=true;
+ d.getElementById('delete-form').dispatchEvent(new s.w.Event('submit',{cancelable:true}));await settle();
+ assert.equal(s.calls.length,1);assert.equal(opened.length,1);assert.equal(opened[0][0],'signin');assert.equal(s.getSignouts(),0);
+ s.setOwner(OTHER);s.w.dispatchEvent(new s.w.CustomEvent('nene-auth-changed'));await settle();
+ assert.equal(d.getElementById('delete-confirm').checked,false);assert.equal(s.calls.length,1);
+ s.dom.window.close();
+});
