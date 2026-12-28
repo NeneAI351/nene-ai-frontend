@@ -29,12 +29,12 @@ test('a slow shell returns the complete cached app within the short deadline wit
  });
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate'});
  assert.match(await response.text(),/installed/);
- finished(new Response('<html>sw.js?v=74 updated</html>'));
+ finished(new Response('<html>sw.js?v=75 updated</html>'));
  await new Promise(r=>setTimeout(r,10));
  assert.ok(call.written.some(w=>w.body.includes('updated')));
 });
 test('fresh HTML remains network-first and newer incomplete shell is not written into the old cache',async()=>{
- const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=75 newer</html>'));
+ const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=76 newer</html>'));
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate'});
  assert.match(await response.text(),/newer/);assert.equal(call.written.length,0);
 });

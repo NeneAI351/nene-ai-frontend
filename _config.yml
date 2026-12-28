@@ -1,2 +1,26 @@
 include:
   - .well-known
+
+exclude:
+  - "index-1.html......."
+  - "index.html."
+  - "index.html.."
+  - "index.html....,"
+  - "index.html....."
+  - "index.html......."
+  - "index.html.........."
+  - "index.htmlastest"
+  - "index.htmlbst"
+  - "index.htmlets"
+  - "index.htmll"
+  - "index.htmlm"
+  - "index.htmlm."
+  - "index.htmlmm"
+  - "index.htmlnxt"
+  - "index.htmlv"
+  - "production-account-check.html"
+  - "payment-test.html"
+  - "payment-live-check.html"
+  - "staging-auth-config.js"
+  - "production-account-check.js"
+  - "payment-test.js"

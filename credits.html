@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-QXQoHDc+wxnNmMwairZTyhkrfjG+5Z/7mfHPL8ZPCSI='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>NENE AI · Buy credits</title>
 <style>
@@ -27,7 +29,7 @@
 </section></main>
 <dialog id="accountDialog" aria-label="NENE AI account"><div id="accountContent"></div></dialog>
 <script>function showModal(html){document.getElementById('accountContent').innerHTML=html;const d=document.getElementById('accountDialog');if(!d.open)d.showModal()}function closeModal(){document.getElementById('accountDialog').close()}function toast(message){document.getElementById('testStatus').textContent=message}</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3"></script>
+<script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=52"></script>
 <script src="./payment-live-check.js?v=56"></script>
 </body></html>

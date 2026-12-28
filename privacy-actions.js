@@ -4,13 +4,19 @@
  const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  const el=id=>document.getElementById(id);
  const message=text=>{if(el('privacy-status'))el('privacy-status').textContent=text;};
- let busy=false,timer=null;
+ let busy=false,timer=null,lastDeleteOwner=null;
  async function api(path,options={},owner=null){
   const base=new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl||'');if(base.protocol!=='https:')throw Error('The secure account service is unavailable.');
   const headers={'Content-Type':'application/json'};
   if(owner){const token=await window.neneAuthGetAccountToken?.();let subject;try{subject=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;}catch(_){}if(!token||subject!==owner||owner!==await window.neneAuthGetUserId?.())throw Error('Account changed. Sign in to the account you want to delete.');headers.Authorization='Bearer '+token;}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
-  try{const response=await fetch(base.href.replace(/\/$/,'')+'/api/privacy'+path,{...options,headers,cache:'no-store',signal:controller.signal});const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'The privacy request could not be confirmed.');return data;}
+  try{const response=await fetch(base.href.replace(/\/$/,'')+'/api/privacy'+path,{...options,headers,cache:'no-store',signal:controller.signal});const data=await response.json().catch(()=>({}));if(!response.ok){
+   const detail=typeof data.detail==='string'?data.detail:'The privacy request could not be confirmed.';
+   if(owner && response.status===403 && detail.startsWith('For your security, sign in again') && owner===await window.neneAuthGetUserId?.()){
+    window.neneOpenAuth?.('signin','',detail);
+   }
+   throw Error(detail);
+  }return data;}
   catch(e){if(e.name==='AbortError')throw Error('The request timed out. Retry this same request to check whether it was received.');throw e;}
   finally{clearTimeout(timeout);}
  }
@@ -43,13 +49,15 @@
   button.disabled=true;
   try{
    const owner=await window.neneAuthGetUserId?.();
+   if(lastDeleteOwner && lastDeleteOwner!==owner && el('delete-confirm'))el('delete-confirm').checked=false;
+   lastDeleteOwner=owner;
    if(!owner){if(summary)summary.textContent='Sign in to the NENE AI account you want to delete. You do not need to reinstall the app or accept new terms.';return;}
    if(summary)summary.textContent='Checking whether secure account deletion is available…';
    const availability=await api('/availability');
    if(owner!==await window.neneAuthGetUserId?.()||busy)return;
    const available=availability.account_deletion_available===true;
    button.disabled=!available;
-   if(summary)summary.textContent=available?'Signed in. The request will delete only this signed-in NENE AI account.':'Automatic account deletion is temporarily unavailable. Use Privacy help above to request deletion assistance. Your account has not been changed.';
+   if(summary)summary.textContent=available?'Signed in. The request will delete only this signed-in NENE AI account. For security you may need to sign in again.':'Automatic account deletion is temporarily unavailable. Use Privacy help above to request deletion assistance. Your account has not been changed.';
   }catch(_){if(summary)summary.textContent='We could not verify account deletion availability. Reload to retry, or use Privacy help above. Your account has not been changed.';}
  }
  async function removeAccount(event){
