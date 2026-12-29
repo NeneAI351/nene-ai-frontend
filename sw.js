@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v149';
-const SHELL_MARKER = 'sw.js?v=79';
+const CACHE = 'nene-ai-shell-v150';
+const SHELL_MARKER = 'sw.js?v=80';
 
 const SHELL = [
   './',
@@ -20,7 +20,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=1', './creation-assistant.js?v=1', './nene-still.webp', './nene-wink.webp',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=62', './feedback.js?v=2', './feedback.css?v=1',
+  './auth.js?v=63', './feedback.js?v=2', './feedback.css?v=1',
   './characters.js?v=52',
   './script-writer.js?v=51',
   './video-editor.js?v=61',
@@ -94,7 +94,8 @@ self.addEventListener('fetch', event => {
 
   const isShell = request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
   const scope=self.registration?.scope||self.location.origin+'/';
-  const appShell=url.pathname===new URL(scope).pathname||url.pathname===new URL('./index.html',scope).pathname;
+  const ordinaryHome=url.pathname===new URL(scope).pathname;
+  const appShell=ordinaryHome||url.pathname===new URL('./index.html',scope).pathname;
   const staticAsset=!isShell&&SHELL.some(path=>!path.endsWith('.html')&&!path.endsWith('.webmanifest')&&new URL(path,scope).href===url.href);
   const offline=()=>new Response('This app file is unavailable offline. Reconnect and refresh NENE AI.',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});
   async function cachedCopy(){
@@ -130,11 +131,12 @@ self.addEventListener('fetch', event => {
     // waiting on the website connection. Fetch only for background updates;
     // auth, wallet, payment and other API requests are never cached here.
     event.waitUntil?.(network.then(()=>{}));
-    if(appShell&&!url.search&&request.cache!=='reload'&&request.cache!=='no-cache')return cached;
+    if(ordinaryHome&&!url.search&&request.cache!=='reload'&&request.cache!=='no-cache')return cached;
     // Explicit app refresh still discovers the newest online shell. Other
     // documents retain their previous network-first behavior.
     let timer;
-    const wait=appShell&&!url.search?650:2500;
+    // Explicit index.html is the recovery redirect; don't serve old cached auth first.
+    const wait=ordinaryHome&&!url.search?650:2500;
     try{return await Promise.race([network,new Promise(resolve=>{timer=setTimeout(()=>resolve(cached),wait);})]);}
     finally{clearTimeout(timer);}
   })());
