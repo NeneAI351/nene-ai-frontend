@@ -6,31 +6,78 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>NENE AI · Buy credits</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#090a0d;color:#f6f2e9}*{box-sizing:border-box}body{margin:0}main{max-width:620px;margin:48px auto;padding:24px}h1{font-size:32px;letter-spacing:-1px}h2{margin-top:0}p{line-height:1.6;color:#bbb8b0}a{color:#e9c972}.eyebrow{color:#e9c972;letter-spacing:2px;font-size:12px}.card{padding:24px;background:#14151b;border:1px solid #353128;border-radius:18px;margin:20px 0}.notice{padding:14px;background:#211c12;border-radius:10px;line-height:1.6}.btn,button{border:1px solid #615131;background:#1b1b20;color:#f6f2e9;border-radius:10px;padding:12px 16px;cursor:pointer;font:inherit}.gold{background:#e6c36a;color:#161109}.btn:disabled,button:disabled{opacity:.5;cursor:default}.row,.list{display:flex;gap:10px;flex-wrap:wrap}.block{margin:16px 0}.label,label{display:block;margin:8px 0}.field,input,select{width:100%;background:#090a0d;border:1px solid #504735;color:#fff;border-radius:10px;padding:12px;font:inherit}input[type=checkbox]{width:auto}#testCheckoutLink{display:inline-block;padding:12px 0}dialog{width:min(94vw,560px);padding:24px;border:1px solid #615131;border-radius:18px;background:#14151b;color:#f6f2e9}dialog::backdrop{background:#000b}[hidden]{display:none!important}#testStatus{min-height:48px;overflow-wrap:anywhere}small{color:#bbb8b0}
-#testCreate{width:100%;font-weight:700}#testCheckoutLink:not([hidden]){display:block;padding:14px;text-align:center;border-radius:10px;background:#e6c36a;color:#161109;font-weight:700}select{min-width:0}#testStatus:empty{display:none}@media(max-width:480px){main{margin:0 auto;padding:20px 14px}.card{padding:16px}h1{font-size:28px}}
-.methods{border:0;margin:20px 0;padding:0}.methods legend{font-weight:700;margin-bottom:10px}.methods label{display:flex;align-items:center;gap:12px;padding:12px;background:#090a0d;border:1px solid #504735;border-radius:10px;cursor:pointer}.methods label:has(input:checked){border-color:#e6c36a}.methods input{width:auto;accent-color:#e6c36a}.methods small{display:block;margin-top:4px}.methods:disabled{opacity:.6}html[data-nene-play-payments="blocked"] #testCheckoutForm,html[data-nene-play-payments="blocked"] #testCheckoutLink{display:none!important}</style>
+<link rel="stylesheet" href="./credits-checkout.css?v=1">
 </head>
-<body data-public-checkout="true"><main>
-<a href="./">← NENE AI</a><h1>Buy NENE AI credits</h1>
-<p class="notice" id="paymentIntro">Choose your credit package and preferred payment method. Pay securely, then return to NENE AI to confirm your credits.</p>
-<section class="card"><h2>Your NENE AI account</h2><p id="creditAuthSummary">Checking sign-in…</p>
-<div class="row"><button id="testSignIn" type="button" hidden>Sign in</button><button id="testAccount" type="button" hidden>Account settings</button></div></section>
-<section class="card"><h2>Credit packages</h2>
-<form id="testCheckoutForm">
-<label for="testPackage">Credit package</label><select id="testPackage" disabled></select>
-<fieldset id="creditPaymentMethods" class="methods" disabled><legend>Payment method</legend><label><input type="radio" name="paymentMethod" value="" checked> <span>All available methods<small>Choose securely at checkout</small></span></label><label><input type="radio" name="paymentMethod" value="bank_transfer"> <span>Bank transfer<small>Transfer to a temporary account</small></span></label><label><input type="radio" name="paymentMethod" value="card"> <span>Debit or credit card<small>Local and supported international cards</small></span></label><label><input type="radio" name="paymentMethod" value="bank"> <span>Pay with bank<small>Supported Nigerian banks</small></span></label><label><input type="radio" name="paymentMethod" value="ussd"> <span>USSD<small>Pay using a supported bank code</small></span></label></fieldset><p id="paymentCurrency"><small>Prices and settlement are in NGN. Your card issuer may convert a foreign currency.</small></p><label for="testEmail">Receipt email</label><input id="testEmail" type="email" autocomplete="email" required maxlength="254">
-<p><small>Paid credits fund AI generation and exports. <a href="./terms.html">Terms and refund policy</a> · <a href="./privacy.html">Privacy</a></small></p>
-<button id="testCreate" class="gold" type="submit" disabled>Continue securely</button></form>
-<a id="testCheckoutLink" hidden target="_blank" rel="noopener noreferrer">Open secure payment ↗</a>
-<p id="testReference"></p>
-<div class="row"><button id="testVerify" type="button" hidden disabled>Check payment</button><button id="testNew" type="button" hidden disabled>Start another payment</button></div>
-<p id="testStatus" role="status" aria-live="polite">Checking purchase availability…</p><p id="testBalance" style="white-space:pre-line"></p><p id="testReceipt"></p>
-</section></main>
+<body data-public-checkout="true">
+<header class="checkout-brand">
+  <a href="./" aria-label="Return to NENE AI"><img src="./nene-icon-512-v3.png" alt="NENE AI logo" width="48" height="48"></a>
+  <div><strong>NENE AI</strong><small>SECURE CHECKOUT</small></div>
+  <span class="secure-pill">Secure</span>
+</header>
+<main class="checkout" aria-labelledby="pageTitle">
+  <div class="progress-head"><span id="stepLabel">STEP 1 OF 5</span><span id="stepTag">CREDITS</span></div>
+  <div class="progress-track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <h1 id="pageTitle" tabindex="-1">Buy credits</h1>
+  <p id="paymentIntro">Choose a package for your next creation.</p>
+
+  <section class="walletbox" id="walletBox" aria-label="Your NENE AI account">
+    <div><span>YOUR CREDIT BALANCE</span><strong id="creditWalletBalance">—</strong><small id="creditAuthSummary">Checking sign-in…</small></div>
+    <div class="account-buttons"><button id="testSignIn" type="button" hidden>Sign in</button><button id="testAccount" type="button" hidden>Account settings</button></div>
+  </section>
+
+  <section id="packStep" hidden aria-label="Choose credit package">
+    <fieldset id="creditPackageCards" class="choice-list" disabled><legend class="visually-hidden">Credit package</legend><div id="creditPackageList"></div></fieldset>
+    <p class="subnote">Credits are added to your NENE AI wallet after verified payment.</p>
+    <button id="choosePayment" class="gold full" type="button" disabled>Continue to payment <span aria-hidden="true">›</span></button>
+  </section>
+
+  <section id="methodStep" hidden aria-label="Choose payment method">
+    <div class="summary-panel"><strong id="chosenPackage">—</strong><div><b id="chosenAmount">—</b><span id="chosenCredits">—</span></div><small>Total to pay <span>NGN</span></small></div>
+    <form id="testCheckoutForm">
+      <input id="testPackage" type="hidden">
+      <fieldset id="creditPaymentMethods" class="choice-list" disabled><legend>PAYMENT METHOD</legend>
+        <label class="choice"><input type="radio" name="paymentMethod" value="bank_transfer"><span><strong>Bank transfer</strong><small>Pay from your banking app</small></span></label>
+        <label class="choice"><input type="radio" name="paymentMethod" value="card"><span><strong>Debit / credit card</strong><small>Local and supported international cards</small></span></label>
+        <label class="choice"><input type="radio" name="paymentMethod" value="bank"><span><strong>Pay with Bank</strong><small>Authorize through a supported bank</small></span></label>
+        <label class="choice"><input type="radio" name="paymentMethod" value="ussd"><span><strong>USSD</strong><small>Dial a supported bank code</small></span></label>
+        <label class="choice"><input type="radio" name="paymentMethod" value="" checked><span><strong>All available methods</strong><small>Choose securely at checkout</small></span></label>
+      </fieldset>
+      <label class="field-label" for="testEmail">Receipt email</label><input class="field" id="testEmail" type="email" autocomplete="email" required maxlength="254">
+      <aside class="protected"><strong>Protected checkout · NGN</strong><p>Your payment is securely processed. NENE AI never stores your card details. International payments are converted by your card issuer where applicable.</p></aside>
+      <p class="subnote"> <a href="./terms.html">Terms and refund policy</a> · <a href="./privacy.html">Privacy</a></p>
+      <button id="testCreate" class="gold full" type="submit" disabled>Continue securely <span aria-hidden="true">›</span></button>
+      <button id="backToPackages" class="secondary full" type="button">Back to packages</button>
+    </form>
+  </section>
+
+  <section id="orderStep" hidden aria-label="Payment status">
+    <div id="paymentSymbol" class="symbol" aria-hidden="true">…</div>
+    <h2 id="orderHeadline">Awaiting payment confirmation</h2>
+    <p id="orderExplanation"></p>
+    <div id="orderDetails" class="details">
+      <div id="orderPackageRow" hidden><span>Package</span><strong id="orderPackage">—</strong></div>
+      <div id="orderAmountRow" hidden><span>Amount</span><strong id="orderAmount">—</strong></div>
+      <div id="orderCreditsRow" hidden><span id="orderCreditLabel">Credits pending</span><strong id="orderCredits">—</strong></div>
+      <div><span>Status</span><strong id="orderState">Not confirmed</strong></div>
+      <div id="orderWalletRow" hidden><span>Wallet balance</span><strong id="orderWallet">—</strong></div>
+    </div>
+    <p class="order-reference" id="orderRef" aria-label="Payment reference"></p>
+    <a id="testCheckoutLink" class="gold full link-button" hidden target="_blank" rel="noopener noreferrer">Open secure payment ↗</a>
+    <button id="testVerify" class="gold full" type="button" disabled>Check payment status</button>
+    <a id="startCreating" href="./" class="gold full link-button" hidden>Start creating <span aria-hidden="true">›</span></a>
+    <button id="viewReceipt" type="button" class="secondary full" hidden aria-expanded="false" aria-controls="receiptPanel">View receipt</button>
+    <div id="receiptPanel" class="details receipt" hidden><h2>Payment receipt</h2><p id="testReference"></p><p id="testReceipt"></p><p id="testBalance"></p></div>
+    <a id="helpPayment" href="./privacy-help.html" class="secondary full link-button">Get support</a>
+    <a id="returnWallet" href="./" class="secondary full link-button">Return to NENE AI</a>
+    <button id="testNew" class="secondary full" type="button" hidden disabled>Start another payment</button>
+  </section>
+  <p id="testStatus" class="status" role="status" aria-live="polite">Checking purchase availability…</p>
+  <footer class="checkout-footer">Secure payment · NENE AI<br><span>Payment handled by our secure payment provider.</span></footer>
+</main>
 <dialog id="accountDialog" aria-label="NENE AI account"><div id="accountContent"></div></dialog>
 <script>function showModal(html){document.getElementById('accountContent').innerHTML=html;const d=document.getElementById('accountDialog');if(!d.open)d.showModal()}function closeModal(){document.getElementById('accountDialog').close()}function toast(message){document.getElementById('testStatus').textContent=message}</script>
 <script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=61"></script>
 <script src="./payment-surface.js?v=1"></script>
-<script src="./payment-live-check.js?v=57"></script>
+<script src="./credits-checkout.js?v=1"></script>
 </body></html>
