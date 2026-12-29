@@ -16,15 +16,22 @@ function setup(options={}) {
  const auth={
   onAuthStateChange:callback=>{authEvent=callback;return {data:{subscription:{}}}},
   getSession:async()=>({data:{session:state.session},error:state.sessionError}),
+  getUser:async accessToken=>{calls.push(["getUser",accessToken]);return options.invalidCallback?{error:{message:"invalid token"},data:{user:null}}:{error:null,data:{user:state.session?.user}}},
   resetPasswordForEmail:async (address,options)=>{calls.push(['reset',address,options]);return {error:null,data:{}}},
   updateUser:async payload=>{calls.push(['update',payload]);return {error:state.updateError,data:{user:state.session?.user}}},
   signOut:async()=>{state.session=null;authEvent?.('SIGNED_OUT',null);return {error:null}},
   signUp:async payload=>{calls.push(['signup',payload]);return {error:state.signupError,data:{user,session:null}}},
   resend:async payload=>{calls.push(['resend',payload]);return {error:state.resendError,data:{}}},
   verifyOtp:async payload=>{calls.push(['verify',payload]);if(state.verifyError)return {error:state.verifyError};state.session=session;return {error:null,data:{user,session}}},
-  signInWithPassword:async payload=>{calls.push(['signin',payload]);if(state.signinError)return {error:state.signinError};state.session=session;return {error:null,data:{user,session}}}
+  signInWithPassword:async payload=>{calls.push(['signin',payload]);if(state.signinError)return {error:state.signinError};state.session=session;if(options.savedStorage) options.savedStorage.session=JSON.stringify(session);return {error:null,data:{user,session}}}
  };
- w.supabase={createClient:()=>({auth})};
+ w.supabase={createClient:(_url,_key,config)=>{
+  assert.equal(config.auth.persistSession,true);
+  assert.equal(config.auth.autoRefreshToken,true);
+  assert.equal(config.auth.storage,w.localStorage);
+  if(options.savedStorage?.session)state.session=JSON.parse(options.savedStorage.session);
+  return {auth};
+ }};
  w.eval(source);
  const set=(id,value)=>{d.getElementById(id).value=value};
  const submit=async()=>{d.getElementById('neneAuthForm').dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));await tick();await tick()};
@@ -154,4 +161,85 @@ test('non-production recovery retains its configured redirect',async()=>{
  const t=setup({pageUrl:'https://nene.test/',redirectTo:'https://nene.test/recovery'});
  try{await tick();t.w.neneOpenAuth('reset');t.set('neneAuthEmail',email);await t.submit();assert.equal(t.calls[0][2].redirectTo,'https://nene.test/recovery');}
  finally{t.close()}
+});
+
+test('recovery link opens reset even when SDK recovery event was missed',async()=>{
+ const t=setup({pageUrl:'https://neneai.app/index.html#access_token=test-session&type=recovery',initialSession:session});
+ try {await tick();await tick();
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,'recovery');
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'update');
+  assert.deepEqual(t.calls[0],['getUser','test-session']);
+  assert.equal(await t.w.neneRequireAccount(),false);
+  assert.equal(await t.w.neneAuthGetAccessToken(),null);
+  t.set('neneAuthPassword',password);await t.submit();
+  assert.match(t.message(),/password has been updated/);
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,undefined);
+ }finally{t.close()}
+});
+test('unrelated existing session cannot be used to redeem a mismatched recovery URL',async()=>{
+ const t=setup({pageUrl:'https://neneai.app/index.html#access_token=unrelated&type=recovery',initialSession:session});
+ try{await tick();await tick();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset');
+  assert.match(t.message(),/could not be verified/);
+  assert.equal(t.calls.length,0);
+  assert.equal(t.state.session,session);
+ }finally{t.close()}
+});
+test('matching callback token rejected by auth server does not unlock reset form',async()=>{
+ const t=setup({installed:true,pageUrl:'https://neneai.app/index.html#access_token=test-session&type=recovery',initialSession:session,invalidCallback:true});
+ try{await tick();await tick();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset');
+  assert.match(t.message(),/could not be verified/);
+  assert.equal(t.calls.filter(x=>x[0]==='update').length,0);
+ }finally{t.close()}
+});
+test('reset email code stays in the app and uses recovery verification, not ordinary verification',async()=>{
+ const t=setup({installed:true});
+ try {await tick();t.w.neneOpenAuth('reset');t.set('neneAuthEmail',email);await t.submit();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset-code');
+  assert.equal(t.d.getElementById('neneAuthEmail').value,email);
+  assert.equal(t.d.getElementById('neneRecoveryCode').maxLength,8);
+  for(const invalid of ['12','123456','123456789','1234567x']){
+    t.set('neneRecoveryCode',invalid);await t.submit();assert.equal(t.calls.length,1);
+  }
+  t.state.verifyError={code:'otp_expired',message:'Token expired'};
+  t.set('neneRecoveryCode',token);await t.submit();
+  assert.match(t.message(),/incorrect or expired/);
+  assert.equal(t.state.session,null);
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,'welcome');
+  t.state.verifyError=null;t.set('neneRecoveryCode',token);await t.submit();
+  assert.deepEqual(JSON.parse(JSON.stringify(t.calls.at(-1))),['verify',{email,token,type:'recovery'}]);
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'update');
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,'recovery');
+  assert.equal(await t.w.neneRequireAccount(),false);
+  assert.equal(await t.w.neneAuthGetAccessToken(),null);
+  assert.equal(t.calls.filter(x=>x[0]==='update').length,0);
+  t.set('neneAuthPassword',password);await t.submit();
+  assert.match(t.message(),/password has been updated/);
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,undefined);
+  assert.equal(t.calls.filter(x=>x[0]==='signin').length,0);
+ }finally{t.close()}
+});
+test('reset-code fallback refuses mismatched account and allows requesting a fresh link',async()=>{
+ const t=setup({installed:true});
+ try{await tick();t.w.neneOpenAuth('reset','different@example.invalid');t.d.getElementById('neneOpenResetCode').click();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset-code');
+  t.set('neneRecoveryCode',token);await t.submit();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset-code');
+  assert.equal(t.calls.filter(x=>x[0]==='update').length,0);
+  t.d.getElementById('neneRequestNewReset').click();
+  assert.equal(t.d.querySelector('.nene-auth-entry').dataset.mode,'reset');
+ }finally{t.close()}
+});
+
+test('a password sign-in saves the session on this app and restores it on reopen',async()=>{
+ const savedStorage={};const first=setup({installed:true,savedStorage});
+ try{await tick();first.w.neneOpenAuth('signin');first.set('neneAuthEmail',email);first.set('neneAuthPassword',password);await first.submit();
+  assert.match(first.message(),/signed in/);assert.ok(savedStorage.session);
+ }finally{first.close()}
+ const reopened=setup({installed:true,savedStorage});
+ try{await tick();await tick();assert.equal(reopened.d.documentElement.dataset.neneAuthGate,undefined);
+  assert.equal(reopened.d.querySelector('#neneAuthHeaderButton').textContent,'Account');
+  assert.equal(reopened.calls.filter(x=>x[0]==='signin').length,0);
+ }finally{reopened.close()}
 });
