@@ -174,7 +174,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your advertisement is ready and saved in My Creations → Advertisements.','done');if(v.library)await media(v,id);
+        say(v,'Your advertisement is ready and saved in My Creations → Advertisements.','done');try{await media(v,id);}catch(error){if(v.library)throw error;}
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){

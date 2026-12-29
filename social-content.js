@@ -194,7 +194,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your social video is ready and saved in My Creations → Social videos.','done');if(v.library)await media(v,id);
+        say(v,'Your social video is ready and saved in My Creations → Social videos.','done');try{await media(v,id);}catch(error){if(v.library)throw error;}
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
