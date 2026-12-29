@@ -88,11 +88,11 @@
             const player=element('video');player.controls=true;player.playsInline=true;player.style.width='100%';player.src=url.href;
             const download=element('a','Open or download video');download.href=url.href;download.target='_blank';download.rel='noopener';
             output.replaceChildren(player,download);
-            status.textContent='Ready. Your video is also in My Creations.';
+            if(window.neneCreationReady)window.neneCreationReady(status,'Your lip-sync video is ready and saved.','videos',owner);else status.textContent='Ready. Your video is also in My Creations.';
           } else if (generation.status==='failed') {
             status.textContent='Lip-sync failed. Check your wallet for released credits.';
           } else {
-            status.textContent='Creating…';
+            if(window.neneCreationStatus)window.neneCreationStatus(status,'Creating your lip-sync video…','video');else status.textContent='Creating…';
             setTimeout(()=>{if(displayed===job)void check();},9000);
           }
         } catch(error){if(root.isConnected&&displayed===job)status.textContent=error.message;}
@@ -127,3 +127,4 @@
     } catch(error){if(root.isConnected)status.textContent=error.message;}
   };
 })();
+

@@ -123,12 +123,12 @@
   // A lost HTTP response must not create a duplicate or overwrite another draft.
   if(!state.pending)state.pending=body;
   const payload=state.existing?state.pending:{...state.pending,id:state.id};
-  state.busy=true;for(const el of f.elements)el.disabled=true;status.textContent='Saving to your account…';
+  state.busy=true;for(const el of f.elements)el.disabled=true;if(window.neneCreationStatus)window.neneCreationStatus(status,'Saving to your account…','character');else status.textContent='Saving to your account…';
   try{
    const row=await api(state.existing?'/'+encodeURIComponent(state.id):'',{method:state.existing?'PATCH':'POST',body:JSON.stringify(payload)},state.owner);
    if(state!==form||state.ticket!==epoch)return;
    const character=fromServer(row),index=characters.findIndex(c=>c.id===character.id);if(index<0)characters.unshift(character);else characters[index]=character;
-   form=null;reference=null;document.getElementById('characterEditor').replaceChildren();paint();message('Character saved to your account.');
+   form=null;reference=null;document.getElementById('characterEditor').replaceChildren();paint();const savedStatus=document.getElementById('characterStatus');if(window.neneCreationReady)window.neneCreationReady(savedStatus,'Character saved to your account.','characters',state.owner);else message('Character saved to your account.');
   }catch(error){if(state===form){status.textContent=error.message+' Save again to retry the same details. To change the draft, cancel and reload first.';}}
   finally{state.busy=false;if(state===form)for(const el of f.elements)el.disabled=el.tagName!=='BUTTON';}
  }
@@ -183,3 +183,4 @@
  window.addEventListener('nene-auth-changed',()=>{const visible=page()||document.getElementById('storyCharacterList');clear();if(visible){document.getElementById('screen').innerHTML='<main><h1>Account changed</h1><p class="notice">Reopen Character Studio or Story to load the signed-in account’s characters.</p></main>';closeModal();}});
  window.NENECharacters={load,render,get owner(){return owner;}};
 })();
+

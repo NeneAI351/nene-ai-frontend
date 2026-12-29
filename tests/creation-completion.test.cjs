@@ -1,0 +1,88 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const {JSDOM}=require('jsdom');
+const read=name=>fs.readFileSync(require('node:path').join(__dirname,'..',name),'utf8');
+const tick=()=>new Promise(r=>setImmediate(r));
+function setup(){
+ const dom=new JSDOM('<div id="screen"></div>',{url:'https://nene.test',runScripts:'outside-only'});
+ const w=dom.window,d=w.document; let owner='test-owner';const calls=[];
+ w.neneAuthGetUserId=async()=>owner;
+ w.renderCreations=category=>{calls.push(category);d.querySelector('#screen').replaceChildren(d.createElement('main'));};
+ w.openFeature=category=>calls.push(category);
+ w.eval(read('creation-assistant.js'));
+ return {w,d,calls,owner:()=>owner,setOwner:x=>owner=x,close:()=>dom.window.close()};
+}
+for(const [category,label] of Object.entries({videos:'Videos',photos:'Photos',plans:'AI Director plans',stories:'Story films',ads:'Advertisements',social:'Social videos',voice:'AI Voice',edits:'Video edits',characters:'Characters'})){
+ test('assistant opens correct saved category '+category,async()=>{
+ const t=setup();try{
+ const box=t.d.createElement('p');t.d.querySelector('#screen').append(box);
+ t.w.neneCreationReady(box,'Confirmed saved work',category,t.owner());
+ assert.match(box.textContent,/Your creation is ready/);assert.match(box.textContent,new RegExp('Open '+label+' in My Creations'));
+ t.w.neneCreationReady(box,'Confirmed saved work (updated)',category,t.owner());
+ assert.equal(box.querySelectorAll('button').length,1);
+ const button=box.querySelector('button');button.click();await tick();assert.deepEqual(t.calls,[category]);
+ }finally{t.close();}
+ });
+}
+test('no navigation for sign-out, switched account, or detached view',async()=>{
+ const t=setup();try{
+ const box=t.d.createElement('p');t.d.querySelector('#screen').append(box);
+ t.w.neneCreationReady(box,'Saved','plans',t.owner());const button=box.querySelector('button');
+ for(const owner of [null,'different-owner']){t.setOwner(owner);button.click();await tick();assert.equal(t.calls.length,0);}
+ t.setOwner('test-owner');box.remove();button.click();await tick();assert.equal(t.calls.length,0);
+ }finally{t.close();}
+});
+test('in progress, error, and detached views never get success links',()=>{
+ const t=setup();try{
+ const box=t.d.createElement('p');t.d.querySelector('#screen').append(box);
+ t.w.neneCreationStatus(box,'Planning','plan');assert.equal(box.querySelector('button'),null);
+ t.w.neneCreationReady(box,'Saved','plans',null);assert.equal(box.querySelector('button'),null);
+ t.w.neneCreationReady(box,'Saved','invalid',t.owner());assert.equal(box.querySelector('button'),null);
+ t.w.neneCreationReady(box,'Saved','plans',t.owner());assert.ok(box.querySelector('button'));
+ t.w.neneCreationStatus(box,'Planning another','plan');assert.equal(box.querySelector('button'),null);
+ }finally{t.close();}
+});
+test('Director submits once, keeps plan on screen when wallet refresh fails, and opens saved plan list without another charge',async()=>{
+ const t=setup();try{
+ const {w,d}=t;let posts=0,gets=0;
+ w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.nene.test'};
+ w.neneAuthGetAccessToken=async()=> 'x.'+Buffer.from(JSON.stringify({sub:t.owner()})).toString('base64url')+'.x';
+ w.setNav=()=>{};w.neneRefreshPaidWallet=async()=>{throw Error('network');};
+ w.NENEStudioUI={enhance:()=>{}};w.toast=()=>{};
+ const plan={id:'plan-id',brief:{idea:'Create a short advertisement',scene_seconds:6,aspect_ratio:'16:9'},plan:{title:'Saved plan',summary:'A test plan',continuity_notes:'Match shots',scenes:[{title:'Scene one',visual_prompt:'Gold light',narration:'Hello'}]}};
+ w.fetch=async(url,options)=>{
+  if(url.endsWith('/status'))return {ok:true,json:async()=>({available:true,credit_cost:20,scene_durations:[6,8,10],message:'Available'})};
+  if(options.method==='POST'){posts++;return {ok:true,json:async()=>plan};}
+  gets++;return {ok:true,json:async()=>({items:[plan]})};
+ };
+ w.eval(read('director.js'));
+ w.renderCreations=async category=>{assert.equal(category,'plans');await w.neneOpenDirectorPlans(true);};
+ await w.neneOpenDirector();
+ d.querySelector('#directorIdea').value='Create a short advertisement';
+ // Replay a delayed auth notification from the already authenticated account.
+ w.dispatchEvent(new w.CustomEvent('nene-auth-changed',{detail:{owner:t.owner()}}));
+ assert.equal(d.querySelector('#directorIdea').value,'Create a short advertisement');
+ await w.neneBuildDirectorPlan();
+ assert.equal(posts,1);
+ assert.match(d.querySelector('#directorResult').textContent,/Saved plan/);
+ assert.match(d.querySelector('#directorMessage').textContent,/production plan is saved/);
+ assert.doesNotMatch(d.querySelector('#directorMessage').textContent,/network/);
+ d.querySelector('#directorMessage button').click();await tick();await tick();
+ assert.match(d.querySelector('#directorSaved').textContent,/Saved plan/);assert.equal(gets,1);assert.equal(posts,1);
+ }finally{t.close();}
+});
+test('auth still clears on actual account change and sign out; only known initial restoration is ignored',()=>{
+ const auth=read('auth.js');
+ const snippet=auth.slice(auth.indexOf('  function updateAuthUi(user)'),auth.indexOf('    const button = document.getElementById("neneAuthHeaderButton")',auth.indexOf('  function updateAuthUi(user)')));
+ const emitted=[];const window={neneWorkspaceOwnerMatches:o=>o==='same',dispatchEvent:e=>emitted.push(e.detail.owner)};
+ class CustomEvent{constructor(name,options){this.detail=options.detail;}}
+ const update=new Function('window','CustomEvent','let currentAuthUser=null;'+snippet+'\n}\nreturn updateAuthUi;')(window,CustomEvent);
+ update({id:'same'});assert.deepEqual(emitted,[]);
+ update({id:'different'});update({id:'same'});update(null);assert.deepEqual(emitted,['different','same',null]);
+});
+test('new cached shell references identical versions for every changed asset',()=>{
+ const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v151/);assert.match(html,/sw\.js\?v=81/);
+ for(const file of ['auth','creation-assistant','director','video-studio','story-studio','photo-design','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
+  const match=html.match(new RegExp(file+'\\.js\\?v=\\d+'));assert.ok(match,file);assert.ok(sw.includes(match[0]),file);
+ }
+ const crypto=require('node:crypto');for(const m of html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)){if(!m[1].trim())continue;const hash=crypto.createHash('sha256').update(m[1]).digest('base64');assert.ok(html.includes(hash),'CSP hash missing');}
+});

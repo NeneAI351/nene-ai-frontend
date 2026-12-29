@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-4JcQqYcTOeYm/K1StVFO2Mf9t0ja+vPbYznxq0Fs0tk=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-pIvlC4ePcJRRcJmVOedT1rKEfdQnVUOuWirQ9pHCnhM='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-RMvVxzzMbhUrnD9FpxCM5m3oB2J2rhY7MkssEhP1WZQ=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-lW3D9XfYkFnkcNC0Y+AI9KH3Gy+U1hQDNjxvoy+w0gA='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
 
 <script>
 window.NENE_PHOTO_DESIGN_PREVIEW = true;
@@ -275,6 +275,7 @@ async function syncLocalAccount(repaint=true){
   if(document.querySelector('.hero'))renderHome();
  }catch(_){/* Keep the personal workspace empty when identity is unavailable. */}
 }
+window.neneWorkspaceOwnerMatches=owner=>!!owner&&owner===localAccountOwner;
 window.addEventListener('nene-auth-changed',syncLocalAccount);
 window.addEventListener('DOMContentLoaded',()=>syncLocalAccount(false));
 const neneActivePolls=new Set();
@@ -1308,7 +1309,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('DOMContentLoaded', () => {
-    navigator.serviceWorker.register('./sw.js?v=80', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=81', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1317,37 +1318,38 @@ if ('serviceWorker' in navigator) {
 <script src="./app-api-route.js?v=1"></script>
 <script src="./account-setup.js?v=51"></script>
 <script src="./profile.js?v=64"></script>
-<script src="./characters.js?v=52"></script>
-<script src="./script-writer.js?v=51"></script>
+<script src="./characters.js?v=53"></script>
+<script src="./script-writer.js?v=52"></script>
 <script src="./editor-model.js?v=50"></script>
 <script src="./editor-store.js?v=50"></script>
 <script src="./editor-mp4.js?v=51"></script>
 <script src="./editor-media.js?v=51"></script>
 <script src="./editor-billing.js?v=51"></script>
-<script src="./video-editor.js?v=61"></script>
-<script src="./auth.js?v=63"></script>
+<script src="./video-editor.js?v=62"></script>
+<script src="./auth.js?v=64"></script>
 <script src="./feedback.js?v=2"></script>
 <script src="./studio-ui.js?v=53"></script>
-<script src="./director.js?v=61"></script>
+<script src="./director.js?v=62"></script>
 <script src="./payment-surface.js?v=1"></script>
 <script src="./paid-access.js?v=59"></script>
-<script src="./creation-assistant.js?v=1"></script>
-<script src="./ad-studio.js?v=60"></script>
-<script src="./social-content.js?v=58"></script>
+<script src="./creation-assistant.js?v=2"></script>
+<script src="./ad-studio.js?v=61"></script>
+<script src="./social-content.js?v=59"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./video-studio.js?v=78"></script>
-<script src="./story-studio.js?v=75"></script>
+<script src="./video-studio.js?v=79"></script>
+<script src="./story-studio.js?v=76"></script>
 <script src="./privacy-actions.js?v=51"></script>
 
-<script src="./photo-design.js?v=16"></script>
-<script src="./lip-sync.js?v=2"></script>
-<script src="./translate-subtitles.js?v=3"></script>
+<script src="./photo-design.js?v=17"></script>
+<script src="./lip-sync.js?v=3"></script>
+<script src="./translate-subtitles.js?v=4"></script>
 <script src="./premiere.js?v=2"></script>
 <script src="./workspace.js?v=1"></script>
 <script src="./layout.js?v=68"></script>
 </body>
 </html>
+
 
 
 

@@ -426,7 +426,7 @@
         pendingPhotos(owner, quote.quote_id, false);
         if (!root.isConnected) return;
         quote = undefined;
-        if (window.neneCreationStatus) window.neneCreationStatus(status, 'Done. Check in My Creations for the edited photo.', 'done');
+        if (window.neneCreationReady) window.neneCreationReady(status, 'Your edited photo is ready and saved.', 'photos', owner);
         else status.textContent = 'Done. Check in My Creations for the edited photo.';
         creations.hidden = false;
       } catch (error) {
@@ -449,3 +449,4 @@
 
   };
 })();
+
