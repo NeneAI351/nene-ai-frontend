@@ -1,0 +1,44 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const source=path.resolve(__dirname,'../app/src/main');
+const root=path.join(source,'assets/startup');
+const content=fs.readFileSync(path.join(root,'manifest.tsv'),'utf8').trim().split('\n').map(line=>line.split('\t'));
+const manifest=new Map(content);
+const activity=fs.readFileSync(path.join(source,'java/com/neneai/app/MainActivity.java'),'utf8');
+const helper=fs.readFileSync(path.join(source,'java/com/neneai/app/StartupShell.java'),'utf8');
+test('offline startup contains the coherent, versioned public home and its full entry scripts',()=>{
+ assert.equal(manifest.get('/'),'index.html');assert.equal(manifest.get('/index.html'),'index.html');
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ assert.match(html,/sw\.js\?v=78/);
+ for(const m of html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/gi)){
+   assert.ok(manifest.has('/'+m[1]),'missing script '+m[1]);
+ }
+ for(const m of html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="\.\/([^"]+)"/gi)){
+   assert.ok(manifest.has('/'+m[1]),'missing stylesheet '+m[1]);
+ }
+ for(const [route,file] of manifest){
+   assert.ok(route.startsWith('/')&&!file.includes('..'));
+   assert.ok(fs.statSync(path.join(root,file)).size>0,file);
+ }
+});
+test('native fallback is public-only; no checkout, API or verification callback is bundled',()=>{
+ for(const k of manifest.keys()){
+   assert.ok(!k.startsWith('/api/'));assert.ok(!/\/(credits|payment-test|payment-live-check)\.html/.test(k));
+   assert.ok(!/[?&](code|token|reference|trxref)=/.test(k));
+ }
+ assert.match(helper,/"GET"\.equals\(request\.getMethod\(\)\)/);
+ assert.match(helper,/!MainActivity\.internal\(uri\)/);
+ assert.match(helper,/request\.isForMainFrame\(\)&&!plainHome\(uri\)/);
+ assert.match(helper,/uri\.getEncodedQuery\(\)==null/);
+ assert.match(helper,/Cache-Control","no-store"/);
+ assert.match(activity,/s\.setMixedContentMode\(WebSettings\.MIXED_CONTENT_NEVER_ALLOW\)/);
+ assert.match(activity,/s\.setAllowFileAccess\(false\)/);
+ assert.match(activity,/ordinaryLaunch=!valid/);
+});
+test('mainframe errors retry bundled home once and network update is not pinned forever',()=>{
+ assert.match(activity,/ordinaryLaunch && StartupShell\.plainHome\(failedUri\) && !fallbackAttempted/);
+ assert.match(activity,/useBundledShell=true/);
+ assert.match(activity,/web\.loadUrl\(HOME\)/);
+ assert.match(activity,/navigator\.serviceWorker\.controller/);
+ assert.match(activity,/putBoolean\(CACHED_SHELL,true\)/);
+ assert.match(activity,/useBundledShell=false/);
+});

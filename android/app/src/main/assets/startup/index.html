@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-4JcQqYcTOeYm/K1StVFO2Mf9t0ja+vPbYznxq0Fs0tk=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-Q7L5l9QhHpTSq7wnP0pjvRg/mfAC4cu+JWzWMiyw/ik='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+
+<script>
+window.NENE_PHOTO_DESIGN_PREVIEW = true;
+window.NENE_STANDARD_VIDEO_ONLY = true;
+// Select the welcome screen only at installed-app entry. This is presentation,
+// not authorization; public web visitors and existing account sessions stay intact.
+try {
+ window.NENE_INSTALLED_ENTRY = !!(navigator.standalone ||
+   /^android-app:\/\/com\.neneai\.app(?:\.internal)?(?:\/|$)/.test(document.referrer) ||
+   matchMedia('(display-mode: standalone)').matches ||
+   (matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement));
+ if(window.NENE_INSTALLED_ENTRY)document.documentElement.dataset.neneAuthGate='checking';
+} catch (_) {}
+
+/* Hide the startup dashboard while restoring an account's saved page. */
+try {
+ const page=JSON.parse(sessionStorage.getItem('nene_last_page_v1')||'null');
+ if(page&&page.owner&&page.method&&page.method!=='renderHome')document.documentElement.dataset.neneRestoring='true';
+} catch (_) {}
+</script>
+<style>
+html[data-nene-restoring="true"] #screen > * { display:none !important; }
+</style>
+
+
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#070707">
+<link rel="icon" href="./nene-icon-192-v3.png" type="image/png"> 
+<link rel="apple-touch-icon" href="./nene-icon-192-v3.png">
+<title>NENE AI</title>
+<style>
+:root{
+  --bg:#070707; --panel:#11100e; --panel2:#171512; --gold:#f4c95d;
+  --gold2:#ffe7a1; --cream:#fff8e8; --muted:#aaa49a; --line:#3b2d13;
+  --danger:#d98f8f; --success:#bde6a7;
+}
+*{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at 50% -10%,#251b08 0,#070707 38%);color:var(--cream);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit} button{cursor:pointer}
+[hidden]{display:none!important}
+.app{width:100%;max-width:1100px;min-height:100vh;margin:auto;background:linear-gradient(180deg,#080808,#0b0a09 70%,#080808);position:relative;overflow:hidden}
+header{position:sticky;top:0;z-index:10;padding:14px 16px 12px;border-bottom:1px solid #5a4318;background:rgba(7,7,7,.93);backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px}
+.logo{font-family:Georgia,serif;font-size:25px;letter-spacing:1px;font-weight:700;color:var(--gold2)} .tag{font-size:9px;color:var(--gold);margin-top:1px}
+.avatar{margin-left:auto;width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--gold)}
+.credits{text-decoration:none;text-align:center;font-size:11px;border:1px solid #72571d;border-radius:22px;padding:7px 10px;color:var(--gold2);background:#0d0b07}.credits b{font-size:14px}
+.auth-header-btn{border:1px solid #72571d;border-radius:999px;padding:8px 10px;background:#17130c;color:var(--gold2);font-size:11px;font-weight:700;white-space:nowrap}
+main{padding:18px 16px calc(120px + env(safe-area-inset-bottom, 0px));scroll-padding-bottom:calc(120px + env(safe-area-inset-bottom, 0px))}.eyebrow{color:var(--gold);font-size:11px;letter-spacing:1.8px;text-transform:uppercase}
+h1{font-family:Georgia,serif;font-size:33px;margin:5px 0 8px}.subtitle{color:var(--muted);line-height:1.5;font-size:14px}
+.hero{padding:20px;border:1px solid #594418;border-radius:24px;background:linear-gradient(135deg,#17120a,#0e0d0b);box-shadow:0 0 35px rgba(244,201,93,.08);margin-bottom:18px}
+.hero-row{display:flex;align-items:center;gap:15px}.hero img{width:88px;height:88px;border-radius:22px;object-fit:cover;filter:brightness(.72) contrast(1.05);border:1px solid #8b6820}
+.section-title{font-family:Georgia,serif;font-size:20px;margin:20px 0 11px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--line);background:linear-gradient(145deg,#16130f,#0f0f0f);border-radius:17px;padding:15px;text-align:left;color:var(--cream);transition:.2s}
+.card:hover{border-color:#9b7626;transform:translateY(-1px)} .card .icon{font-size:24px}.card b{display:block;margin:8px 0 4px}.card small{color:var(--muted);line-height:1.35}
+.wide{grid-column:1/-1}.gold{border-color:#89671e;background:linear-gradient(135deg,#4b3510,#c6942f 48%,#f1cb6b);color:#1a1306;font-weight:800}
+.btn{width:100%;border:1px solid #85641f;border-radius:16px;padding:13px;background:#17130c;color:var(--gold2);font-weight:700}.btn.gold{background:linear-gradient(135deg,#8f6418,#f4c95d);color:#151006}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.field, textarea, select{width:100%;background:#0c0c0c;color:var(--cream);border:1px solid #493716;border-radius:14px;padding:13px;outline:none}.field:focus,textarea:focus{border-color:var(--gold)}
+textarea{min-height:130px;resize:vertical}.label{font-size:12px;color:#cfc8bb;margin:0 0 7px}.block{margin:13px 0}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{border:1px solid #493716;border-radius:999px;padding:9px 11px;background:#0f0e0c;color:#cfc8bb;font-size:12px}.chip.active{border-color:var(--gold);color:var(--gold2);box-shadow:0 0 14px rgba(244,201,93,.12)}
+.preview{height:210px;border:1px dashed #72571d;border-radius:18px;background:linear-gradient(135deg,#17120a,#090909);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);overflow:hidden}.preview img{width:100%;height:100%;object-fit:cover;filter:brightness(.65)}
+.upload{position:relative}.upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(1100px,100%);height:calc(76px + env(safe-area-inset-bottom, 0px));padding-bottom:env(safe-area-inset-bottom, 0px);background:rgba(7,7,7,.96);border-top:1px solid #4d3b17;display:grid;grid-template-columns:repeat(4,1fr);z-index:20}
+.nav{border:0;background:none;color:#aaa49a;font-size:10px}.nav span{display:block;font-size:20px;margin-bottom:3px}.nav.active{color:var(--gold2)} .create{font-size:28px;color:var(--gold);text-shadow:0 0 14px rgba(244,201,93,.5)}
+.back{border:0;background:none;color:var(--gold);font-size:22px}.toolhead{display:flex;align-items:center;gap:8px;margin-bottom:15px}
+.badge{display:inline-block;padding:5px 9px;border-radius:999px;background:#20180b;border:1px solid #644a17;color:var(--gold);font-size:10px}
+.list{display:flex;flex-direction:column;gap:10px}.creation{display:flex;gap:12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:#11100e}.thumb{width:72px;height:72px;border-radius:12px;background:linear-gradient(135deg,#33250d,#161616);display:grid;place-items:center;font-size:27px}.creation small{color:var(--muted)}
+.profile-card{padding:20px;border:1px solid var(--line);border-radius:22px;text-align:center;background:#11100e}.profile-big{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);filter:brightness(.7)}
+.notice{padding:12px;border-radius:14px;border:1px solid #574217;background:#17130b;color:#d7c28f;font-size:12px;line-height:1.45}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:50;display:none;align-items:center;justify-content:center;padding:22px}.modal.show{display:flex}.modalbox{max-height:calc(100vh - 44px);max-height:calc(100dvh - 44px);overflow-y:auto;width:min(390px,100%);border:1px solid #795b1c;border-radius:24px;background:#11100e;padding:22px;box-shadow:0 0 50px rgba(244,201,93,.15)}
+.spinner{width:52px;height:52px;border-radius:50%;border:3px solid #3b2d13;border-top-color:var(--gold);animation:spin 1s linear infinite;margin:8px auto 18px}@keyframes spin{to{transform:rotate(360deg)}}
+
+.star{background:none;border:0;color:#4a3a1a;cursor:pointer;padding:0;line-height:1}
+.star.active{color:var(--gold2)}
+.toast{position:fixed;top:85px;left:50%;transform:translateX(-50%);background:#19150d;border:1px solid #76591b;color:var(--gold2);padding:10px 14px;border-radius:999px;z-index:60;font-size:12px;display:none}.toast.show{display:block}
+hr{border:0;border-top:1px solid #2d2516;margin:18px 0}
+@media(min-width:700px){body{padding:20px}.app{border-radius:28px;box-shadow:0 0 70px rgba(0,0,0,.55)}}
+
+/* NENE AI Complete Studio additions */
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tool-mini{border:1px solid var(--line);background:#11100e;border-radius:15px;padding:13px;text-align:left;color:var(--cream)}
+.tool-mini b{display:block;margin:5px 0 3px;font-size:13px}.tool-mini small{color:var(--muted);line-height:1.3}
+.timeline{display:flex;gap:7px;overflow:auto;padding:4px 0 10px}
+.scene{min-width:112px;height:78px;border:1px solid #574217;border-radius:12px;background:linear-gradient(135deg,#2a1d08,#111);display:grid;place-items:center;color:#cfc8bb;font-size:11px}
+.progress{height:8px;border-radius:99px;background:#201a10;overflow:hidden;border:1px solid #493716}
+.progress i{display:block;width:68%;height:100%;background:linear-gradient(90deg,#8f6418,#f4c95d)}
+.kpi{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.kpi .notice{text-align:center}
+.toggle{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);padding:12px;border-radius:14px;background:#11100e}
+.switch{width:46px;height:25px;border-radius:20px;background:#392c17;padding:3px}.switch i{display:block;width:19px;height:19px;border-radius:50%;background:#9b7a32}.switch.on{background:#a8751d}.switch.on i{margin-left:21px;background:#fff2bf}
+
+</style>
+
+
+
+
+<style id="nene-backend-bridge-css">
+.nene-live-status{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#aaa}
+.nene-live-dot{width:8px;height:8px;border-radius:50%;background:#777}.nene-live-dot.online{background:#55d88a}
+</style>
+<script id="nene-backend-bridge-js">
+window.NENE_BACKEND_URL=localStorage.getItem('nene_backend_url')||'';
+window.NENEBackend={
+ setUrl:function(url){window.NENE_BACKEND_URL=(url||'').trim(); if(window.NENE_BACKEND_URL)localStorage.setItem('nene_backend_url',window.NENE_BACKEND_URL);},
+ getUrl:function(){return window.NENE_BACKEND_URL;},
+ authHeaders:async function(headers){const output=Object.assign({},headers||{});if(window.neneAuthGetAccessToken){const token=await window.neneAuthGetAccessToken();if(token)output.Authorization='Bearer '+token;}return output;},
+ health:async function(){
+   if(!window.NENE_BACKEND_URL)return {connected:false};
+   try{const r=await fetch(window.NENE_BACKEND_URL.replace(/\/$/,'')+'/api/health');return {connected:r.ok,data:await r.json()};}
+   catch(e){return {connected:false};}
+ },
+ generate:async function(payload,idempotencyKey){
+   if(!window.NENE_BACKEND_URL)throw new Error('Backend is not connected yet');
+   let headers={'Content-Type':'application/json'};
+   if(idempotencyKey)headers['Idempotency-Key']=idempotencyKey;
+   headers=await this.authHeaders(headers);
+   const r=await fetch(window.NENE_BACKEND_URL.replace(/\/$/,'')+'/api/generate',{method:'POST',headers,body:JSON.stringify(payload)});
+   if(!r.ok)throw new Error(await r.text()||'Generation request failed');
+   return await r.json();
+ },
+ job:async function(jobId,mode,provider){
+   if(!window.NENE_BACKEND_URL)throw new Error('Backend is not connected yet');
+   let url=window.NENE_BACKEND_URL.replace(/\/$/,'')+'/api/jobs/'+encodeURIComponent(jobId)+'?mode='+(mode||'text-to-video');
+   if(provider)url+='&provider='+encodeURIComponent(provider);
+   const r=await fetch(url,{headers:await this.authHeaders()});
+   if(!r.ok)throw new Error(await r.text()||'Job status request failed');
+   return await r.json();
+ },
+ waitForJob:async function(jobId,mode,provider,onUpdate,maxWaitMs=900000,intervalMs=7000){
+   const started=Date.now();
+   for(;;){
+     const data=await this.job(jobId,mode,provider);
+     if(typeof onUpdate==='function')onUpdate(data);
+     const status=String(data?.status||'').toLowerCase();
+     if(['complete','completed','failed','error','cancelled','canceled'].includes(status))return data;
+     if(Date.now()-started>=maxWaitMs){
+       const e = new Error('Video generation is still processing. The job has been saved; please wait before starting another generation.');
+        e.code = 'NENE_JOB_PENDING';
+        throw e;
+     }
+     await new Promise(r=>setTimeout(r,intervalMs));
+   }
+ }
+};
+</script>
+
+<link rel="stylesheet" href="./layout.css?v=56">
+<link rel="stylesheet" href="./video-studio.css?v=50">
+<link rel="stylesheet" href="./studio-ui.css?v=50">
+<link rel="stylesheet" href="./video-editor.css?v=50">
+<link rel="stylesheet" href="./creative.css?v=3">
+<link rel="stylesheet" href="./profile.css?v=1">
+<link rel="stylesheet" href="./feedback.css?v=1">
+<link rel="stylesheet" href="./creation-assistant.css?v=1">
+<link rel="stylesheet" href="./workspace.css?v=1">
+<style id="nene-auth-entry-css">
+/* Welcome and account forms only: use the existing NENE palette and assistant. */
+#neneWelcomeGate{display:none;position:fixed;inset:0;z-index:45;overflow:auto;background:radial-gradient(ellipse at 50% 39%,#33230e,#151009 31%,#070707 68%);color:#fff8e8}
+html[data-nene-auth-gate] #neneWelcomeGate{display:flex}
+html[data-nene-auth-gate] .app>header,html[data-nene-auth-gate] .app>#screen,html[data-nene-auth-gate] .app>.bottom{visibility:hidden}
+.nene-entry-wrap{width:min(100%,460px);min-height:100%;margin:auto;padding:max(24px,env(safe-area-inset-top)) 28px max(24px,env(safe-area-inset-bottom));display:flex;flex-direction:column;text-align:center}
+.nene-entry-brand{display:flex;align-items:center;justify-content:center;gap:9px;text-align:left;margin:7px 0 18px}.nene-entry-brand img{width:38px;height:38px}.nene-entry-brand b{display:block;font:700 27px Georgia,serif;color:#ffe7a1;letter-spacing:1px}.nene-entry-brand small{display:block;color:#f4c95d;font-size:9px}
+.nene-entry-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 0 25px}
+.nene-entry-label{display:inline-block;border:1px solid #72571d;border-radius:30px;padding:7px 12px;background:#21180e;color:#f4c95d;font-size:10px;font-weight:750;letter-spacing:1px;text-transform:uppercase}
+.nene-entry-portrait{display:block;width:min(62vw,230px);aspect-ratio:1;border-radius:50%;padding:3px;background:linear-gradient(135deg,#fff1ba,#b37d28,#ffe39a);box-shadow:0 0 40px #f4c95d26,0 0 0 7px #b48b3816;margin:22px auto}
+.nene-entry-portrait img,.nene-entry-portrait picture{width:100%;height:100%;display:block;border-radius:50%;object-fit:cover}
+.nene-entry-wrap h1,.nene-auth-entry h2{font:700 clamp(28px,8vw,36px)/1.15 Georgia,serif;color:#fff4d8;margin:4px 0 10px;letter-spacing:-.4px}
+.nene-entry-wrap p,.nene-auth-entry .subtitle{font-size:14px;line-height:1.55;color:#c1b9a9;margin:0 auto;max-width:300px}
+.nene-entry-actions{display:grid;gap:12px}.nene-entry-actions .btn,.nene-auth-entry .btn{min-height:52px;font-weight:700;font-size:15px}
+.nene-entry-actions .gold,.nene-auth-entry .gold{background:linear-gradient(130deg,#c18b30,#f9da8b);border-color:#f6d68b;color:#181105}
+.nene-entry-legal{margin:22px 0 0;text-align:center;color:#baa67c;font-size:11px}.nene-entry-legal a{color:inherit;text-decoration:none}.nene-entry-legal a:focus-visible{outline:2px solid #f4c95d}
+html[data-nene-auth-gate="checking"] #neneWelcomeActions,html[data-nene-auth-gate="checking"] #neneWelcomeContent,html[data-nene-auth-gate="retry"] #neneWelcomeActions,html[data-nene-auth-gate="retry"] #neneWelcomeContent,html[data-nene-auth-gate="recovery"] #neneWelcomeActions,html[data-nene-auth-gate="recovery"] #neneWelcomeContent{display:none}
+html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="checking"] #neneEntryRetry,html:not([data-nene-auth-gate="recovery"]) #neneEntryRecovery,html[data-nene-auth-gate="recovery"] #neneEntryRetry{display:none}
+#neneEntryStatus{flex:1;align-items:center;justify-content:center;flex-direction:column;display:flex;gap:18px}
+#modal:has(.nene-auth-entry){padding:0;background:#070707;align-items:stretch}
+#modalbox:has(.nene-auth-entry){max-height:100%;width:min(100%,460px);border:0;border-radius:0;margin:auto;padding:0;box-shadow:none;background:radial-gradient(ellipse at 50% 35%,#30210e,#100d09 40%,#070707 75%)}
+.nene-auth-entry{padding:max(24px,env(safe-area-inset-top)) 28px max(24px,env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column;position:relative}
+.nene-auth-entry .nene-entry-back{position:absolute;top:max(26px,env(safe-area-inset-top));left:12px;background:transparent;border:0;color:#ffe7a1;font-size:29px;min-width:39px;min-height:44px}
+.nene-auth-entry .nene-entry-portrait{width:84px;margin:8px auto 16px}.nene-auth-entry[data-mode="signup"] .nene-entry-portrait{width:68px;margin:3px auto 8px}
+.nene-auth-entry .nene-auth-heading{text-align:center;margin:0 0 22px}
+.nene-auth-entry .block{margin:15px 0}.nene-auth-entry .label{display:block;font-weight:650;font-size:12px;margin-bottom:8px}.nene-auth-entry .field{min-height:54px;background:#100e0b;border-color:#6c5429}
+.nene-auth-entry .nene-auth-link{background:none;border:0;color:#f4c95d;font-weight:700;padding:11px 0;font-size:13px;min-height:42px;cursor:pointer}.nene-auth-entry .nene-auth-forgot{display:block;margin:-2px 0 12px auto}.nene-auth-entry .nene-auth-switch{text-align:center;color:#c1b9a9;font-size:13px;margin-top:22px}
+.nene-auth-entry .nene-auth-switch p{margin:0}.nene-auth-entry .nene-entry-legal{margin-top:auto;padding-top:24px}
+.nene-auth-entry #neneAuthSubmit{margin-top:12px}.nene-auth-entry[data-mode="signup"] .notice{font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand-lockup"><img class="brand-mark" src="./brand-mark.svg?v=50" alt=""><div><div class="logo">NENE AI</div><div class="tag">Create. Imagine. Bring it to life.</div></div></div>
+  <a class="credits" href="./credits.html" aria-label="Buy credits and view your video credit balance">Buy credits<br><b id="credits">0</b></a>
+  <button id="neneAuthHeaderButton" class="auth-header-btn" onclick="neneOpenAuth()">Sign in</button>
+  <button id="neneFullscreenButton" class="fullscreen-button" type="button" aria-label="Enter full screen" title="Full screen">⛶</button>
+  <img id="avatar" class="avatar" alt="NENE AI profile" title="NENE AI profile">
+</header>
+<div id="screen"></div>
+<div class="bottom">
+  <button class="nav active" data-nav="home"><span>⌂</span>Home</button>
+  <button class="nav" data-nav="creations"><span>▣</span>My Creations</button>
+  <button class="nav" data-nav="create"><span class="create">＋</span>Create</button>
+  <button class="nav" data-nav="profile"><span>♙</span>Profile</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<section id="neneWelcomeGate" aria-label="Welcome to NENE AI">
+ <div class="nene-entry-wrap">
+  <div class="nene-entry-brand"><img src="./brand-mark.svg?v=50" alt=""><div><b>NENE AI</b><small>Create. Imagine. Bring it to life.</small></div></div>
+  <div id="neneWelcomeContent" class="nene-entry-center">
+   <span class="nene-entry-label">Meet your AI assistant</span>
+   <span class="nene-entry-portrait"><picture><source media="(prefers-reduced-motion: no-preference)" data-srcset="./nene-wink.webp"><img loading="lazy" src="./nene-still.webp" alt="Nene, your AI assistant"></picture></span>
+   <h1>Hi, I’m Nene.</h1><p>Welcome to NENE AI. Let’s bring your imagination to life.</p>
+  </div>
+  <div id="neneEntryStatus" role="status"><p id="neneEntryStatusText">Opening NENE AI…</p><button type="button" class="btn" id="neneEntryRetry" onclick="location.reload()">Try again</button><button type="button" class="btn gold" id="neneEntryRecovery" onclick="neneOpenAuth('update')">Continue password reset</button></div>
+  <div id="neneWelcomeActions" class="nene-entry-actions"><button type="button" class="btn gold" onclick="neneOpenAuth('signin')">Sign In</button><button type="button" class="btn" onclick="neneOpenAuth('signup')">Create Account</button></div>
+  <div class="nene-entry-legal"><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of Use</a></div>
+ </div>
+</section>
+<div class="modal" id="modal"><div class="modalbox" id="modalbox"></div></div>
+</div>
+<script>
+const avatarData = "./studio-sunset.webp";
+document.getElementById('avatar').src=avatarData;
+
+// Older shared browser records have no verified owner and are not imported.
+const PROJECTS_KEY='nene_ai_projects_v2';
+let localAccountOwner=null,localAccountRevision=0;
+let projects=[];
+function saveProjects(){if(!localAccountOwner)return;try{localStorage.setItem(PROJECTS_KEY+':'+localAccountOwner,JSON.stringify(projects.slice(0,100)));}catch(_){}}
+let activeProjectId=null;
+function projectForCreation(c){return projects.find(p=>p.id===c.projectId)||null}
+function projectTypeIcon(type){if(type==='Story Project'||type==='Story Video')return '📖';if(type==='AI Advertisement')return '📢';if(type==='Image → Video')return '🖼️';return '🎬';}
+function createProject(){showModal('<div class="eyebrow">New Project</div><h2 style="margin:0 0 12px">Create a workspace</h2><p class="subtitle">Keep your prompts, generations and Story scenes organized together.</p><div class="block"><div class="label">Project name</div><input class="field" id="newProjectName" placeholder="e.g. Summer Campaign"></div><div class="block"><div class="label">Project type</div><select class="field" id="newProjectType"><option>General Creative</option><option>AI Advertisement</option><option>Story Project</option><option>Social Content</option><option>Video Project</option></select></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick="confirmCreateProject()">Create project</button><button class="btn secondary" onclick="closeModal()">Cancel</button></div>');setTimeout(()=>document.getElementById('newProjectName')?.focus(),50);}
+function confirmCreateProject(){activeProjectId=null;const name=(document.getElementById('newProjectName')?.value||'').trim();const type=document.getElementById('newProjectType')?.value||'General Creative';if(!name){toast('Enter a project name');return}const now=new Date().toISOString();projects.unshift({id:'project_'+Date.now().toString(36),name,type,status:'Draft',icon:projectTypeIcon(type),createdAt:now,updatedAt:now});saveProjects();closeModal();renderProjects();toast('Project created');}
+function openProject(id){const p=projects.find(x=>x.id===id);if(!p)return;activeProjectId=id;const items=creations.filter(c=>c.projectId===id);setNav('creations');screen.innerHTML='<main><button class="btn secondary" style="width:auto;margin-bottom:12px" onclick="renderProjects()">← All projects</button><div class="eyebrow">'+escapeNeneText(p.type)+'</div><h1>'+escapeNeneText(p.name)+'</h1><p class="subtitle">Your project workspace. Generations linked to this project stay together.</p><div class="grid"><button class="card" onclick="openTool(\'text\')"><div class="icon">🎬</div><b>Create video</b><small>Generate a new scene for this project.</small></button><button class="card" onclick="openTool(\'story\')"><div class="icon">📖</div><b>Build story scenes</b><small>Create or continue a multi-scene production.</small></button><button class="card" onclick="renameProject(\''+p.id+'\')"><div class="icon">✏️</div><b>Rename project</b><small>Keep the workspace organized.</small></button><button class="card" onclick="duplicateProject(\''+p.id+'\')"><div class="icon">⧉</div><b>Duplicate</b><small>Create a separate working copy.</small></button></div><div class="section-title">Project activity</div><div class="list">'+(items.length?items.map(c=>'<div class="creation"><div class="thumb">'+(c.icon||'🎬')+'</div><div style="flex:1"><b>'+ (c.name||'NENE AI Creation') +'</b><div><span class="badge">'+(c.type||'Video')+'</span>'+(c.provider?' <span class="badge">'+escapeNeneText(c.provider)+'</span>':'')+'</div><small>'+(c.createdAt?new Date(c.createdAt).toLocaleString():'Saved creation')+'</small></div>'+(c.videoUrl?'<a class="btn" style="width:auto;padding:8px 11px;text-decoration:none" href="'+c.videoUrl+'" target="_blank" rel="noopener">Open</a>':'')+'</div>').join(''):'<div class="notice">No creations are linked to this project yet. Start a generation above.</div>')+'</div></main>';}
+function renderProjects(){setNav('creations');screen.innerHTML='<main><div class="eyebrow">Your workspaces</div><h1>Projects</h1><p class="subtitle">Organize videos, stories, characters and future edits in dedicated workspaces.</p><div class="grid"><button class="card" onclick="createProject()"><div class="icon">＋</div><b>New Project</b><small>Create a fresh creative workspace.</small></button><button class="card" onclick="renderCreations()"><div class="icon">🎬</div><b>All Creations</b><small>View every generated asset.</small></button></div><button class="card" type="button" onclick="neneOpenDirectorPlans()"><b>AI Director plans</b><small>Open your saved scripts and scene plans.</small></button><div class="section-title">Your projects</div><div class="list">'+projects.map(p=>{const count=creations.filter(c=>c.projectId===p.id).length;return '<div class="creation"><div class="thumb">'+(p.icon||'📁')+'</div><div style="flex:1;min-width:0"><b>'+escapeNeneText(p.name)+'</b><div><span class="badge">'+escapeNeneText(p.type)+'</span> <span class="badge">'+escapeNeneText(p.status)+'</span></div><small>'+count+' creation'+(count===1?'':'s')+' · Updated '+(p.updatedAt?new Date(p.updatedAt).toLocaleDateString():'today')+'</small></div><button class="btn" style="width:auto;padding:8px 11px" onclick="openProject(\''+p.id+'\')">Open</button></div>'}).join('')+'</div></main>';}
+function renameProject(id){const p=projects.find(x=>x.id===id);if(!p)return;showModal('<div class="eyebrow">Rename Project</div><h2 style="margin:0 0 12px">'+escapeNeneText(p.name)+'</h2><div class="block"><div class="label">New name</div><input class="field" id="renameProjectInput" value="'+escapeNeneText(p.name)+'"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick="confirmRenameProject(\''+p.id+'\')">Save</button><button class="btn secondary" onclick="closeModal()">Cancel</button></div>');}
+function confirmRenameProject(id){const p=projects.find(x=>x.id===id);if(!p)return;const name=(document.getElementById('renameProjectInput')?.value||'').trim();if(!name){toast('Enter a project name');return}p.name=name;p.updatedAt=new Date().toISOString();saveProjects();closeModal();openProject(id);toast('Project renamed');}
+function duplicateProject(id){const p=projects.find(x=>x.id===id);if(!p)return;const now=new Date().toISOString();const copy={...p,id:'project_'+Date.now().toString(36),name:p.name+' Copy',status:'Draft',createdAt:now,updatedAt:now};projects.unshift(copy);saveProjects();openProject(copy.id);toast('Project duplicated');}
+// Populated only from the authenticated character API; legacy shared browser data
+// has no provable owner and is deliberately not imported into an account.
+const characters=[];
+const brandKit={name:"NENE AI",colors:"Black · Gold · Cream",font:"Premium Serif + Clean Sans"};
+const settings={aiDisclosure:true,saveHistory:true,personalization:true,analytics:false};
+let currentFeature="";
+
+const NENE_STATE_KEY='nene_ai_state_v2';
+let credits=0; // Never restore credits from browser storage.
+let creations=[];
+function saveState(){
+ if(localAccountOwner)try{localStorage.setItem(NENE_STATE_KEY+':'+localAccountOwner,JSON.stringify({creations:creations.slice(0,100)}));}catch(_){}
+ saveProjects();
+}
+const JOBS_KEY='nene_ai_jobs_v2';
+let neneJobs=[];
+function saveJobs(){if(localAccountOwner)try{localStorage.setItem(JOBS_KEY+':'+localAccountOwner,JSON.stringify(neneJobs.slice(0,100)));}catch(_){}}
+async function syncLocalAccount(repaint=true){
+ const revision=++localAccountRevision;
+ // Clear synchronously before awaiting the next identity.
+ localAccountOwner=null;projects=[];creations=[];neneJobs=[];activeProjectId=null;
+ if(repaint){closeModal();renderHome();}
+ try{
+  const owner=await window.neneAuthGetUserId?.();
+  if(revision!==localAccountRevision||!owner)return;
+  localAccountOwner=owner;
+  const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key+':'+owner)||'null')||fallback;}catch(_){return fallback;}};
+  const savedProjects=read(PROJECTS_KEY,[]);
+  projects=Array.isArray(savedProjects)?savedProjects.filter(p=>p&&/^project_[a-z0-9]+$/i.test(p.id)).slice(0,100):[];
+  const saved=read(NENE_STATE_KEY,{});
+  creations=Array.isArray(saved.creations)?saved.creations.slice(0,100):[];
+  // Legacy provider jobs are intentionally never resumed; current Studio jobs
+  // already use durable owner-scoped request keys and authenticated delivery.
+  if(document.querySelector('.hero'))renderHome();
+ }catch(_){/* Keep the personal workspace empty when identity is unavailable. */}
+}
+window.addEventListener('nene-auth-changed',syncLocalAccount);
+window.addEventListener('DOMContentLoaded',()=>syncLocalAccount(false));
+const neneActivePolls=new Set();
+function recordNeneJob(data){
+ const existing=neneJobs.find(x=>x.id===data.id);
+ const job={
+  id:data.id,
+  status:data.status||'QUEUED',
+  type:data.type||'Video',
+  mode:data.mode||'text-to-video',
+  provider:data.provider||'auto',
+  prompt:data.prompt||'',
+  createdAt:data.createdAt||(existing&&existing.createdAt)||new Date().toISOString(),
+  updatedAt:new Date().toISOString(),
+  videoUrl:data.videoUrl||null,
+  error:data.error||null,
+  duration:data.duration,
+  resolution:data.resolution,
+  cost:Number.isFinite(Number(data.cost)) ? Number(data.cost) : Number(existing&&existing.cost)||10,
+  creditCharged:data.creditCharged===true ? true : !!(existing&&existing.creditCharged),
+  creditRefunded:data.creditRefunded===true ? true : !!(existing&&existing.creditRefunded)
+ };
+ if(existing) neneJobs[neneJobs.indexOf(existing)]={...existing,...job};
+ else neneJobs.unshift(job);
+ saveJobs();
+}
+function updateNeneJob(id,patch){const j=neneJobs.find(x=>x.id===id);if(!j)return;Object.assign(j,patch,{updatedAt:new Date().toISOString()});saveJobs();}
+function neneExtractVideoUrl(final){
+ return final?.video_url||final?._nene_video_url||final?.result?.video_url||final?.output?.video_url||
+ final?.output?.media_url?.[0]||final?.result?.media_url?.[0]||final?.downloads?.[0]?.url||
+ final?.result?.downloads?.[0]?.url||final?.result?.url||final?.url||null;
+}
+function neneClearPendingForJob(id){
+ try{
+  const p=JSON.parse(localStorage.getItem('nene_pending_job')||'null');
+  if(p&&p.jobId===id)localStorage.removeItem('nene_pending_job');
+ }catch(_){}
+}
+function neneSaveCreationFromJob(job,videoUrl){
+ if(typeof creations==='undefined')return;
+ const already=creations.some(c=>c.jobId===job.id||c.videoUrl===videoUrl);
+ if(already)return;
+ const label=job.type||'Text → Video';
+ creations.unshift({
+  jobId:job.id,
+  name:neneCreationName(job.prompt||'Generation',label),
+  type:label,
+  prompt:job.prompt||'',
+  videoUrl,
+  provider:job.provider||'auto',
+  duration:job.duration,
+  resolution:job.resolution,
+  icon:label==='Image → Video'?'🖼️':'🎬',
+  createdAt:new Date().toISOString()
+ });
+ if(typeof saveState==='function')saveState();
+}
+async function resumeNeneJob(id){
+ if(neneActivePolls.has(id))return;
+ const job=neneJobs.find(j=>j.id===id);
+ if(!job)return;
+ const status=String(job.status||'').toUpperCase();
+ if(['COMPLETED','FAILED','CANCELLED'].includes(status))return;
+ if(!window.NENEBackend.getUrl()){toast('Connect the NENE AI backend before resuming this job.');return;}
+ neneActivePolls.add(id);
+ updateNeneJob(id,{status:'PROCESSING',error:null});
+ try{
+  localStorage.setItem('nene_pending_job',JSON.stringify({
+   jobId:id,mode:job.mode,type:job.type==='Image → Video'?'image':'text',prompt:job.prompt||'',provider:job.provider,createdAt:job.createdAt
+  }));
+ }catch(_){}
+ try{
+  const final=await window.NENEBackend.waitForJob(id,job.mode,job.provider,function(update){
+   const s=String(update?.status||'').toUpperCase();
+   updateNeneJob(id,{status:s||'PROCESSING'});
+  },900000,7000);
+  const finalStatus=String(final?.status||'').toLowerCase();
+  if(['failed','error','cancelled','canceled'].includes(finalStatus)){
+   const detail=final?.error?.message||final?.error||final?.message||'Generation failed.';
+   throw new Error(typeof detail==='string'?detail:JSON.stringify(detail));
+  }
+  const videoUrl=neneExtractVideoUrl(final);
+  if(!videoUrl)throw new Error('Generation finished, but no video URL was returned.');
+  updateNeneJob(id,{status:'COMPLETED',videoUrl,error:null});
+  neneClearPendingForJob(id);
+  const fresh=neneJobs.find(j=>j.id===id);
+  if(fresh)neneSaveCreationFromJob(fresh,videoUrl);
+  toast('Generation completed and was saved.');
+ }catch(err){
+  const pendingStillActive=err&&err.code==='NENE_JOB_PENDING';
+  if(pendingStillActive){
+   updateNeneJob(id,{status:'PROCESSING',error:null});
+  }else{
+   const fresh=neneJobs.find(j=>j.id===id);
+   updateNeneJob(id,{status:'FAILED',error:err?.message||String(err)});
+   neneClearPendingForJob(id);
+   if(fresh&&fresh.creditCharged&&!fresh.creditRefunded){
+    if(typeof credits!=='undefined')credits=Math.min(1000,credits+(Number.isFinite(Number(fresh.cost))?Number(fresh.cost):10));
+    updateNeneJob(id,{creditRefunded:true});
+    if(typeof updateCredits==='function')updateCredits();
+   }
+  }
+ }finally{
+  neneActivePolls.delete(id);
+  if(typeof renderJobCenter==='function'&&document.querySelector('.nav[data-nav="creations"]')?.classList.contains('active'))renderJobCenter();
+ }
+}
+function resumeActiveNeneJobs(){
+ if(!window.NENEBackend.getUrl())return;
+ neneJobs.filter(j=>!['COMPLETED','FAILED','CANCELLED'].includes(String(j.status||'').toUpperCase())).slice(0,5).forEach(j=>resumeNeneJob(j.id));
+}
+function renderJobCenter(){
+ setNav('creations');
+ const active=neneJobs.filter(j=>!['COMPLETED','FAILED','CANCELLED'].includes(String(j.status).toUpperCase())).length;
+ screen.innerHTML='<main><div class="eyebrow">Production control</div><h1>Generation Center</h1><p class="subtitle">Track every generation without submitting duplicates. Accepted jobs stay here until they finish.</p><div class="grid"><div class="notice"><b>'+active+'</b><br>active jobs</div><div class="notice"><b>'+neneJobs.filter(j=>String(j.status).toUpperCase()==='COMPLETED').length+'</b><br>completed</div><div class="notice"><b>'+neneJobs.filter(j=>String(j.status).toUpperCase()==='FAILED').length+'</b><br>failed</div></div><div class="section-title">Jobs</div><div class="list">'+(neneJobs.length?neneJobs.map(j=>{const st=String(j.status).toUpperCase();const action=!['COMPLETED','FAILED','CANCELLED'].includes(st)?'<button class="btn secondary" style="width:auto;padding:8px 11px;margin-top:8px" onclick="resumeNeneJob('+JSON.stringify(j.id)+')">↻ Resume / Check</button>':'';return '<div class="creation"><div class="thumb">'+(st==='COMPLETED'?'✅':st==='FAILED'?'⚠️':'⏳')+'</div><div style="flex:1"><b>'+String(j.prompt||'Generation').slice(0,90)+'</b><div><span class="badge">'+j.type+'</span> <span class="badge">'+j.provider+'</span> <span class="badge">'+st+'</span></div><small>'+new Date(j.updatedAt||j.createdAt).toLocaleString()+'</small>'+(j.error?'<div class="notice" style="margin-top:8px">'+j.error+'</div>':'')+(j.videoUrl?'<video controls playsinline style="width:100%;margin-top:8px;border-radius:12px;background:#000" src="'+j.videoUrl+'"></video>':'')+action+'</div></div>';}).join(''):'<div class="notice">No generations yet.</div>')+'</div><button class="btn secondary" style="margin-top:12px" onclick="renderCreations()">← My Creations</button></main>';
+}
+function recoverPendingJob(){
+ try{
+  const p=JSON.parse(localStorage.getItem('nene_pending_job')||'null');
+  if(!p||!p.jobId)return;
+  return; // Unowned legacy pending jobs cannot be assigned to a signed-in account.
+  const existing=neneJobs.find(j=>j.id===p.jobId);
+  if(existing){if(!['COMPLETED','FAILED','CANCELLED'].includes(String(existing.status||'').toUpperCase()))updateNeneJob(existing.id,{status:'PROCESSING'});return;}
+  recordNeneJob({id:p.jobId,status:'PROCESSING',type:p.type==='image'?'Image → Video':'Text → Video',mode:p.mode,provider:p.provider,prompt:p.prompt});
+ }catch(_){}
+}
+
+const costs={text:10,image:10,ad:15,social:10,story:20};
+const screen=document.getElementById('screen');
+
+function setNav(key){
+ document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.nav===key));
+}
+function renderHome(){
+ setNav('home');
+ screen.innerHTML=`<main class="creative-home">
+ <span hidden id="homePaidBalance">${Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET.toLocaleString():'—'}</span>
+ <section class="hero premiere" aria-label="Featured creation">
+ <div class="film"></div>
+ <div class="film-copy"><h1>NENE AI</h1><button class="try-style">Try this style ↗</button></div>
+ <button class="film-play" aria-label="Pause preview">Ⅱ</button><progress aria-label="Preview progress" max="1" value="0"></progress>
+ </section>
+ <h2>Quick Create</h2>
+ <div class="shortcuts">
+ <button data-workflow="text" onclick="openTool('text')">Text to Video</button>
+ <button data-workflow="story" onclick="openTool('story')">Story to Video</button>
+ <button data-workflow="director" onclick="openTool('director')">AI Director</button>
+ <button aria-label="${window.NENE_PHOTO_DESIGN_PREVIEW===true?'Video or Picture Editing':'Video Editor'}" data-studio-tool="photo-design" onclick="openFeature('${window.NENE_PHOTO_DESIGN_PREVIEW===true?'photo-design':'editor'}')">Studio Edit</button>
+ </div>
+ <div class="section-heading explore-title"><h2>Explore Creations</h2><button class="text-button" aria-expanded="false" aria-controls="examples">See all ›</button></div>
+ <div id="examples"></div>
+ <h2>Before &amp; After</h2>
+ <div class="comparison"><img src="./neon.webp" alt="Sports car under neon lights in the rain"><img src="./day.webp" alt="Original car in daylight"><span>Before</span><span>After</span><i aria-hidden="true">‹ ›</i><input type="range" aria-label="Compare original and edited car" value="50"></div>
+ ${projects.length ? `<section class="recent-projects" aria-labelledby="recent-projects-title">
+ <div class="section-heading"><h2 id="recent-projects-title">Recent projects</h2><button class="text-button" type="button" onclick="renderProjects()">View all projects →</button></div>
+ <div class="list">${[...projects].sort((a,b)=>(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0)).slice(0,2).map(p=>`<div class="creation"><div class="thumb">${escapeNeneText(p.icon||'📁')}</div><div class="project-summary"><b>${escapeNeneText(p.name)}</b><div><span class="badge">${escapeNeneText(p.type)}</span> <span class="badge">${escapeNeneText(p.status)}</span></div></div><button class="project-open" type="button" data-project-id="${escapeNeneText(p.id)}">Open</button></div>`).join('')}</div>
+ </section>` : ''}
+ </main>`;
+ window.mountPremiere?.();
+ if(window.neneMountStudioSections)window.neneMountStudioSections();
+}
+function escapeNeneText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function studioSectionMarkup(){return `<section class="studio-section" aria-labelledby="studio-heading"><div class="section-heading"><h2 id="studio-heading">AI Studio</h2><button type="button" class="text-button" onclick="neneOpenStudio()">View all ${window.NENE_PHOTO_DESIGN_PREVIEW === true ? 10 : 9} tools →</button></div><p class="studio-hint">Swipe to explore more tools <span aria-hidden="true">→</span></p><div data-studio-carousel data-create-tools><p class="subtitle">Loading AI Studio…</p></div></section>`;}
+function miniCard(icon,title,desc,type){return `<button class="tool-mini" onclick="openFeature('${type}')"><div style="font-size:21px">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
+function toolCard(icon,title,desc,type){return `<button class="card" data-workflow="${type}" onclick="openTool('${type}')"><div class="icon" aria-hidden="true">${icon}</div><b>${title}</b><small>${desc}</small></button>`}
+
+
+function renderCreateHub(){
+ setNav('create');
+ const media=window.NENE_PHOTO_DESIGN_PREVIEW===true;
+ const tile=(key,name,keywords='',workflow=false)=>`<button type="button" class="${workflow?'card':'tool-mini'}" data-${workflow?'workflow':'studio-tool'}="${key}" data-search="${keywords}" onclick="${workflow?'openTool':'openFeature'}('${key}')"><div class="icon" aria-hidden="true"></div><b>${name}</b></button>`;
+ const pair=(title,cards)=>`<details><summary>${title}</summary><div class="grid">${cards}</div></details>`;
+ screen.innerHTML=`<main class="tool-directory">
+ <h1>Create</h1><p>Choose a tool to get started.</p>
+ <input type="search" placeholder="Search tools" aria-label="Search tools">
+ <section><h2>Video Creation</h2><div class="grid">
+ ${tile('text','Text to Video','prompt',true)}${tile('image','Image to Video','photo',true)}
+ ${tile('story','Story to Video','scenes',true)}${tile('director','AI Director','plan',true)}
+ </div></section>
+ <section><h2>Editing &amp; Audio</h2><div class="grid">
+ ${media?tile('photo-design','Studio Edit','video or picture editing photo'):tile('editor','AI Video Editor')}
+ ${tile('voice','AI Voice','narration')}${tile('audio','Music + SFX','sound effects')}${tile('captions','Captions','subtitles')}
+ </div></section>
+ <section><h2>More tools</h2>
+ ${pair('Characters &amp; Writing',tile('characters','Character Studio')+tile('script','AI Script Writer'))}
+ ${pair('Social &amp; Advertising',tile('social','Social Content','reels',true)+tile('ad','AI Advertisement','product',true))}
+ ${pair('Brand &amp; Formats',tile('brand','Brand Kit')+tile('formats','Formats &amp; Reframe'))}
+ ${pair('Post-production',(media?tile('editor','AI Video Editor','trim clips'):'')+tile('translate','Translate &amp; Dub','language'))}
+ </section>
+ <p role="status" hidden>No tools found. Try another search.</p>
+ </main>`;
+ const directory=screen.querySelector('.tool-directory');
+ directory.querySelector('input').oninput=e=>{
+  const q=e.target.value.trim().toLowerCase();
+  directory.querySelectorAll('button').forEach(btn=>{
+   const label=btn.closest('details')?.querySelector('summary').textContent||'';
+   const words=[btn.textContent,btn.dataset.search,label,btn.closest('section').querySelector('h2').textContent].join(' ').toLowerCase();
+   btn.hidden=!q.split(/\s+/).every(part=>words.includes(part));
+  });
+  directory.querySelectorAll('details,section').forEach(group=>{
+   group.hidden=!group.querySelector('button:not([hidden])');
+   if(group.tagName==='DETAILS')group.open=!!q&&!group.hidden;
+  });
+  directory.querySelector('[role=status]').hidden=!!directory.querySelector('button:not([hidden])');
+ };
+}
+
+function openFeature(type){
+ if(type==='photo-design' && window.NENE_PHOTO_DESIGN_PREVIEW === true) return window.neneOpenMediaEditing ? window.neneOpenMediaEditing() : toast('The photo editor could not load. Refresh NENE AI to try again.');
+ const editingTools={audio:'Audio',captions:'Captions',formats:'Format'};
+ if(editingTools[type]){if(window.neneOpenVideoEditor)return window.neneOpenVideoEditor({tool:editingTools[type]});toast('Video Editor could not load. Refresh the app.');return;}
+ if(type==='translate' && window.neneOpenTranslateSubtitles)return window.neneOpenTranslateSubtitles();
+ if(['models','images','enhance','translate'].includes(type))return openStudioAvailability(type);
+
+ if(type==='text'||type==='image'){if(window.neneOpenVideoStudio)return window.neneOpenVideoStudio(type);toast('Video Studio could not load. Refresh the app.');return;}
+ if(type==='social'){if(window.neneOpenSocialContent)return window.neneOpenSocialContent();toast('Social Content could not load. Refresh the app.');return;}
+ if(type==='editor'){if(window.neneOpenVideoEditor)return window.neneOpenVideoEditor();toast('Video Editor could not load. Refresh the app.');return;}
+ if(type==='script'){if(window.neneOpenScriptWriter)return window.neneOpenScriptWriter();toast('AI Script Writer could not load. Refresh the app.');return;}
+ if(type==='characters'){if(window.NENECharacters)return window.NENECharacters.render();toast('Character Studio could not load. Refresh the app.');return;}
+ if(type==="ad"){window.neneOpenAdvertisement();return;}
+ if(type==="director"){window.neneOpenDirector();return;}
+ if(type==="account" && typeof window.neneOpenAuth==="function"){
+  showModal(
+   '<div class="eyebrow">Account security</div><h2>Account &amp; Security</h2>'+
+   '<p class="subtitle">Manage your NENE AI sign-in, account access and password recovery.</p>'+
+   '<div class="list" style="margin-top:12px">'+
+   '<button class="btn gold" onclick="neneOpenAuth()">🔐 Sign-in &amp; sessions</button>'+
+   '<button class="btn" onclick="neneOpenAuth(\'signup\')">Create account</button>'+
+   '<button class="btn" onclick="neneOpenAuth(\'reset\')">🔑 Account recovery</button>'+
+   '<button class="btn" onclick="showModal(\'<h2>Account deletion is not enabled yet</h2><p class=&quot;subtitle&quot;>For your safety, deletion will only be enabled when NENE AI has a verified server-side account-deletion process. No account has been deleted.</p><button class=&quot;btn gold&quot; onclick=&quot;closeModal()&quot;>Close</button>\')">Delete account</button>'+
+   '<button class="btn" onclick="closeModal()">Cancel</button>'+
+   '</div>'
+  );
+  return;
+ }
+ toast('This tool could not open. Please reopen NENE AI and try again.');
+}
+
+function openStudioAvailability(type){
+ const info={
+  models:['Model Lab','Side-by-side model comparisons are not available yet. Video Studio shows the supported video settings and reviews the server price before generation.','Open Video Studio',()=>openFeature('text')],
+  images:['AI Image Studio','New image generation is not connected yet. You can upload an image you already have and animate it with Image → Video.','Animate an image',()=>openFeature('image')],
+  enhance:['Enhance & Upscale','AI upscaling, background removal and stabilization are not connected yet. The editor can crop and fit your existing video, with exports up to 720p.','Crop or reframe a video',()=>openFeature('formats')],
+  translate:['Translate & Dub','Automatic translation and dubbing are not connected yet. You can add translated text and import a voiceover you already have in the editor.','Add text and subtitles',()=>openFeature('captions')]
+ }[type];if(!info)return;setNav('create');const main=document.createElement('main'),head=document.createElement('div');head.className='toolhead';const back=document.createElement('button');back.className='back';back.textContent='‹';back.setAttribute('aria-label','Back to AI Studio');back.onclick=()=>renderCreateHub();const title=document.createElement('h1');title.textContent=info[0];head.append(back,title);const note=document.createElement('p');note.className='notice';note.textContent=info[1];const action=document.createElement('button');action.className='btn gold';action.textContent=info[2];action.onclick=info[3];main.append(head,note,action);if(type==='translate'){const voice=document.createElement('button');voice.className='btn';voice.textContent='Import a voiceover';voice.style.marginTop='10px';voice.onclick=()=>openFeature('audio');main.append(voice);}screen.replaceChildren(main);
+}
+
+function toggleRow(label,key){
+ return `<div class="toggle"><span>${label}</span><button class="switch ${settings[key]?'on':''}" onclick="settings['${key}']=!settings['${key}'];this.classList.toggle('on');this.querySelector('i').style.marginLeft=settings['${key}']?'21px':'0'"><i></i></button></div>`;
+}
+function runFeature(type){
+ if(type==="director"){
+   window.neneBuildDirectorPlan();
+   return;
+ }
+ if(type==="characters"){
+   if(window.NENECharacters)return window.NENECharacters.render();
+   toast('Character Studio could not load. Refresh the app.');return;
+ }
+ if(type==="script"){if(window.neneOpenScriptWriter)return window.neneOpenScriptWriter();toast('AI Script Writer could not load. Refresh the app.');return;}
+ if(type==="editor"){window.neneOpenVideoEditor?.();return;}
+ toast("Draft saved");
+}
+
+function chips(arr){
+  return (arr||[]).map((x,i)=>`<button type="button" class="chip ${i===0?'active':''}" onclick="this.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));this.classList.add('active');return false;">${x}</button>`).join('');
+}
+
+window.neneCharacterReferenceData=null;
+function previewCharacterReference(e){
+  const file=e?.target?.files?.[0];
+  if(!file)return;
+  if(file.size>10*1024*1024){alert('Please choose a character reference under 10 MB.');return;}
+  neneReadImageData(file).then(data=>{
+    window.neneCharacterReferenceData=data;
+    const p=document.getElementById('characterPreview');
+    if(p)p.innerHTML=`<img src="${data}" style="width:100%;height:100%;object-fit:cover;border-radius:14px"><small style="position:absolute;left:10px;bottom:10px;background:#111c;padding:5px 8px;border-radius:8px;color:#f4c95d">Reference locked</small>`;
+  }).catch(err=>alert(err.message||'Could not read the reference image.'));
+}
+
+// Keep unfinished Story Studio edits while visiting Character Studio.
+function neneEnhanceStoryIdea(){
+ const field=document.getElementById('prompt');
+ if(!field||!field.value.trim()){alert('Write a story idea first.');return;}
+ const original=field.value.trim();
+ const proposed=original+'\n\nStory direction: Introduce the setting and main characters, show a clear goal or conflict, build tension through meaningful choices, and finish with a memorable resolution. Include visual actions, locations and emotional changes that can be filmed as short scenes.';
+ const preview=document.createElement('dialog');
+ preview.style.cssText='background:#15120c;color:#f7edda;border:1px solid #967735;border-radius:16px;padding:18px;max-width:min(560px,90vw)';
+ const heading=document.createElement('h2');heading.textContent='Review enhanced story idea';
+ const note=document.createElement('p');note.textContent='Optional writing guidance generated on this device. This is not an AI model response. No credits are charged.';
+ const edit=document.createElement('textarea');edit.value=proposed;edit.maxLength=6000;edit.style.cssText='width:100%;min-height:180px';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Keep original';cancel.onclick=()=>preview.close();
+ const apply=document.createElement('button');apply.type='button';apply.className='btn gold';apply.textContent='Use this version';apply.onclick=()=>{if(!edit.value.trim())return;field.value=edit.value.trim();preview.close();};
+ preview.append(heading,note,edit,cancel,apply);document.body.append(preview);
+ preview.addEventListener('close',()=>preview.remove(),{once:true});preview.showModal();
+}
+function neneSaveStoryDraft(){
+ const owner=window.NENECharacters?.owner;
+ if(!owner)return false;
+ const selected=[...document.querySelectorAll('.storyCharacterCheck:checked')].map(el=>characters[Number(el.value)]?.id).filter(Boolean);
+ const sceneDrafts=[...document.querySelectorAll('.storySceneTitle')].map((el,i)=>({
+  title:el.value,brief:document.querySelectorAll('.storySceneBrief')[i]?.value||'',
+  audio:document.querySelectorAll('.storySceneAudio')[i]?.value||'audio',
+  sound:document.querySelectorAll('.storySceneSound')[i]?.value||'',
+  characterIds:[...document.querySelectorAll('.sceneCharacterCheck[data-scene="'+i+'"]:checked')].map(c=>characters[Number(c.value)]?.id).filter(Boolean)
+ }));
+ try{
+  sessionStorage.setItem('nene_story_draft:'+owner,JSON.stringify({
+   prompt:document.getElementById('prompt')?.value||'',
+   direction:document.getElementById('storyCharacter')?.value||'',
+   filmFormat:document.getElementById('storyFormat')?.value||'16:9',
+   count:document.getElementById('storyScenes')?.value||'5',
+   duration:document.getElementById('neneDuration')?.value||'6',
+   resolution:document.getElementById('neneResolution')?.value||'720p',
+   selected,sceneDrafts
+  }));
+  return true;
+ }catch(_){toast('Could not save your story draft on this device.');return false;}
+}
+function neneStoryCreateCharacter(){
+ if(!neneSaveStoryDraft())return;
+ if(!window.NENECharacters?.render){toast('Character Studio is unavailable. Try again later.');return;}
+ window.NENECharacters.render();
+}
+function neneShowStoryCharacters(list){
+ list.innerHTML=characters.length ? characters.map((c,i)=>`<label class="creation" style="cursor:pointer"><input type="checkbox" class="storyCharacterCheck" value="${i}" style="width:20px;height:20px;margin-right:10px"><div class="thumb">${/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.referenceImage||'')?`<img alt="" src="${c.referenceImage}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:'🎭'}</div><div><b>${escapeNeneText(c.name)}</b><small>${escapeNeneText(c.desc||'Saved character profile')}</small></div></label>`).join('') : '<p class="notice">No saved characters yet. Create one in Character Studio, then reopen Story to Video.</p>';
+ document.querySelectorAll('.storyCharacterCheck').forEach(el=>el.addEventListener('change',storyCharacterSelectionChanged));
+ neneRestoreStoryDraft(true);
+}
+function neneRestoreStoryDraft(charactersOnly=false){
+ if(document.getElementById('storyScenes')?.dataset.directorTitle)return;
+ const owner=window.NENECharacters?.owner;
+ if(!owner)return;
+ let draft;
+ try{draft=JSON.parse(sessionStorage.getItem('nene_story_draft:'+owner)||'null');}catch(_){return;}
+ if(!draft)return;
+ if(!charactersOnly){
+ document.getElementById('prompt').value=draft.prompt||'';
+ document.getElementById('storyCharacter').value=draft.direction||'';
+ document.getElementById('storyFormat').value=draft.filmFormat==='9:16'?'9:16':'16:9';
+ const count=document.getElementById('storyScenes');if([...count.options].some(o=>o.value===draft.count))count.value=draft.count;
+ for(const [id,value] of [['neneDuration',draft.duration],['neneResolution',draft.resolution]]){
+  const input=document.getElementById(id);if(input&&[...input.options].some(o=>o.value===value))input.value=value;
+ }
+ }
+ for(const checkbox of document.querySelectorAll('.storyCharacterCheck')){
+  const c=characters[Number(checkbox.value)];
+  checkbox.checked=!!c&&draft.selected.includes(c.id);
+ }
+ renderStoryCharacterAssignments();
+ (draft.sceneDrafts||[]).forEach((scene,i)=>{
+  const title=document.querySelectorAll('.storySceneTitle')[i],brief=document.querySelectorAll('.storySceneBrief')[i],
+   audio=document.querySelectorAll('.storySceneAudio')[i],sound=document.querySelectorAll('.storySceneSound')[i];
+  if(title)title.value=scene.title||'';if(brief)brief.value=scene.brief||'';
+  if(audio){audio.value=scene.audio||'audio';audio.dispatchEvent(new Event('change'));}
+  if(sound)sound.value=scene.sound||'';
+  document.querySelectorAll('.sceneCharacterCheck[data-scene="'+i+'"]').forEach(el=>{
+   el.checked=scene.characterIds?.includes(characters[Number(el.value)]?.id)||false;
+  });
+ });
+
+}
+function openTool(type){
+ if(type==='text'||type==='image'){if(window.neneOpenVideoStudio)return window.neneOpenVideoStudio(type);toast('Video Studio could not load. Refresh the app.');return;}
+ if(type==='social'){if(window.neneOpenSocialContent)return window.neneOpenSocialContent();toast('Social Content could not load. Refresh the app.');return;}
+ if(type==="ad"){window.neneOpenAdvertisement();return;}
+ if(type==="director"){window.neneOpenDirector();return;}
+ setNav('create');
+ const titles={text:"Text → Video",image:"Image → Video",ad:"AI Advertisement",social:"Social Content",story:"Story to Video"};
+ const icons={text:"🎬",image:"🖼️",ad:"📢",social:"📱",story:"📖"};
+ let extra="";
+ if(type==="image") extra=`<div class="block"><div class="label">Source image</div><div class="upload preview" id="uploadPreview">＋ Tap to upload an image<input id="fileInput" type="file" accept="image/*" onchange="previewImages(event)"></div><small style="display:block;color:var(--muted);margin-top:7px">Image → Video currently uses one source image per generation. Multi-image scenes will be handled by Story → Video.</small></div>`;
+ if(type==="text") extra=`<div class="block"><div class="label">Your prompt</div><textarea id="prompt" placeholder="Describe the scene, subject, action and mood. NENE AI will turn it into a production-ready video prompt."></textarea><button type="button" class="btn" style="margin-top:8px" onclick="enhanceNenePrompt()">✨ Enhance my prompt</button><small style="display:block;color:var(--muted);margin-top:7px">Preview a structured prompt using your selected controls. Runs on this device; no credits used.</small></div>`;
+ if(type==="image") extra+=`<div class="block"><div class="label">Describe the motion</div><textarea id="prompt" placeholder="Example: Make the subject smile, move naturally, let the hair move in the breeze, cinematic camera movement..."></textarea></div>`;
+ if(type==="ad") extra=`<div class="block"><div class="label">What are you selling?</div><input class="field" id="product" placeholder="e.g. Luxury skincare brand"></div><div class="block"><div class="label">Ad template</div><div class="chips">${chips(["Product Launch","UGC Style","Luxury","Testimonial","Problem → Solution","Promo Offer"])}</div></div><div class="block"><div class="label">Ad brief</div><textarea id="prompt" placeholder="Describe your audience, offer, message and call to action..."></textarea></div>`;
+ if(type==="story") extra=`<div class="block"><div class="label">Story idea</div><textarea id="prompt" placeholder="Tell NENE AI the story, setting, conflict, important moments and ending..."></textarea></div><div class="block"><div class="label">Characters in this story</div><div id="storyCharacterList" class="list">Loading your characters…</div><small style="display:block;color:var(--muted);margin-top:7px">Select one or more saved characters. Character guidance reuses each selected character’s description. Exact visual identity is not guaranteed.</small></div><div class="block"><div class="label">Additional character direction</div><textarea id="storyCharacter" placeholder="Optional: what this character is doing or wearing in this story..."></textarea></div><div class="block"><label class="label" for="storyFormat">Film format</label><select id="storyFormat"><option value="16:9">Landscape (16:9)</option><option value="9:16">Vertical (9:16)</option></select></div><div class="block"><div class="label">Number of scenes</div><select id="storyScenes" onchange="renderStoryCharacterAssignments()"><option value="1">1 scene</option><option value="2">2 scenes</option><option value="3">3 scenes</option><option value="4">4 scenes</option><option value="5" selected>5 scenes</option><option value="8">8 scenes</option><option value="10">10 scenes</option></select></div><div class="block"><div class="label">Scene character assignments</div><div id="storySceneCharacters"></div><small style="display:block;color:var(--muted);margin-top:7px">Choose exactly which locked characters appear in each scene. The same character can appear in multiple scenes.</small></div><div class="notice">🎭 <b>Character Lock:</b> NENE AI reuses character descriptions in each assigned scene. A single-character scene can use its reference image; multiple-character scenes use descriptions. Exact visual identity is not guaranteed.</div>`;
+ let options = type==="story" ? `<div class="block"><div class="label">Genre</div><div class="chips">${chips(["Life Journey","Drama","Comedy","Love Story","Fantasy","Thriller"])}</div></div><div class="block"><div class="label">Character guidance</div><div class="notice">Saved descriptions guide each assigned scene. Single-character reference images can guide appearance; results may vary.</div></div>` :
+ type==="ad" ? `<div class="block"><div class="label">Ad style</div><div class="chips">${chips(["Realistic","Cinematic","Luxury","Modern","Minimalist"])}</div></div>` :
+ type==="image" ? `<div class="block"><div class="label">Motion controls</div><div class="row"><select id="neneImageMotion"><option>Natural, realistic movement</option><option>Slow, elegant movement</option><option>Gentle camera movement</option><option>Dynamic commercial movement</option><option>Subtle movement with stable framing</option></select><select id="neneImageCamera"><option>Smooth cinematic camera</option><option>Slow dolly-in</option><option>Gentle tracking shot</option><option>Slow orbit</option><option>Static locked camera</option></select></div><div class="row" style="margin-top:8px"><select id="neneImageStyle"><option>Photorealistic</option><option>Cinematic</option><option>Luxury commercial</option><option>Editorial</option><option>Documentary</option></select><select id="neneImageLighting"><option>Natural cinematic lighting</option><option>Golden-hour lighting</option><option>Soft diffused lighting</option><option>Luxury studio lighting</option><option>Dramatic high-contrast lighting</option></select></div><div class="notice" style="margin-top:10px">🔒 Identity protection: NENE AI will instruct the video model to preserve the source subject's face, clothing and overall appearance while adding motion.</div></div>` :
+ type==="text" ? `<div class="block"><div class="label">Production controls</div><div class="row"><select id="neneStyle"><option>Cinematic</option><option>Photorealistic</option><option>Luxury commercial</option><option>Documentary</option><option>Editorial</option><option>Dynamic</option></select><select id="neneShot"><option>Medium shot</option><option>Close-up</option><option>Wide establishing shot</option><option>Aerial shot</option><option>Tracking shot</option></select></div><div class="row" style="margin-top:8px"><select id="neneCamera"><option>Smooth cinematic camera</option><option>Slow dolly-in</option><option>Gentle tracking shot</option><option>Slow orbit</option><option>Static locked camera</option><option>Handheld documentary camera</option></select><select id="neneLighting"><option>Natural cinematic lighting</option><option>Golden-hour lighting</option><option>Luxury studio lighting</option><option>Dramatic high-contrast lighting</option><option>Soft diffused lighting</option><option>Neon night lighting</option></select></div><div class="block"><div class="label">Motion</div><select id="neneMotion" class="field"><option>Natural, realistic movement</option><option>Slow, elegant movement</option><option>Energetic dynamic movement</option><option>Subtle movement with stable framing</option><option>Fast commercial-style movement</option></select></div></div>` :
+ `<div class="block"><div class="label">Visual style</div><div class="chips">${chips(["Cinematic","Realistic","Animated","3D","Vintage","Dynamic"])}</div></div>`;
+ screen.innerHTML=`<main><div class="toolhead"><button class="back" aria-label="Back to Create" onclick="renderCreateHub()">‹</button><div><div class="eyebrow">${icons[type]} NENE AI</div><h1 style="font-size:28px">${titles[type]}</h1></div></div>${extra}${options}<div class="row block"><select id="neneDuration"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select><select id="neneResolution"><option value="1920x1080">1080p HD</option><option value="1280x720">720p</option><option value="3840x2160">4K (Pro)</option></select></div><div class="block"><div class="label">Video provider</div><select id="neneProvider" onchange="syncVideoProviderOptions()"><option value="auto">Auto (Best available)</option><option value="pixazo">Pixazo</option><option value="magic-hour">Magic Hour (free may watermark)</option><option value="ltx">LTX (provider plan)</option></select></div><div class="notice" id="neneProviderNotice">Real video generation is enabled when your secure NENE AI backend is connected. NENE AI does not add a watermark to your generated media. Provider branding, if any, is controlled by the provider and its plan.</div><div class="block"><button type="button" id="neneGenerateBtn" class="btn gold">${type==="story" ? "✨ Build Story Plan" : "✨ Generate "+titles[type]+" · Paid credits required"}</button></div></main>`;
+ const genBtn=document.getElementById('neneGenerateBtn');
+window.currentNeneToolType=type;
+if(type==="story"){
+ genBtn.disabled=true;
+ renderStoryCharacterAssignments();
+ const promptField=document.getElementById('prompt');
+ const enhance=document.createElement('button');enhance.type='button';enhance.className='btn';enhance.textContent='✨ Enhance my story';enhance.onclick=neneEnhanceStoryIdea;promptField?.after(enhance);
+ const characterList=document.getElementById('storyCharacterList');
+ const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='btn';shortcut.textContent='＋ Create character in Character Studio';
+ shortcut.disabled=true;shortcut.id='storyCreateCharacter';shortcut.onclick=neneStoryCreateCharacter;characterList?.after(shortcut);
+ const returnNote=document.createElement('small');returnNote.textContent='Your unfinished story is saved on this device. Return to Story → Video after saving the character.';shortcut.after(returnNote);
+ neneRestoreStoryDraft();
+}
+if(genBtn){
+  genBtn.type='button';
+  genBtn.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); if(genBtn.disabled) return false; if(type==="story") buildStoryPlan(); else window.generate(type); return false; };
+  genBtn.ontouchend=function(ev){ ev.preventDefault(); ev.stopPropagation(); if(genBtn.disabled) return false; if(type==="story") buildStoryPlan(); else window.generate(type); return false; };
+}
+syncVideoProviderOptions();
+return;
+}
+window.neneSelectedImages=[]; window.neneSelectedImageDataUri=null; window.neneSelectedImageDataUriPromise=null; window.currentNeneToolType=null; function previewImages(e){const input=e&&e.target;const files=input&&input.files?[...input.files]:[];if(!files.length)return;const file=files[0];window.neneSelectedImages=files;window.neneSelectedImageDataUri=null;window.neneSelectedImageDataUriPromise=neneReadImageData(file).then(data=>{window.neneSelectedImageDataUri=data;return data;});const p=document.getElementById('uploadPreview');if(!p)return;const objectUrl=URL.createObjectURL(file);p.innerHTML=`<img src="${objectUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:14px"><button type="button" id="neneChangeImage" style="position:absolute;right:8px;top:8px;border:1px solid #85641f;border-radius:10px;padding:7px 10px;background:#111;color:#f4c95d;font-weight:700;z-index:2">Change</button>`;p.style.position='relative';p.appendChild(input);input.style.display='none';const c=document.getElementById('neneChangeImage');if(c)c.onclick=()=>{window.neneSelectedImages=[];window.neneSelectedImageDataUri=null;window.neneSelectedImageDataUriPromise=null;input.value='';input.click();};}
+function getSelectedStoryCharacters(){
+  return [...document.querySelectorAll('.storyCharacterCheck:checked')].map(el=>Number(el.value));
+}
+function renderStoryCharacterAssignments(){
+  const box=document.getElementById('storySceneCharacters');
+  const count=Number(document.getElementById('storyScenes')?.value||5);
+  if(!box)return;
+  const sounds=[...box.querySelectorAll('.storySceneAudio')].map((n,i)=>({audio:n.value,sound:box.querySelectorAll('.storySceneSound')[i]?.value||'',title:box.querySelectorAll('.storySceneTitle')[i]?.value||'',brief:box.querySelectorAll('.storySceneBrief')[i]?.value||''}));
+  const assignments=new Map([...box.querySelectorAll('.sceneCharacterCheck')].map(input=>[`${input.dataset.scene}:${input.value}`,input.checked]));
+  const selected=getSelectedStoryCharacters();
+  if(!selected.length&&!document.getElementById('storyScenes')?.dataset.directorTitle){box.innerHTML='<div class="notice">Select at least one saved character to assign to your scenes. Your story idea is preserved.</div>';return;}
+  box.innerHTML=Array.from({length:count},(_,idx)=>{
+    return '<div class="block" style="margin:8px 0"><div class="label">Scene '+(idx+1)+'</div><div class="chips">'+selected.map(ci=>{const c=characters[ci];return '<label class="chip" style="cursor:pointer"><input type="checkbox" class="sceneCharacterCheck" data-scene="'+idx+'" value="'+ci+'" '+(assignments.get(idx+':'+ci)===false?'':'checked')+' style="margin-right:6px">🔒 '+escapeNeneText(c.name)+'</label>';}).join('')+'</div></div>';
+  }).join('');
+  box.querySelectorAll('.block').forEach((block,i)=>{
+    const longScenes=Number(document.getElementById('neneDuration')?.value)===30;
+    const standardTitles=['Opening','Inciting moment','Rising action','Turning point','Resolution'];
+    const standardBriefs=['Introduce the setting and characters.','Reveal the central problem or discovery.','Build the conflict and stakes.','Show a meaningful turning point.','Resolve the story with a memorable final image.'];
+    let titles=standardTitles,briefs=standardBriefs;
+    if(longScenes&&count===2){titles=['Opening','Resolution'];briefs=['Introduce the characters and the central goal or conflict.','Show the outcome and memorable final image.'];}
+    if(longScenes&&count===4){titles=['Opening','Discovery','Turning point','Resolution'];briefs=['Establish the characters and visual hook.','Introduce the key conflict or discovery.','Build toward a decisive turning point.','Resolve the story and hold a memorable final image.'];}
+    if(longScenes&&count===10){titles=['Opening','Characters and world','Inciting moment','First challenge','Rising stakes','Midpoint revelation','Setback','Climax setup','Climax','Resolution'];briefs=['Establish the world and a visual hook.','Develop the main characters and their goal.','Reveal the event that sets the story in motion.','Show the first obstacle or choice.','Increase the stakes and consequences.','Reveal a significant discovery or reversal.','Show a difficult setback or emotional low point.','Build toward the decisive confrontation.','Deliver the strongest action or emotional turning point.','Resolve the story with a memorable closing image.'];}
+    // Replace untouched short-story defaults when selecting a long film;
+    // preserve both fields if the creator wrote anything of their own.
+    const defaultsOnly=longScenes&&sounds[i]?.title===standardTitles[Math.min(i,4)]&&sounds[i]?.brief===standardBriefs[Math.min(i,4)];
+    const titleLabel=document.createElement('label');titleLabel.textContent='Scene title';
+    const titleInput=document.createElement('input');titleInput.className='field storySceneTitle';titleInput.maxLength=120;titleInput.value=(!defaultsOnly&&sounds[i]?.title)||titles[Math.min(i,titles.length-1)]||'Scene '+(i+1);titleLabel.append(titleInput);
+    const briefLabel=document.createElement('label');briefLabel.textContent='Scene action and visuals';
+    const briefInput=document.createElement('textarea');briefInput.className='field storySceneBrief';briefInput.maxLength=1200;briefInput.value=(!defaultsOnly&&sounds[i]?.brief)||briefs[Math.min(i,briefs.length-1)];briefLabel.append(briefInput);
+    block.append(titleLabel,briefLabel);
+    const label=document.createElement('label');label.textContent='Scene sound';const select=document.createElement('select');select.className='storySceneAudio';select.dataset.scene=i;select.innerHTML='<option value="audio">AI scene sound</option><option value="silent">Silent</option>';select.value=sounds[i]?.audio||'audio';const sound=document.createElement('textarea');sound.className='storySceneSound';sound.dataset.scene=i;sound.maxLength=500;sound.placeholder='Optional sound direction: dialogue, ambience or effects';sound.value=sounds[i]?.sound||'';sound.setAttribute('aria-label','Scene '+(i+1)+' sound direction');select.setAttribute('aria-label','Scene '+(i+1)+' sound');select.onchange=()=>sound.disabled=select.value==='silent';select.onchange();label.append(select);block.append(label,sound);});
+}
+function storyCharacterSelectionChanged(){
+  renderStoryCharacterAssignments();
+}
+function buildStoryPlan(){
+  const prompt=document.getElementById('prompt')?.value.trim();
+  const characterDirection=document.getElementById('storyCharacter')?.value.trim();
+  const scenes=Number(document.getElementById('storyScenes')?.value||5);
+  const selectedIndices=getSelectedStoryCharacters();
+  if(!prompt){alert('Please describe your story first.');return;}
+  if(!selectedIndices.length){alert('Please select at least one saved character first.');return;}
+  const selectedCharacters=selectedIndices.map(i=>characters[i]).filter(Boolean);
+  const genre=(document.querySelector('.chips .chip.active')?.textContent||'Life Journey').trim();
+  const templates=[
+    ['Opening','Establish the world, introduce the characters and create a visual hook.'],
+    ['Inciting moment','Introduce the central problem, desire or discovery that changes the direction of the story.'],
+    ['Rising action','Show the characters pursuing their goals while the stakes and emotion increase.'],
+    ['Turning point','Create the strongest visual or emotional change in the story.'],
+    ['Resolution','Deliver the outcome, emotional payoff and a memorable final image.']
+  ];
+  const scenePlans=[];
+  for(let i=0;i<scenes;i++){
+    const t=templates[scenes===2&&i===1?templates.length-1:Math.min(i,templates.length-1)];
+    const checks=[...document.querySelectorAll('.sceneCharacterCheck[data-scene="'+i+'"]:checked')].map(el=>Number(el.value));
+    const sceneCharacters=checks.map(ci=>characters[ci]).filter(Boolean);
+    if(!(document.querySelectorAll('.storySceneTitle')[i]?.value||'').trim()){alert('Give scene '+(i+1)+' a title.');return;}
+    if(!(document.querySelectorAll('.storySceneBrief')[i]?.value||'').trim()){alert('Describe the action for scene '+(i+1)+'.');return;}
+    scenePlans.push({
+      number:i+1,
+      title:(document.querySelectorAll('.storySceneTitle')[i]?.value||t[0]).trim().slice(0,120),
+      brief:(document.querySelectorAll('.storySceneBrief')[i]?.value||t[1]).trim().slice(0,1200),
+      characterLock:true,
+      generate_audio:document.querySelector('.storySceneAudio[data-scene="'+i+'"]')?.value!=='silent',
+      sound_direction:(document.querySelector('.storySceneSound[data-scene="'+i+'"]')?.value||'').trim(),
+      characters:sceneCharacters.map(c=>({
+        id:c.id,name:c.name,appearance:c.appearance||'',personality:c.personality||'',wardrobe:c.wardrobe||'',referenceImage:c.referenceImage||null
+      }))
+    });
+  }
+  const plan={
+    id:'story_'+Date.now(),
+    owner:window.NENECharacters?.owner,
+    title:(prompt.split(/\s+/).slice(0,7).join(' ')||'NENE AI Story'),
+    storyPrompt:prompt,
+    genre,
+    characterDirection,
+    characters:selectedCharacters.map(c=>({
+      id:c.id,name:c.name,appearance:c.appearance||'',personality:c.personality||'',wardrobe:c.wardrobe||'',referenceImage:c.referenceImage||null
+    })),
+    scenes:scenePlans,
+    characterLock:true,
+    createdAt:new Date().toISOString()
+  };
+  try{
+    const planKey='nene_story_plans_v2:'+plan.owner;
+    const plans=JSON.parse(localStorage.getItem(planKey)||'[]');
+    plans.unshift(plan);
+    localStorage.setItem(planKey,JSON.stringify(plans.slice(0,50),(key,value)=>key==='referenceImage'?undefined:value));
+  }catch(_){}
+  const button=document.getElementById('neneGenerateBtn');
+  if(button){button.disabled=true;button.innerHTML='✓ Story plan prepared with character guidance';}
+  const main=document.querySelector('main');
+  document.getElementById('neneStoryPlanPreview')?.remove();
+  document.getElementById('neneGenerateStoryScenesBtn')?.remove();
+  if(main){
+    const cards=scenePlans.map(sc=>'<div class="creation"><div class="thumb">🎬</div><div><b>Scene '+sc.number+': '+escapeNeneText(sc.title)+'</b><small>'+escapeNeneText(sc.brief)+'</small><small style="display:block;color:#d8b55b">🔒 '+escapeNeneText(sc.characters.map(c=>c.name).join(' + '))+' · character guidance</small></div></div>').join('');
+    main.insertAdjacentHTML('beforeend','<div id="neneStoryPlanPreview" class="block" style="margin-top:16px"><div class="label">Your scene plan</div><div class="list">'+cards+'</div><div class="notice" style="margin-top:10px">🎭 Character guidance: '+escapeNeneText(selectedCharacters.map(c=>c.name).join(', '))+' '+(selectedCharacters.length===1?'is':'are')+' assigned to the story scenes. Descriptions guide the outputs; exact visual identity is not guaranteed.</div></div>');
+  }
+  window.neneCurrentStoryPlan = plan;
+  toast('Story plan prepared with character guidance');
+  const generateStoryButton = document.createElement('button');
+  generateStoryButton.type = 'button';
+  generateStoryButton.className = 'btn gold';
+  generateStoryButton.style.marginTop = '10px';
+  generateStoryButton.id = 'neneGenerateStoryScenesBtn';
+  generateStoryButton.textContent = '🎬 Generate Story Scenes';
+  generateStoryButton.onclick = generateStoryScenes;
+  if(main) main.appendChild(generateStoryButton);
+}
+async function generateStoryScenes(){
+  if(typeof window.neneGenerateDurableStory!=='function'){alert('Story Studio is updating. Reload before generating.');return;}
+  return window.neneGenerateDurableStory(window.neneCurrentStoryPlan);
+}
+function toggleLock(){const b=document.getElementById('lockBtn');b.textContent=b.textContent.includes('ON')?'🔓 Character Lock: OFF':'🔒 Character Lock: ON'}
+async function neneReadImageData(file){
+  if(!file) throw new Error('Could not read the selected image.');
+  const objectUrl=URL.createObjectURL(file);
+  try{
+    // Use the browser's own image decoder first. This works with images the
+    // phone gallery can display even when the file MIME type is unusual.
+    const img=await new Promise((resolve,reject)=>{
+      const el=new Image();
+      el.onload=()=>resolve(el);
+      el.onerror=()=>reject(new Error('Image format could not be decoded by this browser.'));
+      el.src=objectUrl;
+    });
+
+    const sourceW=img.naturalWidth||img.width||0;
+    const sourceH=img.naturalHeight||img.height||0;
+    if(!sourceW||!sourceH) throw new Error('Image has no readable dimensions.');
+
+    // Normalize every supported/decodable phone image to a compact JPEG so
+    // the backend and Pixazo receive one predictable format.
+    const maxSide=2048;
+    const scale=Math.min(1,maxSide/Math.max(sourceW,sourceH));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(sourceW*scale));
+    canvas.height=Math.max(1,Math.round(sourceH*scale));
+    const ctx=canvas.getContext('2d',{alpha:false});
+    if(!ctx) throw new Error('Could not prepare the selected image.');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+    // Avoid FileReader here: some mobile browser/file-picker combinations
+    // can fail while reading a Blob even though the image itself is readable.
+    // Canvas.toDataURL produces the exact data URI the backend accepts.
+    const dataUri=canvas.toDataURL('image/jpeg',0.9);
+    if(!dataUri || !dataUri.startsWith('data:image/jpeg;base64,')){
+      throw new Error('Could not convert the selected image.');
+    }
+    return dataUri;
+  }catch(e){
+    throw new Error(e && e.message ? e.message : 'Could not read the selected image.');
+  }finally{
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function enhanceNenePrompt(){toast('Prompt Assist could not load. Refresh the app to try again.');}
+function neneCreationName(prompt,label){
+  const words=String(prompt||'').replace(/[^a-zA-Z0-9À-ÿ\s-]/g,' ').trim().split(/\s+/).filter(Boolean).slice(0,7);
+  const short=words.join(' ');
+  return (short ? short : label)+' · '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+window.generate = async function generate(type) {
+ if(type==='text'||type==='image'){if(window.neneOpenVideoStudio)return window.neneOpenVideoStudio(type);toast('Video Studio could not load. Refresh the app.');return;}
+  if(type==='social'){if(window.neneOpenSocialContent)return window.neneOpenSocialContent();toast('Social Content could not load. Refresh the app.');return;}
+  const promptEl = document.getElementById('nenePrompt') || document.getElementById('prompt') || document.querySelector('textarea');
+  let prompt = promptEl ? promptEl.value.trim() : '';
+  if (!prompt) {
+    alert(type === 'image' ? 'Please describe the motion you want first.' : 'Please enter a prompt first.');
+    return;
+  }
+  if(type === 'text'){
+    const style=document.getElementById('neneStyle')?.value || 'Cinematic';
+    const shot=document.getElementById('neneShot')?.value || 'Medium shot';
+    const camera=document.getElementById('neneCamera')?.value || 'Smooth cinematic camera';
+    const lighting=document.getElementById('neneLighting')?.value || 'Natural cinematic lighting';
+    const motion=document.getElementById('neneMotion')?.value || 'Natural, realistic movement';
+    prompt += ` Style: ${style}. Shot: ${shot}. Camera: ${camera}. Lighting: ${lighting}. Motion: ${motion}. Maintain realistic anatomy, coherent objects and consistent visual details throughout the shot.`;
+    if(window.NENEPromptAssist){const prepared=window.NENEPromptAssist.forGeneration(promptEl,prompt);if(prepared===null)return;prompt=prepared;}
+  } else if(type === 'image'){
+    const motion=document.getElementById('neneImageMotion')?.value || 'Natural, realistic movement';
+    const camera=document.getElementById('neneImageCamera')?.value || 'Smooth cinematic camera';
+    const style=document.getElementById('neneImageStyle')?.value || 'Photorealistic';
+    const lighting=document.getElementById('neneImageLighting')?.value || 'Natural cinematic lighting';
+    prompt += ` Style: ${style}. Camera: ${camera}. Lighting: ${lighting}. Motion: ${motion}. Preserve the exact subject identity, face, hair, clothing, colors, body proportions and important visual details from the source image. Do not change the person or turn them into a different person. Keep motion natural and temporally consistent.`;
+  }
+
+  // Commercial pricing is calculated by NENE's backend from the selected provider,
+  // model, resolution and duration. Never trust a browser-side fixed generation price.
+  let cost = 0;
+
+  if (type !== 'text' && type !== 'image') {
+    if (typeof credits !== 'undefined') {
+      credits -= cost;
+      neneCreditsCharged = true;
+    }
+    if (typeof updateCredits === 'function') updateCredits();
+    alert('This tool is unavailable. Please reopen NENE AI and try again.');
+    return;
+  }
+
+  const backendUrl = window.NENEBackend && window.NENEBackend.getUrl
+    ? window.NENEBackend.getUrl()
+    : '';
+  if (!backendUrl) {
+    alert('Connect the NENE AI backend first.');
+    return;
+  }
+
+  const durationEl = document.getElementById('neneDuration');
+  const resolutionEl = document.getElementById('neneResolution');
+  const requestedDuration = Number(durationEl ? durationEl.value : 10);
+  let resolution = resolutionEl ? resolutionEl.value : '1920x1080';
+
+  // LTX-2.5 Fast supports 6/8/10 seconds at 4K and 6–20 seconds at 720p/1080p.
+  let duration = requestedDuration;
+  if (resolution === '3840x2160') duration = requestedDuration <= 6 ? 6 : 10;
+  else if (requestedDuration === 5) duration = 6;
+  else if (requestedDuration === 15) duration = 16;
+  else if (requestedDuration >= 30) duration = 20;
+
+  let imageUri = null;
+
+  let neneCreditsCharged = false;
+  const button = document.getElementById('neneGenerateBtn');
+  if (!button) {
+    throw new Error('NENE AI could not find the Generate button. Please reopen this creation screen.');
+  }
+  const oldText = button.innerHTML;
+  if (button) {
+    button.disabled = true;
+    button.innerHTML = type === 'image' ? '⏳ Uploading image…' : '⏳ Generating…';
+  }
+
+  try {
+    if (type === 'image') {
+      const input = document.getElementById('fileInput');
+      const file = (window.neneSelectedImages && window.neneSelectedImages[0]) || (input && input.files && input.files[0]);
+      if (!file) throw new Error('Please upload an image first.');
+      if (file.size > 15 * 1024 * 1024) {
+        throw new Error('Please choose an image under 15 MB.');
+      }
+      // Do not reject phone/gallery formats here. We normalize the selected image
+      // to JPEG in neneReadImageData before sending it to the backend.
+      const dataUri = window.neneSelectedImageDataUri || (window.neneSelectedImageDataUriPromise ? await window.neneSelectedImageDataUriPromise : await neneReadImageData(file));
+      if (button) button.innerHTML = '☁️ Uploading image…';
+      const uploadResp = await fetch(backendUrl.replace(/\/$/,'') + '/api/image-upload', {method:'POST',headers:await window.NENEBackend.authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({data_uri:dataUri})});
+      if (!uploadResp.ok) throw new Error(await uploadResp.text() || 'Image upload failed.');
+      const uploadData = await uploadResp.json();
+      imageUri = uploadData.image_url;
+      if (!imageUri) throw new Error('Backend did not return a public image URL.');
+    }
+
+    if (button) button.innerHTML = '⏳ Sending to NENE AI…';
+    const providerEl = document.getElementById('neneProvider');
+    const provider = providerEl ? providerEl.value : 'auto';
+    syncVideoProviderOptions();
+    const effectiveResolutionEl = document.getElementById('neneResolution');
+    if(provider === 'magic-hour'){
+      if(resolution === '1920x1080') resolution = '1080p';
+      else if(resolution === '1280x720') resolution = '720p';
+      else if(resolution === '3840x2160') resolution = '1080p';
+    }
+    // Ask the backend for the current provider cost and NENE margin quote.
+    // Auto reserves against the first configured provider in the backend's routing
+    // order; if Auto later falls back, the backend can safely settle the actual cost.
+    let quoteProvider = provider;
+    let quoteModel = provider === 'magic-hour' ? 'ltx-2.5' : 'ltx-2-5-fast';
+    if(provider === 'auto'){
+      const infoResp = await fetch(backendUrl.replace(/\/$/,'') + '/api/provider-info', {cache:'no-store'});
+      if(!infoResp.ok) throw new Error('NENE AI pricing could not verify the available provider.');
+      const info = await infoResp.json();
+      quoteProvider = (info.selection_order || ['pixazo','magic-hour','ltx']).find(p => info.providers?.[p]?.configured);
+      if(!quoteProvider) throw new Error('NENE AI has no configured video provider available.');
+      quoteModel = quoteProvider === 'magic-hour' ? 'ltx-2.5' : 'ltx-2-5-fast';
+    } else if(provider === 'pixazo'){
+      // The connected Pixazo endpoint is LTX Video 2.5; its current public rate
+      // is $0.45 for a 5-second 1280×704 clip, i.e. $0.09/sec after free balance.
+      quoteModel = 'ltx-2-5-lite';
+    }
+
+    const quoteResp = await fetch(backendUrl.replace(/\/$/,'') + '/api/pricing/quote', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      cache:'no-store',
+      body:JSON.stringify({provider:quoteProvider, model:quoteModel, resolution, duration})
+    });
+    if(!quoteResp.ok) throw new Error('NENE AI pricing is temporarily unavailable. Please try again in a moment.');
+    const quote = await quoteResp.json();
+    cost = Number(quote.recommended_credits);
+    if(!Number.isFinite(cost) || cost < 0) throw new Error('NENE AI returned an invalid generation price.');
+    if (typeof credits !== 'undefined' && credits < cost) {
+      alert('Not enough NENE credits. This generation requires ' + cost + ' credits.');
+      return;
+    }
+    if (typeof credits !== 'undefined') credits -= cost;
+    if (typeof updateCredits === 'function') updateCredits();
+    const payload = {
+      type: type === 'image' ? 'image-to-video' : 'text-to-video',
+      prompt,
+      // Auto may fall back to Magic Hour, so use a model ID that both the
+      // router and Magic Hour can normalize safely.
+      model: provider === 'magic-hour' || provider === 'auto' ? 'ltx-2.5' : 'ltx-2-5-fast',
+      resolution,
+      duration,
+      provider
+    };
+    if (imageUri) payload.image_uri = imageUri;
+
+    const idempotencyKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+      ? window.crypto.randomUUID()
+      : 'nene_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+    try { localStorage.setItem('nene_generation_idempotency', idempotencyKey); } catch (_) {}
+    const response = await window.NENEBackend.generate(payload, idempotencyKey);
+    const jobId = response && (response.job_id || response.id || response.jobId);
+    if (!jobId) throw new Error('The backend did not return a generation job ID.');
+    const activeProvider = String(response?.provider || provider || 'auto').toLowerCase();
+    const mode = type === 'image' ? 'image-to-video' : 'text-to-video';
+    recordNeneJob({id:jobId,status:'QUEUED',type:type==='image'?'Image → Video':'Text → Video',mode,provider:activeProvider,prompt,duration,resolution,cost,creditCharged:neneCreditsCharged});
+    try {
+      localStorage.setItem('nene_pending_job', JSON.stringify({
+        jobId, mode, type, prompt, provider: activeProvider, idempotencyKey, createdAt: new Date().toISOString()
+      }));
+    } catch (_) {}
+    const final = await window.NENEBackend.waitForJob(
+      jobId, mode, activeProvider,
+      function(job){
+        const s = String(job?.status || '').toUpperCase();
+        if (button) {
+          if (s === 'QUEUED') button.innerHTML = '⏳ Queued…';
+          else if (s === 'PROCESSING') button.innerHTML = '🎬 Generating…';
+          else if (s) button.innerHTML = '⏳ ' + s + '…';
+        }
+      },
+      900000, 7000
+    );
+    const finalStatus = String(final?.status || '').toLowerCase();
+    if (['failed','error','cancelled','canceled'].includes(finalStatus)) {
+      const detail = final?.error?.message || final?.error || final?.message || 'Video generation failed.';
+      throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    }
+    const videoUrl =
+      final?.video_url ||
+      final?._nene_video_url ||
+      final?.result?.video_url ||
+      final?.output?.video_url ||
+      final?.output?.media_url?.[0] ||
+      final?.result?.media_url?.[0] ||
+      final?.downloads?.[0]?.url ||
+      final?.result?.downloads?.[0]?.url ||
+      final?.result?.url ||
+      final?.url;
+    if (!videoUrl) throw new Error('Generation finished, but no video URL was returned.');
+    try {
+      localStorage.removeItem('nene_pending_job');
+      localStorage.removeItem('nene_generation_idempotency');
+    } catch (_) {}
+    updateNeneJob(jobId,{status:'COMPLETED',videoUrl});
+
+    const container =
+      document.getElementById('neneGenerationResult') ||
+      document.querySelector('.result, .generation-result, [data-result]');
+    const label = type === 'image' ? 'Image → Video' : 'Text → Video';
+    const html = `
+      <div style="margin-top:18px;padding:16px;border:1px solid rgba(212,175,55,.45);border-radius:16px;background:rgba(255,255,255,.04)">
+        <h3>Done</h3><p>Check in My Creations for the finished video.</p>
+        <button type="button" class="btn" onclick="renderCreations('videos')">Go to My Creations</button>
+      </div>`;
+    if (container) {
+      container.innerHTML = html;
+      container.style.display = '';
+    } else {
+      const section = document.querySelector('main') || document.body;
+      section.insertAdjacentHTML('beforeend', html);
+    }
+
+    if (typeof creations !== 'undefined') {
+      creations.unshift({
+        jobId,
+        name: neneCreationName(prompt, label),
+        type: label,
+        prompt,
+        videoUrl,
+        provider: activeProvider,
+        duration,
+        resolution,
+        icon: type === 'image' ? '🖼️' : '🎬',
+        createdAt: new Date().toISOString()
+      });
+      if (typeof saveState === 'function') saveState();
+
+    }
+  } catch (err) {
+    try {
+      const pending = JSON.parse(localStorage.getItem('nene_pending_job') || 'null');
+      if (pending && pending.jobId) {
+        const msg = String(err?.message || err);
+        if (/failed|error|cancelled|canceled/i.test(msg)) localStorage.removeItem('nene_pending_job');
+      }
+    } catch (_) {}
+    const pendingStillActive = err && err.code === 'NENE_JOB_PENDING';
+    if (typeof jobId !== 'undefined' && jobId) updateNeneJob(jobId,{status:pendingStillActive?'PROCESSING':'FAILED',error:pendingStillActive?null:(err?.message||String(err))});
+    // Refund only when NENE AI actually charged this generation attempt.
+    // Provider-side rejections (for example insufficient Magic Hour credits)
+    // must never consume the user's NENE AI credits.
+    if (!pendingStillActive && neneCreditsCharged) {
+      if (typeof credits !== 'undefined') credits = Math.min(1000, credits + cost);
+      neneCreditsCharged = false;
+      if (typeof updateCredits === 'function') updateCredits();
+    }
+    let userMessage = err?.message || String(err);
+    try {
+      const parsed = JSON.parse(userMessage);
+      const detail = parsed?.detail;
+      if (Array.isArray(detail) && detail[0]?.error) {
+        const providerError = detail[0].error;
+        if (providerError.code === 'card_required') {
+          userMessage = 'Pixazo requires a payment card for this API account before it can use its Free Tier. NENE AI will not ask you to add a card. Choose Magic Hour for a no-card test, or add the card in Pixazo if you want to use Pixazo.';
+        } else if (providerError.code === 'insufficient_credits') {
+          userMessage = 'Magic Hour does not have enough provider credits for this generation. These are Magic Hour credits, not NENE AI credits. NENE AI has refunded this failed attempt, and no second provider will be charged automatically.';
+        } else {
+          userMessage = providerError.message || userMessage;
+        }
+      }
+    } catch (_) {}
+    alert((pendingStillActive ? 'Video is still processing: ' : 'Video generation failed: ') + userMessage);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = oldText || '✨ Generate Video';
+    }
+  }
+}
+
+function typeLabel(t){return {text:"Text → Video",image:"Image → Video",ad:"AI Advertisement",social:"Social Content",story:"Story → Video"}[t]}
+function typeIcon(t){return {text:"🎬",image:"🖼️",ad:"📢",social:"📱",story:"📖"}[t]}
+function syncVideoProviderOptions(){
+  const providerEl=document.getElementById('neneProvider');
+  const resolutionEl=document.getElementById('neneResolution');
+  const noticeEl=document.getElementById('neneProviderNotice');
+  if(!providerEl || !resolutionEl) return;
+  const provider=providerEl.value;
+  const current=resolutionEl.value;
+  if(provider==='magic-hour'){
+    const durationEl=document.getElementById('neneDuration');
+    if(durationEl){
+      const d=durationEl.value;
+      durationEl.innerHTML='<option value="3">3 seconds (Free)</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option>';
+      durationEl.value=['3','5','10','15','30'].includes(d) ? d : '3';
+    }
+    resolutionEl.innerHTML='<option value="480p">480p (Free)</option><option value="720p">720p (Paid)</option><option value="1080p">1080p (Paid)</option>';
+    if(current==='1920x1080') resolutionEl.value='1080p';
+    if(current==='1280x720') resolutionEl.value='720p';
+    if(!['480p','720p','1080p'].includes(resolutionEl.value)) resolutionEl.value='480p';
+    if(noticeEl) noticeEl.innerHTML='⚠️ <b>Magic Hour:</b> free-tier exports may include Magic Hour branding/watermark. NENE AI cannot remove provider watermarks. Use an eligible paid Magic Hour plan for watermark-free output.';
+  }else{
+    const durationEl=document.getElementById('neneDuration');
+    if(provider==='auto'){
+      if(durationEl){
+        const d=durationEl.value;
+        durationEl.innerHTML='<option value="3">3 seconds (safe fallback)</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option>';
+        durationEl.value=['3','5','10','15','30'].includes(d) ? d : '3';
+      }
+      resolutionEl.innerHTML='<option value="480p">480p (safe fallback)</option><option value="1280x720">720p</option><option value="1920x1080">1080p HD</option><option value="3840x2160">4K (Pro)</option>';
+      if(current==='480p') resolutionEl.value='480p';
+      else if(current==='720p') resolutionEl.value='1280x720';
+      else if(current==='1080p') resolutionEl.value='1920x1080';
+      else if(['1920x1080','1280x720','3840x2160'].includes(current)) resolutionEl.value=current;
+      else resolutionEl.value='480p';
+    } else {
+      resolutionEl.innerHTML='<option value="1920x1080">1080p HD</option><option value="1280x720">720p</option><option value="3840x2160">4K (Pro)</option>';
+      if(current==='480p') resolutionEl.value='1280x720';
+      else if(current==='720p') resolutionEl.value='1280x720';
+      else if(current==='1080p') resolutionEl.value='1920x1080';
+      else if(['1920x1080','1280x720','3840x2160'].includes(current)) resolutionEl.value=current;
+      else resolutionEl.value='1920x1080';
+    }
+    if(noticeEl){
+      if(provider==='pixazo') noticeEl.innerHTML='✅ <b>Pixazo:</b> NENE AI does not add a watermark. Provider terms and plan limits still apply.';
+      else if(provider==='ltx') noticeEl.innerHTML='ℹ️ <b>LTX:</b> NENE AI does not add a watermark. Any provider branding depends on the LTX service/account being used.';
+      else noticeEl.innerHTML='✨ <b>Auto:</b> NENE AI chooses the best configured provider. The 3-second/480p options are the safest fallback if Pixazo requires a card; Auto will not charge a second provider after an accepted job.';
+    }
+  }
+}
+function updateCredits(){credits=Number.isFinite(window.NENE_PAID_WALLET)?window.NENE_PAID_WALLET:0;document.getElementById('credits').textContent=Number.isFinite(window.NENE_PAID_WALLET)?credits.toLocaleString():'—';const homeBalance=document.getElementById('homePaidBalance');if(homeBalance)homeBalance.textContent=Number.isFinite(window.NENE_PAID_WALLET)?credits.toLocaleString():'—';saveState()}
+function showModal(x){document.getElementById('modalbox').innerHTML=x;document.getElementById('modal').classList.add('show')}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+function saveCreation(){toast("Saved to My Creations");closeModal();renderCreations()}
+function shareDemo(){toast("Share flow is ready for the real app");}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
+function neneAddCreationHelp(root,tool){
+ if(!root)return;
+ const names={text:'Text-to-Video',image:'Image-to-Video',director:'AI Director',story:'Story-to-Video',voice:'AI Voice',social:'Social Video'};
+ const link=document.createElement('a');
+ if(tool==='voice'||tool==='social')link.className='btn';
+ link.href='./creation-help.html#'+tool;
+ link.textContent=names[tool]+' help';
+ link.target='_blank';
+ link.rel='noopener';
+ root.append(link);
+}
+function renderCreations(category){
+ setNav('creations');
+ const sections={
+  videos:['Videos','Finished videos and pending generations.'],
+  photos:['Photos','Edited photos and edits in progress.'],
+  plans:['AI Director plans','Saved scripts and scene plans.'],
+  stories:['Story films','Saved stories and assembled films.'],
+  ads:['Advertisements','Pending and finished ads.'],
+  social:['Social videos','Pending and finished social clips.'],
+  edits:['Video edits','Drafts and exports from Video Editor.'],
+  voice:['AI Voice','Saved voice tracks and narration.']
+ };
+ if(category==='plans')return window.neneOpenDirectorPlans(true);
+ if(category && Object.hasOwn(sections,category)){
+  screen.innerHTML='<main><div class="toolhead"><button type="button" class="back" aria-label="Back to My Creations" onclick="renderCreations()">‹</button><h1>'+sections[category][0]+'</h1></div><button type="button" class="btn secondary" onclick="renderCreations(\''+category+'\')">Refresh</button><div class="list" id="neneCreationCategory" aria-live="polite"></div></main>';
+  const list=document.getElementById('neneCreationCategory');
+  if(category==='videos'||category==='photos'){
+   const tabs=document.createElement('div');
+   tabs.className='library-tabs';
+   for(const key of ['videos','photos','plans']){
+    if(key==='photos' && window.NENE_PHOTO_DESIGN_PREVIEW!==true)continue;
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=key==='plans'?'Plans':sections[key][0];
+    if(key===category)button.setAttribute('aria-current','page');
+    button.onclick=()=>{if(key!==category)window.renderCreations(key)};
+    tabs.append(button);
+   }
+   list.parentNode.querySelector('.toolhead').after(tabs);
+  }
+  if(category==='videos'){neneAddCreationHelp(list.parentNode,'text');neneAddCreationHelp(list.parentNode,'image');}
+  if(category==='stories')neneAddCreationHelp(list.parentNode,'story');
+  if(category==='videos'){
+   list.innerHTML=`<div class="video-filters" role="group" aria-label="Filter videos">
+    <button type="button" data-show="all" aria-pressed="true">All</button>
+    <button type="button" data-show="pending" aria-pressed="false">Creating</button>
+    <button type="button" data-show="done" aria-pressed="false">Done</button>
+    <button type="button" data-show="failed" aria-pressed="false">Failed</button>
+   </div>
+   <section data-status="pending"><h2>Pending generations</h2><div id="nenePendingVideos" class="list"></div></section>
+   <section data-status="done"><h2>Finished videos</h2><div id="neneFinishedVideos" class="list"></div></section>
+   <div data-status="failed"><section id="neneStoppedVideos" hidden><h2>Failed or cancelled videos</h2><div class="list"></div></section><p class="no-stops" hidden>No failed or cancelled videos shown.</p></div>`;
+   const filters=list.querySelectorAll('[data-show]');
+   for(const filter of filters)filter.onclick=()=>{
+    for(const button of filters)button.setAttribute('aria-pressed',String(button===filter));
+    for(const group of list.querySelectorAll('[data-status]')){
+     group.hidden=filter.dataset.show!=='all' && group.dataset.status!==filter.dataset.show;
+     if(group.hidden)group.querySelectorAll('video').forEach(video=>video.pause());
+    }
+    list.querySelector('.no-stops').hidden=filter.dataset.show!=='failed';
+   };
+   window.neneLoadPendingVideos?.(document.getElementById('nenePendingVideos'));
+   window.neneLoadFinishedVideos?.(document.getElementById('neneFinishedVideos'));
+   const local=creations.filter(item=>item.videoUrl && !item.generationId && /^https?:\/\//i.test(item.videoUrl));
+   for(const item of local){
+    const article=document.createElement('article');
+    article.className='block';
+    const title=document.createElement('b');
+    title.textContent=item.name||'Saved video';
+    const video=document.createElement('video');
+    video.controls=true;
+    video.playsInline=true;
+    video.preload='metadata';
+    video.style.width='100%';
+    video.src=item.videoUrl;
+    const remove=document.createElement('button');
+    remove.type='button';remove.className='btn';remove.textContent='Delete video';
+    remove.onclick=()=>{
+     if(!creations.includes(item)||!window.confirm('Delete this saved video from My Creations?'))return;
+     creations=creations.filter(saved=>saved!==item);saveState();article.remove();
+    };
+    article.append(title,video,remove);
+    list.querySelector('[data-status=done]').append(article);
+   }
+  }
+  if(category==='voice')window.neneLoadSavedVoiceTracks?.(list);
+  if(category==='ads')window.neneLoadAdvertisements?.(list);
+  if(category==='social')window.neneLoadSocialVideos?.(list);
+  if(category==='edits')window.neneLoadVideoEdits?.(list);
+  if(category==='photos')window.neneLoadSavedPhotos?.(list);
+  if(category==='stories'){
+   list.id='neneStoryFilms';
+   window.neneLoadStoryLibrary?.(list);
+  }
+  return;
+ }
+ screen.innerHTML='<main class="creative-library"><h1>My Creations</h1><div class="grid">'+Object.entries(sections).filter(([key])=>key!=='photos'||window.NENE_PHOTO_DESIGN_PREVIEW===true).map(([key,[title,description]])=>'<button type="button" class="card" onclick="renderCreations(\''+key+'\')"><b>'+title+'</b><small>'+description+'</small></button>').join('')+'<button type="button" class="card" onclick="renderProjects()"><b>Projects</b><small>Open your creative workspaces.</small></button><button type="button" class="card" onclick="openFeature(\'characters\')"><b>Characters</b><small>Open your saved characters.</small></button><button type="button" class="card" onclick="createProject()"><b>New Project</b></button></div></main>';
+}
+// The dedicated Profile module installs the account and settings actions.
+function renderProfile(){
+ setNav('profile');
+ screen.innerHTML='<main><h1>Your Profile</h1><p class="notice">Profile controls could not load. Refresh the app to try again.</p><button class="btn" onclick="location.reload()">Refresh app</button></main>';
+}
+document.querySelectorAll('.nav').forEach(button=>button.addEventListener('click',()=>{
+ switch(button.dataset.nav){
+  case 'home': recoverPendingJob(); renderHome(); break;
+  case 'creations': renderCreations(); break;
+  case 'profile': renderProfile(); break;
+  case 'create': renderCreateHub(); break;
+ }
+}));
+renderHome();
+recoverPendingJob();
+resumeActiveNeneJobs();
+</script>
+
+<script id="nene-mobile-navigation-fallback">
+(function(){
+  document.addEventListener('click', function(e){
+    const card=e.target.closest && e.target.closest('.card');
+    if(!card) return;
+    const m=(card.getAttribute('onclick')||'').match(/openTool\('([^']+)'\)/);
+    if(m && typeof window.openTool==='function'){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      window.openTool(m[1]);
+    }
+  }, true);
+})();
+</script>
+ <script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('DOMContentLoaded', () => {
+    navigator.serviceWorker.register('./sw.js?v=78', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+  });
+}
+</script>
+<script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
+<script src="./auth-config.js?v=53"></script>
+<script src="./app-api-route.js?v=1"></script>
+<script src="./account-setup.js?v=51"></script>
+<script src="./profile.js?v=64"></script>
+<script src="./characters.js?v=52"></script>
+<script src="./script-writer.js?v=51"></script>
+<script src="./editor-model.js?v=50"></script>
+<script src="./editor-store.js?v=50"></script>
+<script src="./editor-mp4.js?v=51"></script>
+<script src="./editor-media.js?v=51"></script>
+<script src="./editor-billing.js?v=51"></script>
+<script src="./video-editor.js?v=61"></script>
+<script src="./auth.js?v=62"></script>
+<script src="./feedback.js?v=2"></script>
+<script src="./studio-ui.js?v=53"></script>
+<script src="./director.js?v=61"></script>
+<script src="./payment-surface.js?v=1"></script>
+<script src="./paid-access.js?v=59"></script>
+<script src="./creation-assistant.js?v=1"></script>
+<script src="./ad-studio.js?v=60"></script>
+<script src="./social-content.js?v=58"></script>
+<script src="./prompt-assist.js?v=50"></script>
+<script src="./output-report.js?v=50"></script>
+<script src="./video-studio.js?v=77"></script>
+<script src="./story-studio.js?v=75"></script>
+<script src="./privacy-actions.js?v=51"></script>
+
+<script src="./photo-design.js?v=16"></script>
+<script src="./lip-sync.js?v=2"></script>
+<script src="./translate-subtitles.js?v=3"></script>
+<script src="./premiere.js?v=2"></script>
+<script src="./workspace.js?v=1"></script>
+<script src="./layout.js?v=68"></script>
+</body>
+</html>
+
+
+
+
+
+

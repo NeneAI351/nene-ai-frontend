@@ -27,6 +27,12 @@ public final class MainActivity extends ComponentActivity {
     private ValueCallback<Uri[]> upload;
     private Downloads downloads;
     private boolean clearAfterLoad;
+    private StartupShell startupShell;
+    private volatile boolean useBundledShell;
+    private boolean fallbackAttempted, fallbackPending, ordinaryLaunch;
+    private int startupProbe;
+    private static final String STARTUP_PREFS = "nene_startup";
+    private static final String CACHED_SHELL = "has_cached_public_shell_v1";
 
     static boolean internal(Uri u) {
         return u != null && "https".equals(u.getScheme()) &&
@@ -89,7 +95,19 @@ public final class MainActivity extends ComponentActivity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         downloads = new Downloads(this,web);
+        startupShell = new StartupShell(this);
         web.setWebViewClient(new WebViewClient(){
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (useBundledShell && startupShell!=null) {
+                    WebResourceResponse response=startupShell.respond(request);
+                    if (response!=null) return response;
+                }
+                return super.shouldInterceptRequest(view,request);
+            }
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon) {
+                if (useBundledShell && StartupShell.plainHome(Uri.parse(url))) fallbackPending=false;
+                super.onPageStarted(view,url,favicon);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri u = request.getUrl();
@@ -102,15 +120,20 @@ public final class MainActivity extends ComponentActivity {
                 return true;
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-                if (req.isForMainFrame()) failed();
+                if (req.isForMainFrame()) failed(req.getUrl());
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse response) {
-                if (req.isForMainFrame()) failed();
+                if (req.isForMainFrame()) failed(req.getUrl());
             }
             @Override public void onPageFinished(WebView view,String url) {
                 if (clearAfterLoad && internal(Uri.parse(url))) {
                     view.clearHistory();
                     clearAfterLoad=false;
+                }
+                if (ordinaryLaunch && StartupShell.plainHome(Uri.parse(url))) {
+                    retry.setVisibility(View.GONE);
+                    view.setVisibility(View.VISIBLE);
+                    probeCachedShell(++startupProbe, 0);
                 }
             }
         });
@@ -157,19 +180,57 @@ public final class MainActivity extends ComponentActivity {
         bars().show(WindowInsetsCompat.Type.systemBars());
         exitMovie.onCustomViewHidden();
     }
-    private void failed() {
+    /** Observe only the public worker-controller boolean, never tokens or account data. */
+    private void probeCachedShell(int revision,int attempt) {
+        if (web==null||revision!=startupProbe||attempt>20||
+                !StartupShell.plainHome(Uri.parse(String.valueOf(web.getUrl())))) return;
+        web.evaluateJavascript("(function(){return !!(navigator.serviceWorker && navigator.serviceWorker.controller)})()", value -> {
+            if (web==null||revision!=startupProbe) return;
+            if ("true".equals(value)) {
+                getSharedPreferences(STARTUP_PREFS,MODE_PRIVATE).edit().putBoolean(CACHED_SHELL,true).apply();
+                // Future in-app navigations may use the normal live or SW cache.
+                useBundledShell=false;
+            } else web.postDelayed(()->probeCachedShell(revision,attempt+1),500);
+        });
+    }
+    private void failed(Uri failedUri) {
+        if (fallbackPending) return;
+        // Cold or interrupted launches fall back to our own public snapshot,
+        // keeping the same trusted HTTPS origin and existing login storage.
+        if (ordinaryLaunch && StartupShell.plainHome(failedUri) && !fallbackAttempted &&
+                startupShell!=null && startupShell.ready()) {
+            fallbackAttempted=true;
+            fallbackPending=true;
+            useBundledShell=true;
+            getSharedPreferences(STARTUP_PREFS,MODE_PRIVATE).edit().putBoolean(CACHED_SHELL,false).apply();
+            web.post(()->{
+                if (web==null) return;
+                retry.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);
+                web.stopLoading();web.loadUrl(HOME);
+            });
+            return;
+        }
         web.setVisibility(View.INVISIBLE);
         retry.setVisibility(View.VISIBLE);
         retry.setOnClickListener(v -> {
             retry.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
-            web.reload();
+            fallbackPending=false;
+            if (ordinaryLaunch && startupShell!=null && startupShell.ready()) {
+                fallbackAttempted=true;useBundledShell=true;web.loadUrl(HOME);
+            } else web.reload();
         });
     }
     private void open(Intent intent) {
         Uri u=intent.getData();
         boolean valid=Intent.ACTION_VIEW.equals(intent.getAction()) && internal(u) && "/".equals(u.getEncodedPath());
         clearAfterLoad=true;
+        startupProbe++;
+        ordinaryLaunch=!valid;
+        boolean cached=getSharedPreferences(STARTUP_PREFS,MODE_PRIVATE).getBoolean(CACHED_SHELL,false);
+        useBundledShell=ordinaryLaunch&&!cached&&startupShell!=null&&startupShell.ready();
+        fallbackAttempted=useBundledShell;
+        fallbackPending=false;
         web.loadUrl(valid ? u.toString() : HOME);
         setIntent(new Intent(Intent.ACTION_MAIN));
     }
@@ -193,6 +254,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onDestroy() {
         if (upload!=null) upload.onReceiveValue(null);
         if (web!=null) {
+            startupProbe++;
             closeMovie();
             downloads.close();
             root.removeView(web);
