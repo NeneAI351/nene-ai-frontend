@@ -1,0 +1,233 @@
+/* Public NENE AI checkout. The server, never browser state, confirms payment and credits. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const base = window.NENE_DIRECTOR_CONFIG?.backendUrl?.replace(/\/$/, '');
+  const appBlocked = window.NENE_PLAY_PAYMENT_SURFACE === true;
+  const referencePattern = /^nene_[0-9a-f]{32}$/;
+  const key = id => 'nene-payment-live-v1:' + id;
+  const methods = new Set(['','card','bank','bank_transfer','ussd']);
+  const labels = {'':'secure payment',card:'card payment',bank:'bank payment',bank_transfer:'bank transfer',ussd:'USSD payment'};
+  const titles = {1:['CREDITS','Buy credits','Choose a package for your next creation.'],2:['PAYMENT METHOD','Choose how to pay','Review your order and select a payment method.'],3:['PAYMENT','Complete your payment','Open the protected payment page to complete your order, then return here.'],4:['VERIFYING','Confirming payment','We will check your payment before adding any credits.'],5:['COMPLETED','Payment successful','Your payment has been verified and the credit delivery confirmed.']};
+  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false;
+  const status = message => { $('testStatus').textContent=message; };
+  const money = v => '₦'+Number(v).toLocaleString('en-NG');
+  const count = v => Number(v).toLocaleString('en-NG')+' credits';
+  const selectedPackage=()=>catalog.find(p=>p.id===selection);
+  function validCheckoutUrl(value){
+    if(typeof value!=='string'||/[\s\\]/.test(value))return false;
+    try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='checkout.paystack.com'&&!u.username&&!u.password&&(!u.port||u.port==='443')&&u.pathname.length>1;}catch(_){return false;}
+  }
+  function savedOrder(id){
+    try{
+      const v=JSON.parse(localStorage.getItem(key(id)));
+      if(v?.owner===id&&referencePattern.test(v.reference))return {reference:v.reference,url:validCheckoutUrl(v.url)?v.url:null,packageId:typeof v.packageId==='string'?v.packageId:null,method:methods.has(v.method)?v.method:''};
+    }catch(_){}
+    return null;
+  }
+  function showStep(n){
+    step=n;
+    draw();
+    $('pageTitle').focus({preventScroll:true});
+    try{window.scrollTo({top:0,behavior:'instant'});}catch(_){}
+  }
+  function renderCards(){
+    const list=$('creditPackageList');
+    list.replaceChildren();
+    for(const p of catalog){
+      const label=document.createElement('label');label.className='choice';
+      const input=document.createElement('input');input.type='radio';input.name='creditPackage';input.value=p.id;input.checked=p.id===selection;
+      const content=document.createElement('span'),name=document.createElement('strong'),credits=document.createElement('small');
+      name.textContent=p.name;credits.className='pack-credits';credits.textContent=count(p.credits);content.append(name,credits);
+      const price=document.createElement('span');price.className='pack-price';price.textContent=money(p.amount);
+      input.addEventListener('change',()=>{selection=p.id;draw();});
+      label.append(input,content,price);list.append(label);
+    }
+  }
+  function row(id,show,value){
+    $(id+'Row').hidden=!show;
+    $(id).textContent=show?value:'';
+  }
+  function draw(){
+    const isOrder=!!order, packageInfo=selectedPackage();
+    $('stepLabel').textContent='STEP '+step+' OF 5';
+    const title=step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
+    $('stepTag').textContent=title[0];$('pageTitle').textContent=title[1];$('paymentIntro').textContent=title[2];
+    document.querySelectorAll('.progress-track i').forEach((el,i)=>el.classList.toggle('active',i<step));
+    $('walletBox').hidden=step>2||appBlocked;
+    $('creditAuthSummary').textContent=owner?'Signed in':'Sign in to buy credits for your account.';
+    $('creditWalletBalance').textContent=Number.isFinite(walletTotal)?count(walletTotal):'—';
+    $('testSignIn').hidden=!!owner;$('testAccount').hidden=!owner;
+    $('packStep').hidden=appBlocked||step!==1||isOrder;
+    $('methodStep').hidden=appBlocked||step!==2||isOrder;
+    $('orderStep').hidden=!isOrder;
+    $('creditPackageCards').disabled=busy||!ready||!salesReady||!!order||appBlocked;
+    $('choosePayment').disabled=busy||!ready||!salesReady||!owner||!packageInfo||isOrder||appBlocked;
+    $('creditPaymentMethods').disabled=busy||!salesReady||!owner||!packageInfo||isOrder||appBlocked;
+    $('testCreate').disabled=busy||!salesReady||!owner||!packageInfo||isOrder||appBlocked||step!==2;
+    $('testEmail').disabled=busy||isOrder;
+    $('backToPackages').disabled=busy||isOrder;
+    $('testPackage').value=selection||'';
+    $('chosenPackage').textContent=packageInfo?packageInfo.name+' package':'—';
+    $('chosenAmount').textContent=packageInfo?money(packageInfo.amount):'—';
+    $('chosenCredits').textContent=packageInfo?count(packageInfo.credits):'—';
+    $('testVerify').hidden=step===5||!isOrder;$('testVerify').disabled=busy||!owner||!ready||!isOrder;
+    $('testNew').hidden=!isOrder||appBlocked||!salesReady||busy||!(step===5||paymentState==='not-confirmed');
+    $('testNew').disabled=busy||appBlocked||!salesReady||!isOrder;
+    const link=$('testCheckoutLink');
+    const allowLink=!appBlocked&&!busy&&salesReady&&validCheckoutUrl(order?.url)&&((step===3&&paymentState==='open')||(step===4&&paymentState==='pending-payable'));
+    link.hidden=!allowLink;
+    if(allowLink){link.href=order.url;link.textContent=step===3?'Open secure payment ↗':'Return to secure payment ↗';}else link.removeAttribute('href');
+    $('startCreating').hidden=step!==5;
+    $('viewReceipt').hidden=step!==5;
+    if(step!==5){$('receiptPanel').hidden=true;$('viewReceipt').setAttribute('aria-expanded','false');}
+    $('helpPayment').hidden=step===5;$('returnWallet').hidden=step===5;
+    if(appBlocked&&!order){$('pageTitle').textContent='Credit wallet';$('paymentIntro').textContent='New purchases are not available in this app.';}
+    if(!order){row('orderPackage',false,'');row('orderAmount',false,'');row('orderCredits',false,'');row('orderWallet',false,'');$('orderRef').textContent='';$('testReference').textContent='';$('testReceipt').textContent='';$('testBalance').textContent='';return;}
+    // Only a verified ledger entry can populate a successful receipt; local data only describes an order being attempted.
+    const pendingPack=catalog.find(p=>p.id===order.packageId), shownPack=step===5?receipt?.pack:pendingPack;
+    row('orderPackage',!!shownPack,shownPack?.name||'');
+    row('orderAmount',!!shownPack,money(shownPack?.amount));
+    row('orderCredits',step===5?!!receipt:!!pendingPack,step===5?count(receipt?.credits):count(pendingPack?.credits));
+    row('orderWallet',step===5&&Number.isFinite(walletTotal),count(walletTotal));
+    $('orderCreditLabel').textContent=step===5?'Credits added':'Credits pending';
+    $('orderState').textContent=step===5?'Verified':paymentState==='not-confirmed'?'Not confirmed':busy?'Checking…':'Pending confirmation';
+    $('orderRef').textContent='Reference: '+order.reference;
+    $('testReference').textContent='Reference: '+order.reference;
+    if(step===5&&receipt){$('testReceipt').textContent='Credit ledger confirms '+count(receipt.credits)+' for this reference.';$('testBalance').textContent=(Number.isFinite(walletTotal)?'Wallet total: '+count(walletTotal)+'.':'Wallet balance not yet refreshed.')+'\nSpendable credits at verification: '+count(receipt.paid)+'.';}
+    const symbol=$('paymentSymbol');symbol.className='symbol '+(step===5?'success':paymentState==='not-confirmed'?'warning':step===4?'waiting':'');symbol.textContent=step===5?'✓':paymentState==='not-confirmed'?'!':step===3?'↗':'…';
+    $('orderHeadline').textContent=step===5?'+'+count(receipt.credits):paymentState==='not-confirmed'?'Payment not confirmed':step===3?(order.method==='bank_transfer'?'Make your transfer':'Complete secure payment'):'Awaiting payment confirmation';
+    $('orderExplanation').textContent=step===5?'Payment verified. Your credit receipt has been confirmed.':paymentState==='not-confirmed'?'If you have already paid, check the payment status or contact NENE AI support before creating another order.':step===3?(order.method==='bank_transfer'?'The secure payment page will provide the temporary bank details and expiry. Transfer the exact amount, then return here to verify.':'Complete your '+(labels[order.method]||'payment')+' on the secure payment page. Return here to verify your credits.'):'You can return to NENE AI. Credits are added only after verified confirmation.';
+  }
+  async function api(path, options={}){
+    const response=await fetch(base+path,{cache:'no-store',...options});const data=await response.json();
+    if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Request failed. Please retry.');
+    return data;
+  }
+  async function session(version){
+    const id=await window.neneAuthGetUserId?.(),token=await window.neneAuthGetAccessToken?.(),currentId=await window.neneAuthGetUserId?.();
+    if(version!==epoch||!id||id!==owner||currentId!==id||!token)throw Error('Sign in to your NENE AI account and finish account setup.');
+    return {Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  }
+  function validCatalog(value){
+    if(!Array.isArray(value))return [];
+    const seen=new Set(),out=[];
+    for(const p of value){
+      const amount=Number(p.amount_ngn),credits=Number(p.credits);
+      if(typeof p.id!=='string'||!p.id||seen.has(p.id)||typeof p.name!=='string'||!Number.isFinite(amount)||amount<=0||!Number.isFinite(credits)||credits<=0)continue;
+      seen.add(p.id);out.push({id:p.id,name:p.name,amount,credits});
+    }
+    return out;
+  }
+  async function sync(){
+    const previousOwner=owner,previousOrder=order,previousStep=step,previousReceipt=receipt,previousState=paymentState,previousSelection=selection,previousOpened=opened;
+    const version=++epoch;owner=null;order=null;ready=false;salesReady=false;busy=false;receipt=null;walletTotal=null;paymentState='open';step=1;opened=false;draw();
+    try{
+      if(base!=='https://nene-ai.onrender.com')throw Error('This screen only connects to NENE AI production.');
+      const id=await window.neneAuthGetUserId?.();if(version!==epoch)return;
+      owner=id||null;
+      // Preserve receipt recovery even during a catalog or generation availability outage.
+      if(owner){
+        order=savedOrder(owner);
+        if(previousOwner===owner&&previousOrder&&(!order||order.reference===previousOrder.reference)){
+          order=previousOrder;step=previousStep;receipt=previousReceipt;paymentState=previousState;opened=previousOpened;
+        }else if(order){step=4;opened=true;}
+        ready=true;draw();
+      }
+      const [packages,generation]=await Promise.all([api('/api/payments/packages'),api('/api/generation-availability').catch(()=>({accepting_requests:false}))]);
+      if(version!==epoch)return;
+      if(packages.mode!=='live'||packages.currency!=='NGN')throw Error('Live checkout is locked because the payment environment is unavailable.');
+      catalog=validCatalog(packages.packages);if(!catalog.length)throw Error('Live packages are unavailable.');
+      selection=catalog.some(p=>p.id===previousSelection)?previousSelection:catalog[0].id;
+      renderCards();
+      salesReady=!appBlocked&&packages.live_payments_enabled===true&&generation.accepting_requests===true;
+      ready=true;if(owner===previousOwner&&!order&&previousStep===2&&salesReady)step=2;
+      status(appBlocked?(order?'Check your existing payment below.':'New purchases are not available in this app.'):!salesReady?(order?'New purchases are temporarily closed. Existing payments can still be checked. Do not pay again.':'Purchases are temporarily closed. No payment has been started.'):!owner?'Sign in to buy credits.':order&&step!==5&&paymentState!=='not-confirmed'?'Check the saved payment before starting another.':'');
+      draw();
+      if(owner){
+        try{
+          const headers=await session(version),wallet=await api('/api/wallet',{headers});
+          if(version===epoch&&owner===id){const v=Number(wallet.wallet?.available_credits);if(Number.isFinite(v)&&v>=0)walletTotal=v;draw();}
+        }catch(_){}
+      }
+    }catch(e){if(version===epoch)status(e.message);}
+    finally{if(version===epoch)draw();}
+  }
+  $('testSignIn').onclick=()=>window.neneOpenAuth?.();
+  $('testAccount').onclick=()=>window.neneOpenAccountAgreement?.();
+  $('choosePayment').onclick=()=>{if(!appBlocked&&!busy&&salesReady&&owner&&selectedPackage()&&!order){status('');showStep(2);}};
+  $('backToPackages').onclick=()=>{if(!busy&&!order){status('');showStep(1);}};
+  $('testCheckoutForm').onsubmit=async event=>{
+    event.preventDefault();
+    const pkg=selectedPackage(),method=document.querySelector('input[name=paymentMethod]:checked')?.value;
+    if(appBlocked||busy||step!==2||!salesReady||!owner||order||!pkg||!methods.has(method))return;
+    const email=$('testEmail').value.trim();if(!$('testEmail').checkValidity()){status('Enter a valid receipt email.');return;}
+    if(savedOrder(owner)){await sync();status('An existing payment was found. Check it before starting another.');return;}
+    const version=epoch,id=owner;
+    busy=true;draw();status('Preparing secure payment…');
+    try{
+      const headers=await session(version);
+      const data=await api('/api/payments/checkout',{method:'POST',headers,body:JSON.stringify({package_id:pkg.id,email,expected_mode:'live',...(method?{payment_method:method}:{})})});
+      if(version!==epoch||owner!==id)return;
+      if(data.mode!=='live'||!referencePattern.test(data.reference)||!validCheckoutUrl(data.authorization_url))throw Error('The secure payment link could not be validated. No payment page was opened.');
+      order={reference:data.reference,url:data.authorization_url,packageId:pkg.id,method};
+      step=3;paymentState='open';opened=false;receipt=null;
+      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));status('Open the secure payment page to continue.');}
+      catch(_){status('Payment link prepared. Keep this page open; your browser could not save its reference.');}
+      showStep(3);
+    }catch(e){if(version===epoch)status(e.message);}
+    finally{if(version===epoch){busy=false;draw();}}
+  };
+  $('testCheckoutLink').onclick=()=>{
+    if(!order||!salesReady||appBlocked)return false;
+    opened=true;const openedReference=order.reference;
+    // Allow the actual anchor navigation. Advance only after opening, retaining the order reference.
+    setTimeout(()=>{if(order?.reference===openedReference&&opened&&step===3){step=4;draw();status('Return here after paying, then check payment status.');}},0);
+  };
+  $('testVerify').onclick=async()=>{
+    if(busy||!ready||!owner||!order||step===5)return;
+    const latest=savedOrder(owner);
+    if(latest&&latest.reference!==order.reference){await sync();status('A newer saved payment is loaded. Check its status.');return;}
+    const version=epoch,id=owner,reference=order.reference;
+    busy=true;step=4;paymentState='checking';receipt=null;draw();status('Checking payment…');
+    try{
+      const headers=await session(version);
+      const result=await api('/api/payments/verify',{method:'POST',headers,body:JSON.stringify({reference})});
+      if(version!==epoch||owner!==id)return;
+      if(result.credited!==true||result.reference!==reference){
+        paymentState=['failed','abandoned','expired','reversed'].includes(result.status)?'not-confirmed':result.status==='pending'?'pending-payable':'pending';
+        status(paymentState==='not-confirmed'?'Payment is not confirmed. If you paid, contact support before starting again.':'Payment is awaiting confirmation. Check again after payment completes.');
+        return;
+      }
+      // The server confirmed delivery. Independently verify this reference's single ledger entry and wallet.
+      const [wallet, total, ledger]=await Promise.all([api('/api/wallet/paid',{headers}),api('/api/wallet',{headers}),api('/api/wallet/ledger?limit=100',{headers})]);
+      if(version!==epoch||owner!==id)return;
+      const paid=Number(wallet.paid_available_credits),balance=Number(total.wallet?.available_credits);
+      if(wallet.free_generation!==false||!Number.isFinite(paid)||paid<0||!Number.isFinite(balance)||balance<0||!Array.isArray(ledger.items))
+        throw Error('Payment confirmed, but wallet details could not be verified. Keep this reference and check again. Do not pay again.');
+      const entries=ledger.items.filter(x=>x.entry_type==='purchase'&&x.metadata?.provider==='paystack'&&x.metadata?.reference===reference);
+      const credits=Number(entries[0]?.amount);
+      if(entries.length!==1||!Number.isFinite(credits)||credits<=0)throw Error('Payment confirmed, but its unique credit receipt could not be verified. Keep this reference and contact support. Do not pay again.');
+      const pack=catalog.find(p=>p.id===entries[0].metadata?.package_id&&p.credits===credits)||null;
+      receipt={credits,pack,paid};walletTotal=balance;paymentState='verified';order.url=null;step=5;
+      // Prevent accidentally reopening a verified payment link after refresh; preserve the reference for re-verification.
+      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));}catch(_){}
+      $('testReceipt').textContent='Credit ledger confirms '+count(credits)+' for this reference.';
+      $('testBalance').textContent='Wallet total: '+count(balance)+'.\nSpendable credits from live payments: '+count(paid)+'.';
+      status(result.duplicate?'This payment was already delivered. No additional credits were added.':'Payment verified. Credits delivered.');
+      showStep(5);
+    }catch(e){if(version===epoch){paymentState='verification-incomplete';status(e.message);}}
+    finally{if(version===epoch){busy=false;draw();}}
+  };
+  $('viewReceipt').onclick=()=>{if(step===5&&receipt){const panel=$('receiptPanel');panel.hidden=!panel.hidden;$('viewReceipt').setAttribute('aria-expanded',String(!panel.hidden));}};
+  $('testNew').onclick=()=>{
+    if(appBlocked||busy||!salesReady||!owner||!order||!(step===5||paymentState==='not-confirmed'))return;
+    if(!window.confirm(step===5?'Start a new credit purchase?':'If you already paid, contact support first. Start a separate payment only if you are sure you did not pay.'))return;
+    try{localStorage.removeItem(key(owner));}catch(_){status('Unable to clear the previous reference safely. Contact support.');return;}
+    order=null;receipt=null;paymentState='open';opened=false;$('testEmail').value='';status('');showStep(1);
+  };
+  window.addEventListener('nene-auth-changed',sync);
+  window.addEventListener('focus',()=>{if(!busy)sync();});
+  window.addEventListener('storage',event=>{if(!busy&&owner&&event.key===key(owner))sync();});
+  sync();
+})();
