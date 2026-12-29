@@ -12,7 +12,8 @@
   }
   function say(v,text,phase){
     if(active!==v||!v.root.isConnected)return;
-    if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
+    if(phase==='done'&&window.neneCreationReady&&!v.library)window.neneCreationReady(v.message,text,'ads',v.owner);
+    else if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
     else v.message.textContent=text;
   }
   function storageKey(v,suffix){return `nene_ad_${suffix}_v1:${v.owner}`;}
@@ -173,7 +174,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your advertisement video is ready. The private viewing link expires; refresh it here when needed.','done');await media(v,id);
+        say(v,'Your advertisement is ready and saved in My Creations → Advertisements.','done');if(v.library)await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
@@ -257,4 +258,5 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
 

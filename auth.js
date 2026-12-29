@@ -135,9 +135,11 @@
   }
 
   function updateAuthUi(user) {
-    const changed = currentAuthUser?.id !== user?.id;
+    const previousOwner=currentAuthUser?.id;
+    const changed = previousOwner !== user?.id;
     currentAuthUser = user || null;
-    if (changed) window.dispatchEvent(new CustomEvent('nene-auth-changed'));
+    // The restored workspace can already belong to this session before the SDK's first callback.
+    if (changed && !(!previousOwner && user?.id && window.neneWorkspaceOwnerMatches?.(user.id))) window.dispatchEvent(new CustomEvent('nene-auth-changed', {detail:{owner:user?.id||null}}));
     const button = document.getElementById("neneAuthHeaderButton");
     if (button) button.textContent = user ? "Account" : "Sign in";
     const summary = document.getElementById("neneAuthSummary");
@@ -688,3 +690,4 @@
     }
   });
 })();
+

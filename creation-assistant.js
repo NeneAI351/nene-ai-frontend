@@ -6,6 +6,12 @@
     photo:'Working on your picture…',
     story:'Bringing your story to life…',
     combining:'One last touch…',
+    plan:'Planning your scenes…',
+    voice:'Creating your voice…',
+    writing:'Writing your script…',
+    editing:'Preparing your edit…',
+    character:'Saving your character…',
+    translation:'Translating your words…',
     done:'Your creation is ready!'
   };
   window.neneCreationStatus=(box,text,phase)=>{
@@ -40,7 +46,35 @@
     const detail=document.createElement('span');
     detail.textContent=text;
     guide.append(frame);
-    if(phase!=='done')guide.append(heading);
+    guide.append(heading);
     box.replaceChildren(guide,detail);
   };
+  // Only confirmed, owner-scoped success paths call this. Never submit work,
+  // fetch media, change credits, or pull a user away from a different screen.
+  const destinations=Object.freeze({
+    videos:'Videos', photos:'Photos', plans:'AI Director plans', stories:'Story films',
+    ads:'Advertisements', social:'Social videos', voice:'AI Voice', edits:'Video edits', characters:'Characters'
+  });
+  window.neneCreationReady=(box,text,category,owner)=>{
+    if(!box?.isConnected||!owner||!Object.hasOwn(destinations,category))return;
+    window.neneCreationStatus(box,text,'done');
+    let open=box.querySelector('[data-creation-destination]');
+    if(!open){
+      open=document.createElement('button');open.type='button';open.className='btn gold';
+      open.dataset.creationDestination=category;
+      box.append(open);
+    }
+    open.textContent='Open '+destinations[category]+' in My Creations';
+    open.onclick=async()=>{
+      if(open.disabled||!box.isConnected)return;
+      open.disabled=true;
+      try{
+        if(owner!==await window.neneAuthGetUserId?.()||!box.isConnected)return;
+        if(category==='characters')await window.openFeature('characters');
+        else await window.renderCreations(category);
+      }catch(_){if(box.isConnected)open.textContent='Try opening '+destinations[category]+' again';}
+      finally{open.disabled=false;}
+    };
+  };
 })();
+

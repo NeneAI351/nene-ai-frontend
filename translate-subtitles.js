@@ -88,12 +88,12 @@
       let translator;
       try {
         if (!window.Translator?.availability || !window.Translator?.create) {
-          status.textContent = 'Checking translation price…';
+          if(window.neneCreationStatus)window.neneCreationStatus(status,'Checking translation price…','translation');else status.textContent = 'Checking translation price…';
           const results = await translateOnServer(source);
           if (!results || !main.isConnected) return;
           if (entries.length) inputs.forEach((input,i) => {input.value = results[i];});
           else {translated.hidden = false;translated.value = results[0];}
-          status.textContent = 'Review the translation before using it.';
+          if(window.neneCreationStatus)window.neneCreationStatus(status,'Review the translation. Download your timed subtitles or use the reviewed text in AI Voice or Video Editor.','done');else status.textContent = 'Review the translation before using it.';
           return;
         }
         const options = {sourceLanguage:from.value,targetLanguage:to.value};
@@ -105,12 +105,12 @@
         const results = [];
         for (const text of source) {
           if (!main.isConnected) return;
-          status.textContent = 'Translating…';
+          if(window.neneCreationStatus)window.neneCreationStatus(status,'Translating…','translation');else status.textContent = 'Translating…';
           results.push(await translator.translate(text));
         }
         if (entries.length) inputs.forEach((input, i) => {input.value = results[i];});
         else {translated.hidden = false; translated.value = results[0];}
-        status.textContent = 'Review the translation before using it.';
+        if(window.neneCreationStatus)window.neneCreationStatus(status,'Review the translation. Download your timed subtitles or use the reviewed text in AI Voice or Video Editor.','done');else status.textContent = 'Review the translation before using it.';
       } catch (error) {
         status.textContent = error.message || 'Translation could not finish. Retry the same text or enter translated wording manually.';
       } finally {
@@ -164,3 +164,4 @@
     document.getElementById('screen').replaceChildren(main);
   };
 })();
+

@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v150';
-const SHELL_MARKER = 'sw.js?v=80';
+const CACHE = 'nene-ai-shell-v151';
+const SHELL_MARKER = 'sw.js?v=81';
 
 const SHELL = [
   './',
@@ -18,14 +18,14 @@ const SHELL = [
   './creation-help.html',
   './privacy-actions.js?v=51',
   './privacy-pages.css?v=50',
-  './creation-assistant.css?v=1', './creation-assistant.js?v=1', './nene-still.webp', './nene-wink.webp',
+  './creation-assistant.css?v=1', './creation-assistant.js?v=2', './nene-still.webp', './nene-wink.webp',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=63', './feedback.js?v=2', './feedback.css?v=1',
-  './characters.js?v=52',
-  './script-writer.js?v=51',
-  './video-editor.js?v=61',
-  './lip-sync.js?v=2',
-  './translate-subtitles.js?v=3',
+  './auth.js?v=64', './feedback.js?v=2', './feedback.css?v=1',
+  './characters.js?v=53',
+  './script-writer.js?v=52',
+  './video-editor.js?v=62',
+  './lip-sync.js?v=3',
+  './translate-subtitles.js?v=4',
   './editor-model.js?v=50',
   './editor-store.js?v=50',
   './editor-mp4.js?v=51',
@@ -33,21 +33,21 @@ const SHELL = [
   './editor-billing.js?v=51',
   './video-editor.css?v=50',
   './payment-surface.js?v=1', './paid-access.js?v=59',
-  './ad-studio.js?v=60',
-  './social-content.js?v=58',
+  './ad-studio.js?v=61',
+  './social-content.js?v=59',
   './prompt-assist.js?v=50',
-  './video-studio.js?v=78',
+  './video-studio.js?v=79',
   './output-report.js?v=50',
-  './story-studio.js?v=75',
+  './story-studio.js?v=76',
   './video-studio.css?v=50',
-  './photo-design.js?v=16',
+  './photo-design.js?v=17',
   './layout.js?v=68',
   './layout.css?v=56',
   './creative.css?v=3',
   './studio-gold.webp',
   './studio-camera.webp',
   './studio-sunset.webp',
-  './director.js?v=61',
+  './director.js?v=62',
   './studio-ui.js?v=53',
   './studio-ui.css?v=50',
   './manifest.webmanifest',
@@ -141,3 +141,4 @@ self.addEventListener('fetch', event => {
     finally{clearTimeout(timer);}
   })());
 });
+

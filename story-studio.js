@@ -203,7 +203,9 @@
     if(!onStoryPage(state))return;
     document.getElementById('neneResumeStory')?.setAttribute('hidden','');
     progress(state,'Done',finishedMessage);
-    document.getElementById('neneStoryProgress').append(creationsButton());
+    const box=document.getElementById('neneStoryProgress');
+    if(document.getElementById('storyScenes')&&window.neneCreationReady)window.neneCreationReady(box,finishedMessage,'stories',state.owner);
+    else if(!document.getElementById('neneStoryFilms'))box.append(creationsButton());
   }
   async function assemble(state){
     if(state.owner!==await window.neneAuthGetUserId?.())throw Error('Sign in to the same account.');
@@ -450,3 +452,4 @@
     return result;
   };
 })();
+

@@ -7,7 +7,8 @@
   const el = (tag,text,cls) => {const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
   function say(v,text,phase){
     if(active!==v||!v.root.isConnected)return;
-    if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
+    if(phase==='done'&&window.neneCreationReady&&!v.library)window.neneCreationReady(v.message,text,'social',v.owner);
+    else if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
     else v.message.textContent=text;
   }
   function storageKey(v,suffix){return `nene_social_${suffix}_v1:${v.owner}`;}
@@ -193,7 +194,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your social video is ready. Tap play to watch.','done');await media(v,id);
+        say(v,'Your social video is ready and saved in My Creations → Social videos.','done');if(v.library)await media(v,id);
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
@@ -280,5 +281,6 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
 
 

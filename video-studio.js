@@ -8,7 +8,8 @@
   const displayValue=(name,value)=>name==='duration'?value+' seconds':name==='ratio'?({'16:9':'16:9 · Landscape','9:16':'9:16 · Portrait','1:1':'1:1 · Square','source':'Match source image'}[value]||value):value;
   function say(v,text,phase){
     if(active!==v||!v.root.isConnected)return;
-    if(phase&&window.neneCreationStatus)window.neneCreationStatus(v.message,text,phase);
+    if(phase==='done'&&window.neneCreationReady)window.neneCreationReady(v.message,text,'videos',v.owner);
+    else if(phase&&window.neneCreationStatus)window.neneCreationStatus(v.message,text,phase);
     else v.message.textContent=text;
   }
   function storageKey(v,suffix){return `nene_video_${v.mode}_${suffix}_v1:${v.owner}`;}
@@ -298,7 +299,12 @@
     buttons[Math.max(0,options.findIndex(o=>o.value===select.value))]?.focus();
   }
   function speechDraft(v){return {text:v.form.elements.dialogue.value.trim(),voice:v.form.elements.ttsVoice.value};}
-  function speechSay(v,text){if(alive(v))v.voiceMessage.textContent=text;}
+  function speechSay(v,text,phase){
+    if(!alive(v))return;
+    if(!v.libraryOnly&&phase==='done'&&window.neneCreationReady)window.neneCreationReady(v.voiceMessage,text,'voice',v.owner);
+    else if(!v.libraryOnly&&phase&&window.neneCreationStatus)window.neneCreationStatus(v.voiceMessage,text,phase);
+    else v.voiceMessage.textContent=text;
+  }
   function renderSpeechJobs(v){
     if(!v.voiceOnly){
       v.voiceJobs.replaceChildren();const jobs=read(v,'speech_jobs',[]);
@@ -338,7 +344,7 @@
     v.busy=true;v.voiceGenerate.disabled=true;lock(v,true);let started=false;
     try{
       const request=pending||{key:crypto.randomUUID(),body:{...speechDraft(v),credit_limit:v.speechQuote.cost}};
-      write(v,'speech_pending',request);v.speechPending=request;started=true;
+      write(v,'speech_pending',request);v.speechPending=request;started=true;speechSay(v,'Creating your voice track…','voice');
       const result=await api(v,'/api/speech/generations',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':request.key},body:JSON.stringify(request.body)});
       if(!UUID.test(result.generation_id))throw Error('The voice job could not be confirmed. Retry this saved request.');
       const job={id:result.generation_id,text:request.body.text,voice:request.body.voice};
@@ -393,7 +399,7 @@
           useVoice.type = 'button';
           useVoice.onclick = () => {if(alive(v)&&v.speechSelected===job.id)window.neneOpenLipSync({resolution:'480p', voiceId:data.source_audio_id});};
           v.voiceOutput.append(useVoice);
-          speechSay(v,'Voice ready. Listen here or choose a saved 480p video.');
+          speechSay(v,'Voice ready. It is saved in My Creations → AI Voice. You can still listen here or use it with a video.','done');
           try { await window.neneRefreshPaidWallet?.(); } catch (_) {}
           return;
         }
@@ -405,12 +411,12 @@
         }
         const approve=el('button',v.voiceOnly?'Animate a character with this voice':'Use this voice and script for video','btn gold');approve.type='button';approve.id='voice-approve';approve.disabled=data.can_animate!==true;
         approve.onclick=()=>{if(!alive(v)||v.speechSelected!==job.id)return;v.form.elements.dialogue.value=job.text;v.form.elements.ttsVoice.value=job.voice;v.form.querySelector('[data-choice-for="ttsVoice"]').textContent=job.voice;if(v.animationDetails)v.animationDetails.open=true;v.audioAsset=data;v.approvedSpeech={script:job.text,voice:job.voice,id:data.source_audio_id};v.quote=null;v.generate.disabled=true;speechSay(v,'Voice approved. Review the video price below; the saved voice will be used without another voice-generation charge.');};v.voiceOutput.append(approve);
-        speechSay(v,data.can_animate?`Voice ready · ${data.duration_seconds} seconds. Listen, approve it, then review the video price.`:'Voice ready. This track is outside the 2–10 second video limit. Shorten or split the script before creating another paid voice track.');
+        speechSay(v,data.can_animate?`Voice ready · ${data.duration_seconds} seconds. Listen, approve it, then review the video price.`:'Voice ready. This track is outside the 2–10 second video limit. Shorten or split the script before creating another paid voice track.','done');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(result.status==='failed'){speechSay(v,'Voice creation failed. Check your wallet for released credits. A new voice is a separate paid request.');return;}
       if(v.libraryOnly&&['cancelled','canceled'].includes(result.status)){speechSay(v,'Voice creation was cancelled.');return;}
-      speechSay(v,'Voice status: '+result.status+'. This saved job is being checked; no replacement is submitted.');
+      speechSay(v,'Voice status: '+result.status+'. This saved job is being checked; no replacement is submitted.','voice');
       if(attempt<120)v.speechTimer=setTimeout(()=>pollSpeech(v,job,attempt+1),5000);
     }catch(e){speechSay(v,e.message+(v.voiceOnly?' Open My Creations → AI Voice to check the same job again.':' Use Saved voice tracks to check the same job again.'));}
   }
@@ -779,6 +785,7 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
 
 
 
