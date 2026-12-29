@@ -181,7 +181,7 @@ html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="c
 .nene-auth-entry .nene-entry-back{position:absolute;top:max(26px,env(safe-area-inset-top));left:12px;background:transparent;border:0;color:#ffe7a1;font-size:29px;min-width:39px;min-height:44px}
 .nene-auth-entry .nene-entry-portrait{width:84px;margin:8px auto 16px}.nene-auth-entry[data-mode="signup"] .nene-entry-portrait{width:68px;margin:3px auto 8px}
 .nene-auth-entry .nene-auth-heading{text-align:center;margin:0 0 22px}
-.nene-auth-entry .block{margin:15px 0}.nene-auth-entry .label{display:block;font-weight:650;font-size:12px;margin-bottom:8px}.nene-auth-entry .field{min-height:54px;background:#100e0b;border-color:#6c5429}
+.nene-auth-entry .block{margin:15px 0}.nene-auth-entry .label{display:block;font-weight:650;font-size:12px;margin-bottom:8px}.nene-auth-entry .field{min-height:54px;background:#100e0b;border-color:#6c5429;color:#fff8e8;color-scheme:dark}.nene-auth-entry input.field:-webkit-autofill,.nene-auth-entry input.field:-webkit-autofill:hover,.nene-auth-entry input.field:-webkit-autofill:focus{-webkit-text-fill-color:#fff8e8;caret-color:#fff8e8;box-shadow:0 0 0 1000px #100e0b inset!important}
 .nene-auth-entry .nene-auth-link{background:none;border:0;color:#f4c95d;font-weight:700;padding:11px 0;font-size:13px;min-height:42px;cursor:pointer}.nene-auth-entry .nene-auth-forgot{display:block;margin:-2px 0 12px auto}.nene-auth-entry .nene-auth-switch{text-align:center;color:#c1b9a9;font-size:13px;margin-top:22px}
 .nene-auth-entry .nene-auth-switch p{margin:0}.nene-auth-entry .nene-entry-legal{margin-top:auto;padding-top:24px}
 .nene-auth-entry #neneAuthSubmit{margin-top:12px}.nene-auth-entry[data-mode="signup"] .notice{font-size:12px}
@@ -1308,7 +1308,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('DOMContentLoaded', () => {
-    navigator.serviceWorker.register('./sw.js?v=79', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=80', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1325,7 +1325,7 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-media.js?v=51"></script>
 <script src="./editor-billing.js?v=51"></script>
 <script src="./video-editor.js?v=61"></script>
-<script src="./auth.js?v=62"></script>
+<script src="./auth.js?v=63"></script>
 <script src="./feedback.js?v=2"></script>
 <script src="./studio-ui.js?v=53"></script>
 <script src="./director.js?v=61"></script>
