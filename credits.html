@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title>NENE AI · Buy credits</title>
-<link rel="stylesheet" href="./credits-checkout.css?v=1">
+<link rel="stylesheet" href="./credits-checkout.css?v=2">
 </head>
 <body data-public-checkout="true">
 <header class="checkout-brand">
@@ -15,6 +15,16 @@
   <span class="secure-pill">Secure</span>
 </header>
 <main class="checkout" aria-labelledby="pageTitle">
+  <nav id="checkoutNavigation" class="checkout-navigation" aria-label="Checkout navigation">
+    <button id="checkoutBack" class="checkout-back" type="button"><span aria-hidden="true">←</span><span id="checkoutBackLabel">Back</span></button>
+    <div class="checkout-steps" aria-label="Checkout steps">
+      <button type="button" data-checkout-step="1">Package</button>
+      <button type="button" data-checkout-step="2">Method</button>
+      <button type="button" data-checkout-step="3">Payment</button>
+      <button type="button" data-checkout-step="4">Confirm</button>
+      <button type="button" data-checkout-step="5">Receipt</button>
+    </div>
+  </nav>
   <div class="progress-head"><span id="stepLabel">STEP 1 OF 5</span><span id="stepTag">CREDITS</span></div>
   <div class="progress-track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <h1 id="pageTitle" tabindex="-1">Buy credits</h1>
@@ -68,6 +78,7 @@
     <p class="subnote">Your original payment reference is protected. If you want to change your package or payment method, check the existing payment first so you do not pay twice.</p>
     <button id="returnToStatus" class="gold full" type="button">Return to payment status</button>
     <button id="reviewCheck" class="secondary full" type="button">Check before changing payment</button>
+    <button id="reviewChange" class="secondary full" type="button" hidden>Change package or method</button>
   </section>
   <section id="orderStep" hidden aria-label="Payment status">
     <button id="reviewOrder" class="secondary full" type="button">← Review payment details</button>
@@ -99,5 +110,5 @@
 <script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=61"></script>
 <script src="./payment-surface.js?v=1"></script>
-<script src="./credits-checkout.js?v=4"></script>
+<script src="./credits-checkout.js?v=5"></script>
 </body></html>

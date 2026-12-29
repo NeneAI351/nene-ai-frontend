@@ -12,8 +12,8 @@
   const key = id => 'nene-payment-live-v1:' + id;
   const methods = new Set(['','card','bank','bank_transfer','ussd']);
   const labels = {'':'secure payment',card:'card payment',bank:'bank payment',bank_transfer:'bank transfer',ussd:'USSD payment'};
-  const titles = {1:['CREDITS','Buy credits','Choose a package for your next creation.'],2:['PAYMENT METHOD','Choose how to pay','Review your order and select a payment method.'],3:['PAYMENT','Complete your payment','Open the protected payment page to complete your order, then return here.'],4:['VERIFYING','Confirming payment','We will check your payment before adding any credits.'],5:['COMPLETED','Payment successful','Your payment has been verified and the credit delivery confirmed.']};
-  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false,recentOrders=[],attempt=null,reviewing=false;
+  const titles = {1:['CREDITS','Buy credits','Choose a package for your next creation.'],2:['PAYMENT METHOD','Choose how to pay','Review your order and select a payment method.'],3:['PAYMENT','Complete your payment','Select Pay now to complete your order securely, then return here.'],4:['VERIFYING','Confirming payment','We will check your payment before adding any credits.'],5:['COMPLETED','Payment successful','Your payment has been verified and the credit delivery confirmed.']};
+  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false,recentOrders=[],attempt=null,reviewing=false,reviewStage=2;
   const status = message => { $('testStatus').textContent=message; };
   const money = v => '₦'+Number(v).toLocaleString('en-NG');
   const count = v => Number(v).toLocaleString('en-NG')+' credits';
@@ -74,6 +74,38 @@
     $('pageTitle').focus({preventScroll:true});
     try{window.scrollTo({top:0,behavior:'instant'});}catch(_){}
   }
+  function openReview(stage=2){
+    if(!order||busy)return;
+    reviewStage=stage;reviewing=true;draw();
+    $('pageTitle').focus({preventScroll:true});
+    try{window.scrollTo({top:0,behavior:'instant'});}catch(_){}
+  }
+  function canVisit(n){
+    if(busy)return false;
+    if(order)return n<=4||(step===5&&!!receipt);
+    if(n===1)return true;
+    return n===2&&!appBlocked&&ready&&salesReady&&!!owner&&!!selectedPackage();
+  }
+  function goToStage(n){
+    if(!canVisit(n))return;
+    if(!order){showStep(n);return;}
+    if(n===1||n===2){openReview(n);return;}
+    if(n===3){
+      if(step===3){reviewing=false;draw();}
+      else openReview(3);
+      return;
+    }
+    if(n===4){
+      if(step===5){openReview(4);return;}
+      if(step===3){
+        // Same order only: no new provider charge or order is initiated.
+        step=4;if(paymentState==='open'&&validCheckoutUrl(order.url))paymentState='pending-payable';
+      }
+      reviewing=false;draw();$('pageTitle').focus({preventScroll:true});
+      return;
+    }
+    if(n===5&&step===5&&receipt){reviewing=false;draw();$('receiptPanel').hidden=false;$('viewReceipt').setAttribute('aria-expanded','true');}
+  }
   function renderCards(){
     const list=$('creditPackageList');
     list.replaceChildren();
@@ -94,10 +126,19 @@
   function draw(){
     const isOrder=!!order, packageInfo=selectedPackage();
     drawRecovery();
-    $('stepLabel').textContent='STEP '+(reviewing?2:step)+' OF 5';
-    const title=reviewing?['REVIEW PAYMENT','Review payment','Check your selected payment details before continuing.']:step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
+    const visibleStep=reviewing?reviewStage:step;
+    $('checkoutNavigation').hidden=appBlocked&&!isOrder;
+    $('checkoutBackLabel').textContent=visibleStep===1?(isOrder?'Back to payment':'Back to NENE AI'):'Back';
+    $('checkoutBack').disabled=busy;
+    document.querySelectorAll('[data-checkout-step]').forEach(b=>{
+      const n=Number(b.dataset.checkoutStep);b.disabled=!canVisit(n);
+      if(n===visibleStep)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    });
+    $('stepLabel').textContent='STEP '+visibleStep+' OF 5';
+    const reviewTitles={1:'Review package',2:'Review payment method',3:'Review payment',4:'Review confirmation'};
+    const title=reviewing?['REVIEW PAYMENT',reviewTitles[reviewStage],'Check your selected payment details before continuing.']:step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
     $('stepTag').textContent=title[0];$('pageTitle').textContent=title[1];$('paymentIntro').textContent=title[2];
-    document.querySelectorAll('.progress-track i').forEach((el,i)=>el.classList.toggle('active',i<(reviewing?2:step)));
+    document.querySelectorAll('.progress-track i').forEach((el,i)=>el.classList.toggle('active',i<visibleStep));
     $('walletBox').hidden=step>2||appBlocked;
     $('creditAuthSummary').textContent=owner?'Signed in':'Sign in to buy credits for your account.';
     $('creditWalletBalance').textContent=Number.isFinite(walletTotal)?count(walletTotal):'—';
@@ -115,7 +156,8 @@
       $('reviewMethod').textContent=order.method===null?'Chosen at secure checkout':order.method===''?'All available methods':({card:'Debit / credit card',bank:'Pay with Bank',bank_transfer:'Bank transfer',ussd:'USSD'}[order.method]||'Chosen at secure checkout');
       $('reviewReference').textContent='Reference: '+order.reference;
       $('reviewCheck').disabled=busy||!ready;
-      $('reviewCheck').hidden=step===5;
+      $('reviewCheck').hidden=step===5||paymentState==='not-confirmed';
+      $('reviewChange').hidden=appBlocked||!salesReady||busy||paymentState!=='not-confirmed';
     }
     $('creditPackageCards').disabled=busy||!ready||!salesReady||!!order||appBlocked;
     $('choosePayment').disabled=busy||!ready||!salesReady||!owner||!packageInfo||isOrder||appBlocked;
@@ -176,7 +218,7 @@
     return out;
   }
   async function sync(){
-    const previousOwner=owner,previousOrder=order,previousStep=step,previousReceipt=receipt,previousState=paymentState,previousSelection=selection,previousOpened=opened,previousReview=reviewing;
+    const previousOwner=owner,previousOrder=order,previousStep=step,previousReceipt=receipt,previousState=paymentState,previousSelection=selection,previousOpened=opened,previousReview=reviewing,previousReviewStage=reviewStage;
     const version=++epoch;owner=null;order=null;ready=false;salesReady=false;busy=false;receipt=null;walletTotal=null;paymentState='open';step=1;opened=false;recentOrders=[];reviewing=false;draw();
     try{
       if(base!=='https://nene-ai.onrender.com')throw Error('This screen only connects to NENE AI production.');
@@ -186,7 +228,7 @@
       if(owner){
         order=savedOrder(owner);
         if(previousOwner===owner&&previousOrder&&(!order||order.reference===previousOrder.reference)){
-          order=previousOrder;step=previousStep;receipt=previousReceipt;paymentState=previousState;opened=previousOpened;reviewing=previousReview;
+          order=previousOrder;step=previousStep;receipt=previousReceipt;paymentState=previousState;opened=previousOpened;reviewing=previousReview;reviewStage=previousReviewStage;
         }else if(order){step=4;opened=true;}
         ready=true;draw();
         try{
@@ -218,9 +260,18 @@
     }catch(e){if(version===epoch)status(e.message);}
     finally{if(version===epoch)draw();}
   }
-  $('reviewOrder').onclick=()=>{if(order&&!busy&&step!==5){reviewing=true;draw();$('pageTitle').focus({preventScroll:true});try{window.scrollTo({top:0,behavior:'instant'});}catch(_){}}};
+  document.querySelectorAll('[data-checkout-step]').forEach(b=>b.onclick=()=>goToStage(Number(b.dataset.checkoutStep)));
+  $('checkoutBack').onclick=()=>{
+    if(busy)return;
+    if(reviewing){if(reviewStage>1)openReview(reviewStage-1);else{reviewing=false;draw();}return;}
+    if(step===1&&!order){window.location.assign('./');return;}
+    if(!order){showStep(1);return;}
+    openReview(step===5?4:step===4?3:2);
+  };
+  $('reviewOrder').onclick=()=>{if(order&&!busy&&step!==5)openReview(2);};
   $('returnToStatus').onclick=()=>{reviewing=false;draw();$('pageTitle').focus({preventScroll:true});};
   $('reviewCheck').onclick=async()=>{reviewing=false;draw();await $('testVerify').onclick();};
+  $('reviewChange').onclick=()=>{if(paymentState==='not-confirmed')$('testNew').onclick();};
   $('testSignIn').onclick=()=>window.neneOpenAuth?.();
   $('testAccount').onclick=()=>window.neneOpenAccountAgreement?.();
   $('choosePayment').onclick=()=>{if(!appBlocked&&!busy&&salesReady&&owner&&selectedPackage()&&!order){status('');showStep(2);}};
