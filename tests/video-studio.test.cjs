@@ -395,3 +395,60 @@ test('upload timeout preserves the chosen photo and never submits, reserves or r
  const s=await setup({mode:'image',imageTimeout:true});await image(s);await review(s);s.w.document.getElementById('video-generate').click();await settle();const d=s.w.document;
  assert.equal(s.calls.filter(c=>c.url.endsWith('/api/image-upload')).length,1);assert.equal(submissions(s).length,0);assert.match(d.getElementById('video-message').textContent,/image upload took too long.*photo is still selected.*No video was submitted/i);assert.equal(d.getElementById('video-review').disabled,false);assert.equal(d.querySelector('img[alt="Your source image"]').style.display,'block');assert.equal(s.w.localStorage.getItem(`nene_video_image_pending_v1:${USER}`),null);s.dom.window.close();
 });
+
+async function downloadSetup(){
+ const s=await setup(),d=s.w.document,root=d.createElement('div'),requests=[];
+ d.getElementById('screen').replaceChildren(root);
+ let n=0;s.w.fetch=async(url,options={})=>{
+  requests.push({url,options});
+  if(url.endsWith('/api/generations'))return {ok:true,json:async()=>({videos:[{id:JOB,title:'My finished film'}]})};
+  if(url.endsWith('/media-url'))return {ok:true,json:async()=>({url:'https://private.test/video.mp4?fresh='+(++n)})};
+  return {ok:true,blob:async()=>new s.w.Blob(['video bytes'],{type:'video/mp4'})};
+ };
+ await s.w.neneLoadFinishedVideos(root);await settle();
+ const button=[...root.querySelectorAll('button')].find(b=>b.textContent==='Download video');
+ assert.ok(button);
+ return {...s,root,button,requests};
+}
+test('Android finished-video download uses a newly signed link and native save, without generating or charging again',async()=>{
+ const s=await downloadSetup();let saved=[];
+ s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};
+ s.button.click();s.button.click();await settle();
+ assert.deepEqual(saved,[{url:'https://private.test/video.mp4?fresh=2',name:'NENE-AI-'+JOB+'.mp4'}]);
+ assert.equal(s.requests.filter(x=>x.url.endsWith('/media-url')).length,2);
+ assert.ok(s.requests.every(x=>!x.options.method));
+ assert.match(s.root.textContent,/Choose where to save/);
+ assert.equal(s.button.disabled,false);
+ s.dom.window.close();
+});
+test('busy Android bridge does not navigate externally or claim a completed download',async()=>{
+ const s=await downloadSetup();s.w.neneSave=()=>false;
+ s.button.click();await settle();
+ assert.match(s.root.textContent,/Another download may be in progress/);assert.equal(s.button.disabled,false);
+ s.dom.window.close();
+});
+test('website downloads a validated MP4 as a local blob with no credentials sent to storage',async()=>{
+ const s=await downloadSetup();let clicked,created;
+ s.w.URL.createObjectURL=blob=>{created=blob;return 'blob:https://nene.test/file';};s.w.URL.revokeObjectURL=()=>{};
+ s.w.HTMLAnchorElement.prototype.click=function(){clicked={href:this.href,name:this.download};};
+ s.button.click();await settle();
+ assert.equal(created.type,'video/mp4');assert.equal(created.size,11);
+ assert.deepEqual(clicked,{href:'blob:https://nene.test/file',name:'NENE-AI-'+JOB+'.mp4'});
+ const media=s.requests.find(x=>x.url==='https://private.test/video.mp4?fresh=2');
+ assert.equal(media.options.credentials,'omit');assert.equal(media.options.referrerPolicy,'no-referrer');assert.equal(media.options.headers,undefined);
+ assert.match(s.root.textContent,/Download started/);s.dom.window.close();
+});
+test('failed storage response is retryable without extra credits or a fake download',async()=>{
+ const s=await downloadSetup();const orig=s.w.fetch;let created=false;
+ s.w.URL.createObjectURL=()=>{created=true;return 'blob:https://nene.test/file';};
+ s.w.fetch=async(url,opts)=>url.startsWith('https://private.test')?{ok:false,status:403}:orig(url,opts);
+ s.button.click();await settle();
+ assert.equal(created,false);assert.equal(s.button.disabled,false);assert.match(s.root.textContent,/No extra credits are charged/);
+ s.dom.window.close();
+});
+test('account switch while retrieving a fresh link cannot save another account video',async()=>{
+ const s=await downloadSetup();let saved=false;const orig=s.w.fetch;
+ s.w.neneSave=()=>{saved=true;return true;};
+ s.w.fetch=async(url,opts)=>{const response=await orig(url,opts);if(url.endsWith('/media-url'))s.setOwner(null);return response;};
+ s.button.click();await settle();assert.equal(saved,false);s.dom.window.close();
+});
