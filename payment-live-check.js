@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const base = window.NENE_DIRECTOR_CONFIG?.backendUrl?.replace(/\/$/, '');
   const publicCheckout = document.body.dataset.publicCheckout === 'true';
+  const appPaymentBlocked = window.NENE_PLAY_PAYMENT_SURFACE === true;
   const referencePattern = /^nene_[0-9a-f]{32}$/;
   const storageKey = owner => 'nene-payment-live-v1:' + owner;
   let epoch = 0, owner = null, busy = false, ready = false, salesReady = false, order = null;
@@ -20,13 +21,15 @@
     $('testCreate').disabled = busy || !salesReady || !owner || !!order;
     $('testPackage').disabled = busy || !salesReady || !!order;
     $('testEmail').disabled = busy || !!order;
+    if ($('creditPaymentMethods')) $('creditPaymentMethods').disabled = busy || !salesReady || !owner || !!order;
     if (publicCheckout) {
       $('testVerify').hidden = !order;
       $('testNew').hidden = !order;
       $('testCreate').hidden = !!order;
     }
     $('testVerify').disabled = busy || !ready || !owner || !order;
-    $('testNew').disabled = busy || !order;
+    $('testNew').disabled = appPaymentBlocked || busy || !order;
+    if (appPaymentBlocked) $('testNew').hidden = true;
     $('testCheckoutLink').hidden = busy || !salesReady || !order?.url;
     if (order?.url) $('testCheckoutLink').href = order.url;
     else $('testCheckoutLink').removeAttribute('href');
@@ -66,7 +69,7 @@
         catch (_) { generationReady = false; }
         if (version !== epoch) return;
       }
-      salesReady = packages.live_payments_enabled === true && generationReady;
+      salesReady = !appPaymentBlocked && packages.live_payments_enabled === true && generationReady;
       if (!Array.isArray(packages.packages) || !packages.packages.length) throw Error('Live packages are unavailable.');
       $('testPackage').replaceChildren();
       for (const item of packages.packages) {
@@ -81,6 +84,11 @@
         if (saved?.owner === owner && referencePattern.test(saved.reference))
           order = {reference:saved.reference, url:checkoutUrl(saved.url) ? saved.url : null};
       }
+      if (appPaymentBlocked) {
+        if ($('paymentIntro')) $('paymentIntro').textContent = 'New purchases are not available in this app. Existing payment receipts can still be checked.';
+        status(order ? 'Check your existing payment below.' : 'New purchases are not available in this app.');
+        return;
+      }
       status(!salesReady ? (order ? 'New purchases are temporarily closed. Your saved payment can still be checked below. Do not pay again.' : 'Live checkout is locked: purchases are temporarily closed while generation is prepared. No payment has been started.') : owner ? (order ? 'Saved live payment restored. Check its status before starting another.' : (publicCheckout ? '' : 'Ready. Create a live checkout when you are ready.')) : 'Sign in with a NENE AI account, then finish account setup.');
     } catch (error) { if (version === epoch) status(error.message); }
     finally { if (version === epoch) draw(); }
@@ -89,13 +97,14 @@
   $('testAccount').onclick = () => window.neneOpenAccountAgreement();
   $('testCheckoutForm').onsubmit = async event => {
     event.preventDefault();
-    if (busy || !salesReady || !owner || order) return;
+    if (appPaymentBlocked || busy || !salesReady || !owner || order) return;
     const version = epoch, id = owner;
     busy = true; draw(); status('Creating a live checkout…');
     try {
       const headers = await session(version);
+      const method = document.querySelector('input[name=paymentMethod]:checked')?.value;
       const data = await api('/api/payments/checkout', {method:'POST', headers,
-        body:JSON.stringify({package_id:$('testPackage').value, email:$('testEmail').value.trim(), expected_mode:'live'})});
+        body:JSON.stringify({package_id:$('testPackage').value, email:$('testEmail').value.trim(), expected_mode:'live', ...(method ? {payment_method:method} : {})})});
       if (version !== epoch || owner !== id) return;
       if (data.mode !== 'live' || !referencePattern.test(data.reference) || !checkoutUrl(data.authorization_url))
         throw Error('Invalid live checkout response. No payment link was opened.');

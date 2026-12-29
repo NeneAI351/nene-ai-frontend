@@ -46,8 +46,21 @@
     pending={token,controller,promise:task};
     return task;
   };
+  if (window.NENE_PLAY_PAYMENT_SURFACE === true) {
+    const header = document.querySelector('a.credits[href="./credits.html"]');
+    if (header) {
+      header.removeAttribute('href');
+      header.setAttribute('aria-label','Video credit balance');
+      if (header.firstChild?.nodeType === 3) header.firstChild.textContent = 'Credits';
+    }
+  }
   let modalRevision = 0;
   window.neneOpenPaidCredits = async () => {
+    if (window.NENE_PLAY_PAYMENT_SURFACE === true) {
+      showModal('<h2>Paid credits &amp; refund policy</h2><p class="notice" id="paidRefundPolicy"></p><button class="btn secondary" onclick="closeModal()">Close</button>');
+      document.getElementById('paidRefundPolicy').textContent = policy;
+      return;
+    }
     const revision = ++modalRevision;
     showModal('<h2>Paid credits &amp; refund policy</h2><p class="subtitle">Video generation and AI planning require paid credits. There are no free generation credits.</p><div id="paidPackageList"></div><p class="notice" id="paidCheckoutStatus" role="status">Checking purchase availability…</p><p class="notice" id="paidRefundPolicy"></p><a id="paidCheckout" class="btn gold" href="./credits.html" hidden>Buy credits</a><button class="btn secondary" onclick="closeModal()">Close</button>');
     const status = document.getElementById('paidCheckoutStatus');
