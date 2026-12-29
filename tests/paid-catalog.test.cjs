@@ -14,3 +14,12 @@ test('credit catalog shows server prices safely and offers checkout only with li
 for(const flags of [{generation:false},{mode:'test'},{enabled:false}])test('unready purchase path stays closed '+JSON.stringify(flags),async()=>{
  const {w}=await setup(flags);assert.equal(w.document.getElementById('paidCheckout').hidden,true);assert.match(w.document.body.textContent,/temporarily closed/);w.close();
 });
+
+test('public website pricing advertises all seven exact approved packages and preserves the original three',()=>{
+ const w=new JSDOM(fs.readFileSync(__dirname+'/../website/index.html','utf8')).window;
+ const items=[...w.document.querySelectorAll('#pricing .pricecard')].map(el=>[
+   el.querySelector('.price').textContent,
+   el.querySelector('.credits').textContent]);
+ assert.deepEqual(items,[['₦5,000','400 credits'],['₦15,000','1,300 credits'],['₦35,000','3,100 credits'],['₦50,000','4,500 credits'],['₦100,000','9,000 credits'],['₦200,000','18,000 credits'],['₦500,000','45,000 credits']]);
+ w.close();
+});
