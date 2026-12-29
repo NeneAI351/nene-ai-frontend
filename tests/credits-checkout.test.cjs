@@ -173,22 +173,22 @@ test('lost checkout response keeps the same request key on retry',async()=>{
 test('back arrow reviews the original payment method and amount without creating another order',async()=>{
  const s=await setup();await select(s,'enterprise','bank_transfer');await submit(s);
  s.d.getElementById('reviewOrder').click();
- assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
- assert.equal(s.d.getElementById('reviewAmount').textContent,'₦500,000');
- assert.equal(s.d.getElementById('reviewMethod').textContent,'Bank transfer');
- assert.equal(s.d.getElementById('reviewCredits').textContent,'45,000 credits');
- assert.match(s.d.getElementById('reviewReference').textContent,new RegExp(reference));
+ assert.equal(s.d.getElementById('methodStep').hidden,false);
+ assert.equal(s.d.getElementById('orderReviewPanel').hidden,true);
+ assert.equal(s.d.getElementById('chosenAmount').textContent,'₦500,000');
+ assert.equal(s.d.querySelector('input[name=paymentMethod]:checked').value,'bank_transfer');
+ assert.equal(s.d.getElementById('chosenCredits').textContent,'45,000 credits');
  assert.equal(s.d.getElementById('orderStep').hidden,true);
  assert.equal(requests(s,'/checkout').length,1);
  assert.equal(requests(s,'/verify').length,0);
- s.d.getElementById('returnToStatus').click();
+ s.d.getElementById('existingPaymentStatus').click();
  assert.equal(step(s),'STEP 3 OF 5');assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
  assert.equal(requests(s,'/checkout').length,1);s.w.close();
 });
 test('changing a pending payment requires verification, not a new checkout',async()=>{
  const s=await setup({old:true,verifyBody:{credited:false,status:'pending'}});
  s.d.getElementById('reviewOrder').click();
- s.d.getElementById('reviewCheck').click();await settle();
+ await submit(s);
  assert.equal(step(s),'STEP 4 OF 5');assert.equal(s.d.getElementById('testNew').hidden,true);
  assert.equal(requests(s,'/verify').length,1);assert.equal(requests(s,'/checkout').length,0);s.w.close();
 });
@@ -200,8 +200,8 @@ test('persistent navigation can review accessible checkout steps without initiat
  s.d.getElementById('checkoutBack').click();assert.equal(step(s),'STEP 1 OF 5');
  await select(s,'enterprise','card');await submit(s);
  assert.equal(s.d.getElementById('checkoutBack').hidden,false);
- s.d.getElementById('checkoutBack').click();assert.equal(step(s),'STEP 2 OF 5');assert.equal(s.d.getElementById('reviewMethod').textContent,'Debit / credit card');
- nav(1).click();assert.equal(step(s),'STEP 1 OF 5');assert.equal(s.d.getElementById('reviewAmount').textContent,'₦500,000');
+ s.d.getElementById('checkoutBack').click();assert.equal(step(s),'STEP 2 OF 5');assert.equal(s.d.querySelector('input[name=paymentMethod]:checked').value,'card');assert.equal(s.d.getElementById('methodStep').hidden,false);
+ nav(1).click();assert.equal(step(s),'STEP 1 OF 5');assert.equal(s.d.getElementById('packStep').hidden,false);assert.equal(s.d.querySelector('input[name=creditPackage]:checked').value,'enterprise');assert.equal(s.d.querySelectorAll('#creditPackageList input').length,7);
  nav(3).click();assert.equal(step(s),'STEP 3 OF 5');assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Pay now');
  nav(4).click();assert.equal(step(s),'STEP 4 OF 5');assert.equal(nav(5).disabled,true);
  assert.equal(requests(s,'/checkout').length,1);assert.equal(requests(s,'/verify').length,0);
@@ -211,16 +211,40 @@ test('receipt navigation is available only after server and ledger verification'
  const s=await setup({old:true});const nav=n=>s.d.querySelector('[data-checkout-step="'+n+'"]');
  assert.equal(nav(5).disabled,true);
  s.d.getElementById('testVerify').click();await settle();
- assert.equal(nav(5).disabled,false);nav(1).click();assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
+ assert.equal(nav(5).disabled,false);nav(1).click();assert.equal(s.d.getElementById('packStep').hidden,false);
  nav(5).click();assert.equal(step(s),'STEP 5 OF 5');assert.equal(s.d.getElementById('receiptPanel').hidden,false);
  assert.equal(requests(s,'/checkout').length,0);s.w.close();
 });
-test('verified abandoned order can return to package selection from review with explicit confirmation',async()=>{
+test('verified abandoned order can use the actual package and method screens and continue only with explicit confirmation',async()=>{
  const s=await setup({old:true,verifyBody:{credited:false,status:'abandoned'}});
  s.d.getElementById('testVerify').click();await settle();
- s.d.querySelector('[data-checkout-step="2"]').click();
- assert.equal(s.d.getElementById('reviewChange').hidden,false);
- s.w.confirm=()=>false;s.d.getElementById('reviewChange').click();assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
- s.w.confirm=()=>true;s.d.getElementById('reviewChange').click();assert.equal(step(s),'STEP 1 OF 5');assert.equal(s.d.getElementById('packStep').hidden,false);
+ s.d.querySelector('[data-checkout-step="1"]').click();
+ assert.equal(s.d.getElementById('packStep').hidden,false);
+ s.d.querySelector('input[name=creditPackage][value=creator]').click();
+ s.d.getElementById('choosePayment').click();
+ assert.equal(s.d.getElementById('methodStep').hidden,false);
+ assert.equal(s.d.getElementById('chosenAmount').textContent,'₦15,000');
+ s.d.querySelector('input[name=paymentMethod][value=card]').checked=true;
+ s.w.confirm=()=>false;await submit(s);assert.equal(s.d.getElementById('methodStep').hidden,false);
+ s.w.confirm=()=>true;await submit(s);assert.equal(step(s),'STEP 2 OF 5');assert.equal(s.d.getElementById('existingPaymentNotice').hidden,true);
+ assert.equal(s.d.getElementById('chosenAmount').textContent,'₦15,000');assert.equal(s.d.querySelector('input[name=paymentMethod]:checked').value,'card');
  assert.equal(requests(s,'/checkout').length,0);s.w.close();
+});
+test('pending payment can browse all seven packages and five payment methods while keeping original reference',async()=>{
+ const s=await setup({old:true,verifyBody:{credited:false,status:'pending'}});
+ s.d.querySelector('[data-checkout-step="1"]').click();
+ assert.equal(s.d.getElementById('pageTitle').textContent,'Buy credits');
+ assert.equal(s.d.querySelectorAll('#creditPackageList input').length,7);
+ s.d.querySelector('input[name=creditPackage][value=business]').click();
+ s.d.getElementById('choosePayment').click();
+ assert.equal(s.d.getElementById('pageTitle').textContent,'Choose how to pay');
+ assert.equal(s.d.querySelectorAll('input[name=paymentMethod]').length,5);
+ s.d.querySelector('input[name=paymentMethod][value=ussd]').checked=true;
+ await submit(s);
+ assert.equal(requests(s,'/checkout').length,0);
+ assert.equal(requests(s,'/verify').length,1);assert.equal(JSON.parse(requests(s,'/verify')[0].o.body).reference,reference);
+ s.d.querySelector('[data-checkout-step="2"]').click();
+ assert.equal(s.d.getElementById('chosenAmount').textContent,'₦100,000');
+ assert.equal(s.d.querySelector('input[name=paymentMethod]:checked').value,'ussd');
+ s.w.close();
 });

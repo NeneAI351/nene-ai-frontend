@@ -13,7 +13,7 @@
   const methods = new Set(['','card','bank','bank_transfer','ussd']);
   const labels = {'':'secure payment',card:'card payment',bank:'bank payment',bank_transfer:'bank transfer',ussd:'USSD payment'};
   const titles = {1:['CREDITS','Buy credits','Choose a package for your next creation.'],2:['PAYMENT METHOD','Choose how to pay','Review your order and select a payment method.'],3:['PAYMENT','Complete your payment','Select Pay now to complete your order securely, then return here.'],4:['VERIFYING','Confirming payment','We will check your payment before adding any credits.'],5:['COMPLETED','Payment successful','Your payment has been verified and the credit delivery confirmed.']};
-  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false,recentOrders=[],attempt=null,reviewing=false,reviewStage=2;
+  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false,recentOrders=[],attempt=null,reviewing=false,reviewStage=2,reviewChoiceReference=null;
   const status = message => { $('testStatus').textContent=message; };
   const money = v => '₦'+Number(v).toLocaleString('en-NG');
   const count = v => Number(v).toLocaleString('en-NG')+' credits';
@@ -76,6 +76,12 @@
   }
   function openReview(stage=2){
     if(!order||busy)return;
+    if(stage<=2&&reviewChoiceReference!==order.reference){
+      reviewChoiceReference=order.reference;
+      if(catalog.some(p=>p.id===order.packageId)){selection=order.packageId;renderCards();}
+      const chosen=Array.from(document.querySelectorAll('input[name=paymentMethod]')).find(i=>i.value===(order.method||''));
+      if(chosen)chosen.checked=true;
+    }
     reviewStage=stage;reviewing=true;draw();
     $('pageTitle').focus({preventScroll:true});
     try{window.scrollTo({top:0,behavior:'instant'});}catch(_){}
@@ -126,7 +132,7 @@
   function draw(){
     const isOrder=!!order, packageInfo=selectedPackage();
     drawRecovery();
-    const visibleStep=reviewing?reviewStage:step;
+    const visibleStep=reviewing?reviewStage:step, browsingChoices=isOrder&&reviewing&&reviewStage<=2;
     $('checkoutNavigation').hidden=appBlocked&&!isOrder;
     $('checkoutBackLabel').textContent=visibleStep===1?(isOrder?'Back to payment':'Back to NENE AI'):'Back';
     $('checkoutBack').disabled=busy;
@@ -136,19 +142,21 @@
     });
     $('stepLabel').textContent='STEP '+visibleStep+' OF 5';
     const reviewTitles={1:'Review package',2:'Review payment method',3:'Review payment',4:'Review confirmation'};
-    const title=reviewing?['REVIEW PAYMENT',reviewTitles[reviewStage],'Check your selected payment details before continuing.']:step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
+    const title=browsingChoices?titles[visibleStep]:reviewing?['REVIEW PAYMENT',reviewTitles[reviewStage],'Check your selected payment details before continuing.']:step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
     $('stepTag').textContent=title[0];$('pageTitle').textContent=title[1];$('paymentIntro').textContent=title[2];
     document.querySelectorAll('.progress-track i').forEach((el,i)=>el.classList.toggle('active',i<visibleStep));
-    $('walletBox').hidden=step>2||appBlocked;
+    $('walletBox').hidden=visibleStep>2||appBlocked;
     $('creditAuthSummary').textContent=owner?'Signed in':'Sign in to buy credits for your account.';
     $('creditWalletBalance').textContent=Number.isFinite(walletTotal)?count(walletTotal):'—';
     $('testSignIn').hidden=!!owner;$('testAccount').hidden=!owner;
-    $('packStep').hidden=appBlocked||step!==1||isOrder;
-    $('methodStep').hidden=appBlocked||step!==2||isOrder;
+    $('packStep').hidden=appBlocked||visibleStep!==1||(isOrder&&!browsingChoices);
+    $('methodStep').hidden=appBlocked||visibleStep!==2||(isOrder&&!browsingChoices);
+    $('existingPaymentNotice').hidden=!browsingChoices||appBlocked;
+    $('existingPaymentText').textContent=paymentState==='not-confirmed'?'The previous payment did not complete. You may choose a different package or payment method.':step===5?'The previous payment is verified. To make another purchase, choose a new package or method.':'Your existing payment is saved. You can browse packages and methods, but we will verify the existing payment before beginning another.';
     $('orderStep').hidden=!isOrder||reviewing;
-    $('orderReviewPanel').hidden=!isOrder||!reviewing;
+    $('orderReviewPanel').hidden=!isOrder||!reviewing||browsingChoices;
     $('reviewOrder').hidden=!isOrder||step===5||busy;
-    if(isOrder&&reviewing){
+    if(isOrder&&reviewing&&!browsingChoices){
       const recovery=recentOrders.find(r=>r.reference===order.reference),pack=catalog.find(p=>p.id===order.packageId);
       $('reviewPackage').textContent=pack?.name||order.packageId||'Credit purchase';
       $('reviewAmount').textContent=recovery&&Number(recovery.amount_kobo)>0?money(Number(recovery.amount_kobo)/100):pack?money(pack.amount):'See secure payment';
@@ -159,12 +167,15 @@
       $('reviewCheck').hidden=step===5||paymentState==='not-confirmed';
       $('reviewChange').hidden=appBlocked||!salesReady||busy||paymentState!=='not-confirmed';
     }
-    $('creditPackageCards').disabled=busy||!ready||!salesReady||!!order||appBlocked;
-    $('choosePayment').disabled=busy||!ready||!salesReady||!owner||!packageInfo||isOrder||appBlocked;
-    $('creditPaymentMethods').disabled=busy||!salesReady||!owner||!packageInfo||isOrder||appBlocked;
-    $('testCreate').disabled=busy||!salesReady||!owner||!packageInfo||isOrder||appBlocked||step!==2;
-    $('testEmail').disabled=busy||isOrder;
-    $('backToPackages').disabled=busy||isOrder;
+    const mayBrowse=!isOrder||browsingChoices;
+    $('creditPackageCards').disabled=busy||!ready||(!salesReady&&!browsingChoices)||!mayBrowse||appBlocked;
+    $('choosePayment').disabled=busy||!ready||(!salesReady&&!browsingChoices)||!owner||!packageInfo||!mayBrowse||appBlocked;
+    $('creditPaymentMethods').disabled=busy||(!salesReady&&!browsingChoices)||!owner||!packageInfo||!mayBrowse||appBlocked;
+    $('testCreate').disabled=busy||!owner||!packageInfo||!mayBrowse||appBlocked||visibleStep!==2||(!salesReady&&(!browsingChoices||step===5||paymentState==='not-confirmed'));
+    $('testCreate').textContent=browsingChoices?(step===5?'Start a new purchase':paymentState==='not-confirmed'?'Continue with new selection':'Check existing payment'):'Continue securely ›';
+    $('testCreate').formNoValidate=browsingChoices;
+    $('testEmail').disabled=busy||(isOrder&&!browsingChoices);
+    $('backToPackages').disabled=busy||!mayBrowse;
     $('testPackage').value=selection||'';
     $('chosenPackage').textContent=packageInfo?packageInfo.name+' package':'—';
     $('chosenAmount').textContent=packageInfo?money(packageInfo.amount):'—';
@@ -223,7 +234,8 @@
     try{
       if(base!=='https://nene-ai.onrender.com')throw Error('This screen only connects to NENE AI production.');
       const id=await window.neneAuthGetUserId?.();if(version!==epoch)return;
-      owner=id||null;if(previousOwner!==owner)attempt=null;
+      owner=id||null;if(previousOwner!==owner){attempt=null;reviewChoiceReference=null;}
+      const offers=Promise.all([api('/api/payments/packages'),api('/api/generation-availability').catch(()=>({accepting_requests:false}))]).then(value=>({value}),error=>({error}));
       // Preserve receipt recovery even during a catalog or generation availability outage.
       if(owner){
         order=savedOrder(owner);
@@ -241,11 +253,12 @@
           draw();
         }catch(_){}
       }
-      const [packages,generation]=await Promise.all([api('/api/payments/packages'),api('/api/generation-availability').catch(()=>({accepting_requests:false}))]);
+      const loaded=await offers;if(loaded.error)throw loaded.error;
+      const [packages,generation]=loaded.value;
       if(version!==epoch)return;
       if(packages.mode!=='live'||packages.currency!=='NGN')throw Error('Live checkout is locked because the payment environment is unavailable.');
       catalog=validCatalog(packages.packages);if(!catalog.length)throw Error('Live packages are unavailable.');
-      selection=catalog.some(p=>p.id===previousSelection)?previousSelection:catalog[0].id;
+      selection=catalog.some(p=>p.id===previousSelection)?previousSelection:catalog.some(p=>p.id===order?.packageId)?order.packageId:catalog[0].id;
       renderCards();
       salesReady=!appBlocked&&packages.live_payments_enabled===true&&generation.accepting_requests===true;
       ready=true;if(owner===previousOwner&&!order&&previousStep===2&&salesReady)step=2;
@@ -274,11 +287,22 @@
   $('reviewChange').onclick=()=>{if(paymentState==='not-confirmed')$('testNew').onclick();};
   $('testSignIn').onclick=()=>window.neneOpenAuth?.();
   $('testAccount').onclick=()=>window.neneOpenAccountAgreement?.();
-  $('choosePayment').onclick=()=>{if(!appBlocked&&!busy&&salesReady&&owner&&selectedPackage()&&!order){status('');showStep(2);}};
-  $('backToPackages').onclick=()=>{if(!busy&&!order){status('');showStep(1);}};
+  $('choosePayment').onclick=()=>{if(appBlocked||busy||!owner||!selectedPackage())return;if(order&&reviewing&&reviewStage===1){openReview(2);return;}if(!order&&salesReady){status('');showStep(2);}};
+  $('backToPackages').onclick=()=>{if(busy)return;if(order&&reviewing){openReview(1);return;}if(!order){status('');showStep(1);}};
+  $('existingPaymentStatus').onclick=()=>{if(order&&!busy){reviewing=false;draw();$('pageTitle').focus({preventScroll:true});}};
   $('testCheckoutForm').onsubmit=async event=>{
     event.preventDefault();
     const pkg=selectedPackage(),method=document.querySelector('input[name=paymentMethod]:checked')?.value;
+    if(order&&reviewing&&reviewStage===2&&!appBlocked&&!busy&&owner&&pkg&&methods.has(method)){
+      if(step===5||paymentState==='not-confirmed'){
+        if(!salesReady)return;
+        const email=$('testEmail').value;
+        $('testNew').onclick(); // explicit confirmation and protected cleanup; no provider call.
+        if(!order){$('testEmail').value=email;showStep(2);}
+        return;
+      }
+      reviewing=false;draw();await $('testVerify').onclick();return;
+    }
     if(appBlocked||busy||step!==2||!salesReady||!owner||order||!pkg||!methods.has(method))return;
     const email=$('testEmail').value.trim();if(!$('testEmail').checkValidity()){status('Enter a valid receipt email.');return;}
     if(savedOrder(owner)){await sync();status('An existing payment was found. Check it before starting another.');return;}
@@ -362,7 +386,7 @@
     if(appBlocked||busy||!salesReady||!owner||!order||!(step===5||paymentState==='not-confirmed'))return;
     if(!window.confirm(step===5?'Start a new credit purchase?':'If you already paid, contact support first. Start a separate payment only if you are sure you did not pay.'))return;
     try{localStorage.removeItem(key(owner));localStorage.removeItem(attemptKey(owner));}catch(_){status('Unable to clear the previous reference safely. Contact support.');return;}
-    attempt=null;order=null;receipt=null;reviewing=false;paymentState='open';opened=false;$('testEmail').value='';status('');showStep(1);
+    attempt=null;order=null;receipt=null;reviewing=false;reviewChoiceReference=null;paymentState='open';opened=false;$('testEmail').value='';status('');showStep(1);
   };
   window.addEventListener('nene-auth-changed',sync);
   window.addEventListener('focus',()=>{if(!busy)sync();});
