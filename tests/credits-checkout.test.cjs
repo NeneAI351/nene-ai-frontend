@@ -66,6 +66,7 @@ test('verified custom flow: selection, explicit bank transfer order, secure prov
  assert.equal(step(s),'STEP 3 OF 5');assert.equal(requests(s,'/checkout').length,1);
  const body=JSON.parse(requests(s,'/checkout')[0].o.body);assert.match(body.checkout_key,/^[0-9a-f-]{36}$/);delete body.checkout_key;assert.deepEqual(body,{package_id:'starter',email:'owner@example.test',expected_mode:'live',payment_method:'bank_transfer'});
  assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Pay now');
  assert.equal(s.d.getElementById('orderHeadline').textContent,'Make your transfer');
  assert.equal(s.d.getElementById('startCreating').hidden,true);
  s.d.getElementById('testVerify').click();await settle();
@@ -149,6 +150,7 @@ test('server recovery restores an owned payment after local storage loss and doe
  s.d.querySelector('#paymentRecoveryList button').click();await settle();
  assert.equal(step(s),'STEP 4 OF 5');
  assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Continue payment');
  assert.equal(requests(s,'/checkout').length,0);
  s.d.getElementById('testVerify').click();await settle();
  assert.equal(step(s),'STEP 5 OF 5');s.w.close();

@@ -133,7 +133,7 @@
     const link=$('testCheckoutLink');
     const allowLink=!appBlocked&&!busy&&salesReady&&validCheckoutUrl(order?.url)&&((step===3&&paymentState==='open')||(step===4&&paymentState==='pending-payable'));
     link.hidden=!allowLink;
-    if(allowLink){link.href=order.url;link.textContent=step===3?'Open secure payment ↗':'Return to secure payment ↗';}else link.removeAttribute('href');
+    if(allowLink){link.href=order.url;link.textContent=step===3?'Pay now':'Continue payment';}else link.removeAttribute('href');
     $('startCreating').hidden=step!==5;
     $('viewReceipt').hidden=step!==5;
     if(step!==5){$('receiptPanel').hidden=true;$('viewReceipt').setAttribute('aria-expanded','false');}
@@ -249,7 +249,7 @@
       }
       order={reference:data.reference,url:data.authorization_url,packageId:pkg.id,method};
       step=3;paymentState='open';opened=false;receipt=null;
-      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));localStorage.removeItem(attemptKey(id));status('Open the secure payment page to continue.');}
+      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));localStorage.removeItem(attemptKey(id));status('Your order is ready. Select Pay now to continue securely.');}
       catch(_){status('Payment link prepared. Keep this page open; your browser could not save its reference.');}
       attempt=null;showStep(3);
     }catch(e){if(version===epoch)status(e.message);}
