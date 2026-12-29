@@ -11,3 +11,11 @@ html[data-nene-play-payments="blocked"] #packStep,html[data-nene-play-payments="
 @media(max-width:360px){.checkout{padding:16px 14px}.checkout-brand{padding:14px;gap:9px}.checkout-brand strong{font-size:21px}.checkout-brand img{width:40px;height:40px}.choice{padding:11px 9px;gap:9px}.choice .pack-price{font-size:15px}.choice .pack-credits{font-size:13px}.choice strong{font-size:13px}}
 
 .order-reference{font-size:11px;overflow-wrap:anywhere;color:var(--muted);margin:4px 0 12px}
+
+/* Persistent, keyboard-accessible checkout navigation; existing payment controls stay unchanged. */
+.checkout-navigation{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0 12px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.checkout-back{border:0;background:transparent;color:var(--gold);padding:6px 2px;min-height:36px;justify-content:flex-start;font-size:14px}
+.checkout-back span:first-child{font-size:24px;line-height:1}
+.checkout-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.checkout-steps button{font-size:clamp(10px,2.6vw,13px);min-height:40px;padding:7px 2px;border-radius:8px;white-space:nowrap}
+.checkout-steps button[aria-current="step"]{background:#211a0c;color:var(--gold);border-color:var(--gold)}

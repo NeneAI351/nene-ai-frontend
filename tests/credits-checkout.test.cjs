@@ -66,6 +66,7 @@ test('verified custom flow: selection, explicit bank transfer order, secure prov
  assert.equal(step(s),'STEP 3 OF 5');assert.equal(requests(s,'/checkout').length,1);
  const body=JSON.parse(requests(s,'/checkout')[0].o.body);assert.match(body.checkout_key,/^[0-9a-f-]{36}$/);delete body.checkout_key;assert.deepEqual(body,{package_id:'starter',email:'owner@example.test',expected_mode:'live',payment_method:'bank_transfer'});
  assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Pay now');
  assert.equal(s.d.getElementById('orderHeadline').textContent,'Make your transfer');
  assert.equal(s.d.getElementById('startCreating').hidden,true);
  s.d.getElementById('testVerify').click();await settle();
@@ -149,6 +150,7 @@ test('server recovery restores an owned payment after local storage loss and doe
  s.d.querySelector('#paymentRecoveryList button').click();await settle();
  assert.equal(step(s),'STEP 4 OF 5');
  assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Continue payment');
  assert.equal(requests(s,'/checkout').length,0);
  s.d.getElementById('testVerify').click();await settle();
  assert.equal(step(s),'STEP 5 OF 5');s.w.close();
@@ -189,4 +191,36 @@ test('changing a pending payment requires verification, not a new checkout',asyn
  s.d.getElementById('reviewCheck').click();await settle();
  assert.equal(step(s),'STEP 4 OF 5');assert.equal(s.d.getElementById('testNew').hidden,true);
  assert.equal(requests(s,'/verify').length,1);assert.equal(requests(s,'/checkout').length,0);s.w.close();
+});
+
+test('persistent navigation can review accessible checkout steps without initiating a second payment',async()=>{
+ const s=await setup();const nav=n=>s.d.querySelector('[data-checkout-step="'+n+'"]');
+ assert.equal(nav(3).disabled,true);assert.equal(nav(4).disabled,true);assert.equal(nav(5).disabled,true);
+ nav(2).click();assert.equal(step(s),'STEP 2 OF 5');
+ s.d.getElementById('checkoutBack').click();assert.equal(step(s),'STEP 1 OF 5');
+ await select(s,'enterprise','card');await submit(s);
+ assert.equal(s.d.getElementById('checkoutBack').hidden,false);
+ s.d.getElementById('checkoutBack').click();assert.equal(step(s),'STEP 2 OF 5');assert.equal(s.d.getElementById('reviewMethod').textContent,'Debit / credit card');
+ nav(1).click();assert.equal(step(s),'STEP 1 OF 5');assert.equal(s.d.getElementById('reviewAmount').textContent,'₦500,000');
+ nav(3).click();assert.equal(step(s),'STEP 3 OF 5');assert.equal(s.d.getElementById('testCheckoutLink').textContent,'Pay now');
+ nav(4).click();assert.equal(step(s),'STEP 4 OF 5');assert.equal(nav(5).disabled,true);
+ assert.equal(requests(s,'/checkout').length,1);assert.equal(requests(s,'/verify').length,0);
+ s.w.close();
+});
+test('receipt navigation is available only after server and ledger verification',async()=>{
+ const s=await setup({old:true});const nav=n=>s.d.querySelector('[data-checkout-step="'+n+'"]');
+ assert.equal(nav(5).disabled,true);
+ s.d.getElementById('testVerify').click();await settle();
+ assert.equal(nav(5).disabled,false);nav(1).click();assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
+ nav(5).click();assert.equal(step(s),'STEP 5 OF 5');assert.equal(s.d.getElementById('receiptPanel').hidden,false);
+ assert.equal(requests(s,'/checkout').length,0);s.w.close();
+});
+test('verified abandoned order can return to package selection from review with explicit confirmation',async()=>{
+ const s=await setup({old:true,verifyBody:{credited:false,status:'abandoned'}});
+ s.d.getElementById('testVerify').click();await settle();
+ s.d.querySelector('[data-checkout-step="2"]').click();
+ assert.equal(s.d.getElementById('reviewChange').hidden,false);
+ s.w.confirm=()=>false;s.d.getElementById('reviewChange').click();assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
+ s.w.confirm=()=>true;s.d.getElementById('reviewChange').click();assert.equal(step(s),'STEP 1 OF 5');assert.equal(s.d.getElementById('packStep').hidden,false);
+ assert.equal(requests(s,'/checkout').length,0);s.w.close();
 });
