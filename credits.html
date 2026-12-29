@@ -42,6 +42,12 @@
     </details>
   </section>
 
+  <aside id="existingPaymentNotice" class="protected" hidden aria-label="Existing payment">
+    <strong>Existing payment</strong>
+    <p id="existingPaymentText">Your previous payment is saved. You can review or choose a different package or method before continuing.</p>
+    <button id="existingPaymentStatus" class="secondary full" type="button">Return to payment status</button>
+  </aside>
+
   <section id="packStep" hidden aria-label="Choose credit package">
     <fieldset id="creditPackageCards" class="choice-list" disabled><legend class="visually-hidden">Credit package</legend><div id="creditPackageList"></div></fieldset>
     <p class="subnote">Credits are added to your NENE AI wallet after verified payment.</p>
@@ -110,5 +116,5 @@
 <script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=61"></script>
 <script src="./payment-surface.js?v=1"></script>
-<script src="./credits-checkout.js?v=5"></script>
+<script src="./credits-checkout.js?v=6"></script>
 </body></html>
