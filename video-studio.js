@@ -566,6 +566,56 @@
         };
         player.onerror=()=>{if(current())status.textContent='Playback could not load. Tap Play video to refresh access.';};
         play.onclick=()=>load(true);
+        const download=el('button','Download video','btn gold');
+        download.type='button';
+        const downloadStatus=el('p',undefined,'subtitle');
+        downloadStatus.setAttribute('role','status');
+        download.onclick=async()=>{
+          if(download.disabled)return;
+          download.disabled=true;
+          downloadStatus.textContent='Preparing your video download…';
+          const stillOwned=async()=>current()&&owner===await window.neneAuthGetUserId?.();
+          try{
+            if(!await stillOwned())return;
+            // Request a fresh owner-authorized link rather than reusing a
+            // previously opened player URL, which may have expired.
+            const media=await api({owner},`/api/generations/${item.id}/media-url`);
+            const url=new URL(media.url);
+            if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private download URL.');
+            if(!await stillOwned())return;
+            const filename='NENE-AI-'+item.id+'.mp4';
+            // The installed Android app already exposes this secure device
+            // save bridge. It handles the phone's file picker and transfer.
+            if(typeof window.neneSave==='function'){
+              if(window.neneSave(url.href,filename)){
+                downloadStatus.textContent='Choose where to save the video on your phone.';
+              }else{
+                downloadStatus.textContent='Another download may be in progress. Finish it, then try again.';
+              }
+              return;
+            }
+            // On the website, download an actual local MP4 instead of
+            // navigating to the cross-origin signed playback URL.
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),180000);
+            let blob;
+            try{
+              const response=await fetch(url.href,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+              if(!response.ok)throw Error('Video transfer failed.');
+              blob=await response.blob();
+            }finally{clearTimeout(timer);}
+            if(!blob?.size||blob.type.split(';')[0]!=='video/mp4')throw Error('Invalid video file.');
+            if(!await stillOwned())return;
+            const objectUrl=URL.createObjectURL(blob);
+            const link=el('a');
+            link.href=objectUrl;link.download=filename;
+            card.append(link);
+            try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);}
+            downloadStatus.textContent='Download started. Check Downloads on your device.';
+          }catch(_){
+            if(await stillOwned())downloadStatus.textContent='Could not download the video. Try again. No extra credits are charged.';
+          }finally{if(current())download.disabled=false;}
+        };
         const report=el('button','Report AI content','btn');report.type='button';
         report.onclick=()=>window.neneOpenOutputReport?.({kind:'video',id:item.id,owner});
         const remove=el('button','Delete video','btn');
@@ -578,7 +628,7 @@
             if(current())await window.neneLoadFinishedVideos(root);
           }catch(error){status.textContent=error.message;remove.disabled=false;}
         };
-        card.append(player,el('p',title,'subtitle'),play,status,report,remove);
+        card.append(player,el('p',title,'subtitle'),play,status,download,downloadStatus,report,remove);
         root.append(card);
         if(index===0)void load(false);
       }
