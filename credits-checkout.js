@@ -5,11 +5,15 @@
   const base = window.NENE_DIRECTOR_CONFIG?.backendUrl?.replace(/\/$/, '');
   const appBlocked = window.NENE_PLAY_PAYMENT_SURFACE === true;
   const referencePattern = /^nene_[0-9a-f]{32}$/;
+  const callbackParams=new URLSearchParams(window.location.search);
+  let callbackReference=callbackParams.get('reference')||callbackParams.get('trxref');
+  if(!referencePattern.test(callbackReference||'')||(callbackParams.has('reference')&&callbackParams.has('trxref')&&callbackParams.get('reference')!==callbackParams.get('trxref')))callbackReference=null;
+  const attemptKey=id=>'nene-payment-attempt-v1:'+id;
   const key = id => 'nene-payment-live-v1:' + id;
   const methods = new Set(['','card','bank','bank_transfer','ussd']);
   const labels = {'':'secure payment',card:'card payment',bank:'bank payment',bank_transfer:'bank transfer',ussd:'USSD payment'};
   const titles = {1:['CREDITS','Buy credits','Choose a package for your next creation.'],2:['PAYMENT METHOD','Choose how to pay','Review your order and select a payment method.'],3:['PAYMENT','Complete your payment','Open the protected payment page to complete your order, then return here.'],4:['VERIFYING','Confirming payment','We will check your payment before adding any credits.'],5:['COMPLETED','Payment successful','Your payment has been verified and the credit delivery confirmed.']};
-  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false;
+  let epoch=0,owner=null,ready=false,salesReady=false,busy=false,step=1,selection=null,catalog=[],order=null,receipt=null,walletTotal=null,paymentState='open',opened=false,recentOrders=[],attempt=null;
   const status = message => { $('testStatus').textContent=message; };
   const money = v => '₦'+Number(v).toLocaleString('en-NG');
   const count = v => Number(v).toLocaleString('en-NG')+' credits';
@@ -24,6 +28,44 @@
       if(v?.owner===id&&referencePattern.test(v.reference))return {reference:v.reference,url:validCheckoutUrl(v.url)?v.url:null,packageId:typeof v.packageId==='string'?v.packageId:null,method:methods.has(v.method)?v.method:''};
     }catch(_){}
     return null;
+  }
+  function recoverableOrders(value){
+    if(!Array.isArray(value))return [];
+    return value.filter(r=>r&&referencePattern.test(r.reference)&&typeof r.package_id==='string'
+      &&['initialized','pending','failed','abandoned','success'].includes(r.status));
+  }
+  async function selectRecovered(r,autoVerify=false){
+    if(!owner||busy||!recentOrders.some(x=>x.reference===r.reference))return;
+    const canOpen=!appBlocked&&r.status==='pending'&&validCheckoutUrl(r.authorization_url);
+    order={reference:r.reference,url:canOpen?r.authorization_url:null,packageId:r.package_id,method:''};
+    receipt=null;opened=false;paymentState=canOpen?'pending-payable':'open';step=4;
+    try{localStorage.setItem(key(owner),JSON.stringify({...order,owner}));localStorage.removeItem(attemptKey(owner));}catch(_){}
+    attempt=null;showStep(4);status('Check this payment before paying again.');
+    if(autoVerify)await $('testVerify').onclick();
+  }
+  function drawRecovery(){
+    const panel=$('paymentRecovery'),list=$('paymentRecoveryList');
+    panel.hidden=!owner||!!order||step!==1||!recentOrders.length;
+    list.replaceChildren();
+    if(panel.hidden)return;
+    for(const r of recentOrders){
+      const b=document.createElement('button');b.type='button';b.className='secondary full';
+      const date=new Date(r.created_at),name=catalog.find(p=>p.id===r.package_id)?.name||'Credit purchase';
+      b.textContent=name+' · '+(Number.isFinite(date.getTime())?date.toLocaleDateString()+' · ':'')+(r.status==='success'?'Paid':r.status==='failed'||r.status==='abandoned'?'Not confirmed':'Awaiting confirmation');
+      b.onclick=()=>selectRecovered(r);list.append(b);
+    }
+  }
+  function currentAttempt(id,pkg,method){
+    let prior=attempt;
+    try{prior=JSON.parse(localStorage.getItem(attemptKey(id)))||prior;}catch(_){}
+    if(prior?.owner===id&&typeof prior.key==='string'){
+      if(prior.packageId!==pkg||prior.method!==method)throw Error('A previous checkout request is unresolved. Check your previous payment, or retry the same package and payment method.');
+      return prior;
+    }
+    const created={owner:id,key:crypto.randomUUID(),packageId:pkg,method};
+    attempt=created;
+    try{localStorage.setItem(attemptKey(id),JSON.stringify(created));}catch(_){}
+    return created;
   }
   function showStep(n){
     step=n;
@@ -50,6 +92,7 @@
   }
   function draw(){
     const isOrder=!!order, packageInfo=selectedPackage();
+    drawRecovery();
     $('stepLabel').textContent='STEP '+step+' OF 5';
     const title=step===4&&paymentState==='not-confirmed'?['NOT CONFIRMED','Payment not confirmed','Your payment has not been verified. Do not pay again if you already paid.']:titles[step];
     $('stepTag').textContent=title[0];$('pageTitle').textContent=title[1];$('paymentIntro').textContent=title[2];
@@ -121,11 +164,11 @@
   }
   async function sync(){
     const previousOwner=owner,previousOrder=order,previousStep=step,previousReceipt=receipt,previousState=paymentState,previousSelection=selection,previousOpened=opened;
-    const version=++epoch;owner=null;order=null;ready=false;salesReady=false;busy=false;receipt=null;walletTotal=null;paymentState='open';step=1;opened=false;draw();
+    const version=++epoch;owner=null;order=null;ready=false;salesReady=false;busy=false;receipt=null;walletTotal=null;paymentState='open';step=1;opened=false;recentOrders=[];draw();
     try{
       if(base!=='https://nene-ai.onrender.com')throw Error('This screen only connects to NENE AI production.');
       const id=await window.neneAuthGetUserId?.();if(version!==epoch)return;
-      owner=id||null;
+      owner=id||null;if(previousOwner!==owner)attempt=null;
       // Preserve receipt recovery even during a catalog or generation availability outage.
       if(owner){
         order=savedOrder(owner);
@@ -133,6 +176,15 @@
           order=previousOrder;step=previousStep;receipt=previousReceipt;paymentState=previousState;opened=previousOpened;
         }else if(order){step=4;opened=true;}
         ready=true;draw();
+        try{
+          const headers=await session(version),reply=await api('/api/payments/recent',{headers});
+          if(version!==epoch||owner!==id)return;
+          recentOrders=recoverableOrders(reply.orders);
+          const returning=callbackReference&&recentOrders.find(x=>x.reference===callbackReference);
+          if(returning){callbackReference=null;try{const u=new URL(window.location.href);u.searchParams.delete('reference');u.searchParams.delete('trxref');window.history.replaceState(null,'',u.href);}catch(_){}await selectRecovered(returning,true);}
+          if(version!==epoch)return;
+          draw();
+        }catch(_){}
       }
       const [packages,generation]=await Promise.all([api('/api/payments/packages'),api('/api/generation-availability').catch(()=>({accepting_requests:false}))]);
       if(version!==epoch)return;
@@ -167,14 +219,23 @@
     busy=true;draw();status('Preparing secure payment…');
     try{
       const headers=await session(version);
-      const data=await api('/api/payments/checkout',{method:'POST',headers,body:JSON.stringify({package_id:pkg.id,email,expected_mode:'live',...(method?{payment_method:method}:{})})});
+      const request=currentAttempt(id,pkg.id,method);
+      const data=await api('/api/payments/checkout',{method:'POST',headers,body:JSON.stringify({package_id:pkg.id,email,expected_mode:'live',checkout_key:request.key,...(method?{payment_method:method}:{})})});
       if(version!==epoch||owner!==id)return;
-      if(data.mode!=='live'||!referencePattern.test(data.reference)||!validCheckoutUrl(data.authorization_url))throw Error('The secure payment link could not be validated. No payment page was opened.');
+      if(data.mode!=='live'||!referencePattern.test(data.reference))throw Error('The secure payment link could not be validated. No payment page was opened.');
+      if(!validCheckoutUrl(data.authorization_url)){
+        if(data.status==='initialized')throw Error('Your request is still being prepared. Wait briefly, then try the same payment again. No second order will be created.');
+        if(!['failed','abandoned','success'].includes(data.status))throw Error('The secure payment link could not be validated. No payment page was opened.');
+        order={reference:data.reference,url:null,packageId:pkg.id,method};
+        paymentState=['failed','abandoned'].includes(data.status)?'not-confirmed':'open';
+        try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));localStorage.removeItem(attemptKey(id));}catch(_){}
+        attempt=null;showStep(4);status('An existing payment request was found. Check its status before paying again.');return;
+      }
       order={reference:data.reference,url:data.authorization_url,packageId:pkg.id,method};
       step=3;paymentState='open';opened=false;receipt=null;
-      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));status('Open the secure payment page to continue.');}
+      try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));localStorage.removeItem(attemptKey(id));status('Open the secure payment page to continue.');}
       catch(_){status('Payment link prepared. Keep this page open; your browser could not save its reference.');}
-      showStep(3);
+      attempt=null;showStep(3);
     }catch(e){if(version===epoch)status(e.message);}
     finally{if(version===epoch){busy=false;draw();}}
   };
@@ -206,9 +267,19 @@
       if(wallet.free_generation!==false||!Number.isFinite(paid)||paid<0||!Number.isFinite(balance)||balance<0||!Array.isArray(ledger.items))
         throw Error('Payment confirmed, but wallet details could not be verified. Keep this reference and check again. Do not pay again.');
       const entries=ledger.items.filter(x=>x.entry_type==='purchase'&&x.metadata?.provider==='paystack'&&x.metadata?.reference===reference);
-      const credits=Number(entries[0]?.amount);
-      if(entries.length!==1||!Number.isFinite(credits)||credits<=0)throw Error('Payment confirmed, but its unique credit receipt could not be verified. Keep this reference and contact support. Do not pay again.');
-      const pack=catalog.find(p=>p.id===entries[0].metadata?.package_id&&p.credits===credits)||null;
+      let credits=Number(entries[0]?.amount),receiptPackage=entries[0]?.metadata?.package_id,originalAmount=null;
+      if(entries.length===0){
+        // Older purchases may no longer be in the first 100 ledger entries.
+        const exact=await api('/api/payments/receipt/'+reference,{headers}).catch(()=>null);
+        if(version!==epoch||owner!==id)return;
+        if(exact?.reference===reference&&Number(exact.credits)>0&&Number(exact.amount_kobo)>0){
+          credits=Number(exact.credits);receiptPackage=exact.package_id;originalAmount=Number(exact.amount_kobo)/100;
+        }
+      }
+      if(entries.length>1||!Number.isFinite(credits)||credits<=0)throw Error('Payment confirmed, but its unique credit receipt could not be verified. Keep this reference and contact support. Do not pay again.');
+      const matching=catalog.find(p=>p.id===receiptPackage&&p.credits===credits);
+      const historic=recentOrders.find(r=>r.reference===reference&&Number(r.credits)===credits&&Number(r.amount_kobo)>0);
+      const pack=matching||(historic?{name:historic.package_id,amount:Number(historic.amount_kobo)/100}:originalAmount?{name:receiptPackage,amount:originalAmount}:null);
       receipt={credits,pack,paid};walletTotal=balance;paymentState='verified';order.url=null;step=5;
       // Prevent accidentally reopening a verified payment link after refresh; preserve the reference for re-verification.
       try{localStorage.setItem(key(id),JSON.stringify({...order,owner:id}));}catch(_){}
@@ -223,8 +294,8 @@
   $('testNew').onclick=()=>{
     if(appBlocked||busy||!salesReady||!owner||!order||!(step===5||paymentState==='not-confirmed'))return;
     if(!window.confirm(step===5?'Start a new credit purchase?':'If you already paid, contact support first. Start a separate payment only if you are sure you did not pay.'))return;
-    try{localStorage.removeItem(key(owner));}catch(_){status('Unable to clear the previous reference safely. Contact support.');return;}
-    order=null;receipt=null;paymentState='open';opened=false;$('testEmail').value='';status('');showStep(1);
+    try{localStorage.removeItem(key(owner));localStorage.removeItem(attemptKey(owner));}catch(_){status('Unable to clear the previous reference safely. Contact support.');return;}
+    attempt=null;order=null;receipt=null;paymentState='open';opened=false;$('testEmail').value='';status('');showStep(1);
   };
   window.addEventListener('nene-auth-changed',sync);
   window.addEventListener('focus',()=>{if(!busy)sync();});

@@ -25,6 +25,13 @@
     <div class="account-buttons"><button id="testSignIn" type="button" hidden>Sign in</button><button id="testAccount" type="button" hidden>Account settings</button></div>
   </section>
 
+  <section id="paymentRecovery" hidden aria-label="Recent payments">
+    <details class="details"><summary>Check or resume a previous payment</summary>
+      <p class="subnote">Already paid? Check the existing payment before paying again.</p>
+      <div id="paymentRecoveryList"></div>
+    </details>
+  </section>
+
   <section id="packStep" hidden aria-label="Choose credit package">
     <fieldset id="creditPackageCards" class="choice-list" disabled><legend class="visually-hidden">Credit package</legend><div id="creditPackageList"></div></fieldset>
     <p class="subnote">Credits are added to your NENE AI wallet after verified payment.</p>
@@ -79,5 +86,5 @@
 <script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=61"></script>
 <script src="./payment-surface.js?v=1"></script>
-<script src="./credits-checkout.js?v=1"></script>
+<script src="./credits-checkout.js?v=2"></script>
 </body></html>

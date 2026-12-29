@@ -3,8 +3,8 @@ const reference='nene_'+'a'.repeat(32);
 const saved={owner:'owner',reference,url:'https://checkout.paystack.com/safe-token',packageId:'starter',method:'bank_transfer'};
 const packages=[['starter','Starter',400,5000],['creator','Creator',1300,15000],['pro','Pro',3100,35000],['studio','Studio',4500,50000],['business','Business',9000,100000],['business_plus','Business Plus',18000,200000],['enterprise','Enterprise',45000,500000]].map(([id,name,credits,amount_ngn])=>({id,name,credits,amount_ngn}));
 async function settle(){for(let i=0;i<25;i++)await new Promise(r=>setImmediate(r));}
-async function setup({mode='live',enabled=true,generation=true,old=false,blocked=false,owner='owner',checkoutBody=null,verifyBody=null,ledgerBody=null,walletBody=null,catalogFailure=false}={}){
- const dom=new JSDOM(fs.readFileSync(__dirname+'/../credits.html','utf8'),{url:'https://neneai.app/credits.html',runScripts:'outside-only'}),w=dom.window,d=w.document,calls=[];
+async function setup({mode='live',enabled=true,generation=true,old=false,blocked=false,owner='owner',checkoutBody=null,verifyBody=null,ledgerBody=null,walletBody=null,catalogFailure=false,recent=[],callback=''}={}){
+ const dom=new JSDOM(fs.readFileSync(__dirname+'/../credits.html','utf8'),{url:'https://neneai.app/credits.html'+callback,runScripts:'outside-only'}),w=dom.window,d=w.document,calls=[];
  w.scrollTo=()=>{};w.confirm=()=>true;
  w.NENE_DIRECTOR_CONFIG={backendUrl:'https://nene-ai.onrender.com'};
  w.neneAuthGetUserId=async()=>owner;w.neneAuthGetAccessToken=async()=>owner?'test-only-token':null;
@@ -15,6 +15,7 @@ async function setup({mode='live',enabled=true,generation=true,old=false,blocked
   if(url.endsWith('/generation-availability')&&generation==='offline')throw Error('offline');
   const data=url.endsWith('/packages')?{mode,currency:'NGN',live_payments_enabled:enabled,packages}
    :url.endsWith('/generation-availability')?{accepting_requests:generation}
+   :url.endsWith('/recent')?{orders:recent}
    :url.endsWith('/checkout')?(checkoutBody||{mode:'live',reference,authorization_url:saved.url})
    :url.endsWith('/verify')?(verifyBody||{credited:true,reference})
    :url.endsWith('/wallet/paid')?{paid_available_credits:'400',free_generation:false}
@@ -63,7 +64,7 @@ test('signed-out customer sees no fake balance and cannot start a payment',async
 test('verified custom flow: selection, explicit bank transfer order, secure provider link, unique receipt and wallet',async()=>{
  const s=await setup();await select(s);await submit(s);
  assert.equal(step(s),'STEP 3 OF 5');assert.equal(requests(s,'/checkout').length,1);
- assert.deepEqual(JSON.parse(requests(s,'/checkout')[0].o.body),{package_id:'starter',email:'owner@example.test',expected_mode:'live',payment_method:'bank_transfer'});
+ const body=JSON.parse(requests(s,'/checkout')[0].o.body);assert.match(body.checkout_key,/^[0-9a-f-]{36}$/);delete body.checkout_key;assert.deepEqual(body,{package_id:'starter',email:'owner@example.test',expected_mode:'live',payment_method:'bank_transfer'});
  assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
  assert.equal(s.d.getElementById('orderHeadline').textContent,'Make your transfer');
  assert.equal(s.d.getElementById('startCreating').hidden,true);
@@ -139,4 +140,31 @@ test('payment reference survives a page reload without initiating or automatical
  assert.match(s.d.getElementById('orderRef').textContent,new RegExp(reference));
  assert.equal(requests(s,'/checkout').length,0);assert.equal(requests(s,'/verify').length,0);
  assert.equal(s.d.getElementById('testCheckoutLink').hasAttribute('href'),false);s.w.close();
+});
+
+const recovered={reference,package_id:'starter',status:'pending',authorization_url:saved.url,created_at:'2026-12-29T06:00:00Z',amount_kobo:500000,credits:'400'};
+test('server recovery restores an owned payment after local storage loss and does not initiate another',async()=>{
+ const s=await setup({recent:[recovered]});
+ assert.equal(s.d.getElementById('paymentRecovery').hidden,false);
+ s.d.querySelector('#paymentRecoveryList button').click();await settle();
+ assert.equal(step(s),'STEP 4 OF 5');
+ assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(requests(s,'/checkout').length,0);
+ s.d.getElementById('testVerify').click();await settle();
+ assert.equal(step(s),'STEP 5 OF 5');s.w.close();
+});
+test('callback automatically verifies only the signed-in owner recorded order',async()=>{
+ const s=await setup({recent:[{...recovered,status:'success'}],callback:'?reference='+reference});
+ assert.equal(step(s),'STEP 5 OF 5');
+ assert.equal(requests(s,'/verify').length,1);assert.equal(requests(s,'/checkout').length,0);
+ assert.equal(s.d.getElementById('testCheckoutLink').hidden,true);s.w.close();
+ const stranger=await setup({recent:[],callback:'?reference='+reference});
+ assert.equal(requests(stranger,'/verify').length,0);assert.equal(requests(stranger,'/checkout').length,0);stranger.w.close();
+});
+test('lost checkout response keeps the same request key on retry',async()=>{
+ const s=await setup();await select(s);
+ const prior=s.w.fetch;let first=true,attempts=[];
+ s.w.fetch=async(u,o)=>{if(u.endsWith('/checkout')){attempts.push(JSON.parse(o.body).checkout_key);if(first){first=false;throw Error('Network interrupted');}}return prior(u,o)};
+ await submit(s);assert.equal(step(s),'STEP 2 OF 5');
+ await submit(s);assert.equal(step(s),'STEP 3 OF 5');assert.equal(attempts.length,2);assert.equal(attempts[0],attempts[1]);s.w.close();
 });
