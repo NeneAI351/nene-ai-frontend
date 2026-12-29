@@ -168,3 +168,25 @@ test('lost checkout response keeps the same request key on retry',async()=>{
  await submit(s);assert.equal(step(s),'STEP 2 OF 5');
  await submit(s);assert.equal(step(s),'STEP 3 OF 5');assert.equal(attempts.length,2);assert.equal(attempts[0],attempts[1]);s.w.close();
 });
+test('back arrow reviews the original payment method and amount without creating another order',async()=>{
+ const s=await setup();await select(s,'enterprise','bank_transfer');await submit(s);
+ s.d.getElementById('reviewOrder').click();
+ assert.equal(s.d.getElementById('orderReviewPanel').hidden,false);
+ assert.equal(s.d.getElementById('reviewAmount').textContent,'₦500,000');
+ assert.equal(s.d.getElementById('reviewMethod').textContent,'Bank transfer');
+ assert.equal(s.d.getElementById('reviewCredits').textContent,'45,000 credits');
+ assert.match(s.d.getElementById('reviewReference').textContent,new RegExp(reference));
+ assert.equal(s.d.getElementById('orderStep').hidden,true);
+ assert.equal(requests(s,'/checkout').length,1);
+ assert.equal(requests(s,'/verify').length,0);
+ s.d.getElementById('returnToStatus').click();
+ assert.equal(step(s),'STEP 3 OF 5');assert.equal(s.d.getElementById('testCheckoutLink').getAttribute('href'),saved.url);
+ assert.equal(requests(s,'/checkout').length,1);s.w.close();
+});
+test('changing a pending payment requires verification, not a new checkout',async()=>{
+ const s=await setup({old:true,verifyBody:{credited:false,status:'pending'}});
+ s.d.getElementById('reviewOrder').click();
+ s.d.getElementById('reviewCheck').click();await settle();
+ assert.equal(step(s),'STEP 4 OF 5');assert.equal(s.d.getElementById('testNew').hidden,true);
+ assert.equal(requests(s,'/verify').length,1);assert.equal(requests(s,'/checkout').length,0);s.w.close();
+});
