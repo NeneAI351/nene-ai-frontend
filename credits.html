@@ -25,6 +25,13 @@
     <div class="account-buttons"><button id="testSignIn" type="button" hidden>Sign in</button><button id="testAccount" type="button" hidden>Account settings</button></div>
   </section>
 
+  <section id="paymentRecovery" hidden aria-label="Recent payments">
+    <details class="details"><summary>Check or resume a previous payment</summary>
+      <p class="subnote">Already paid? Check the existing payment before paying again.</p>
+      <div id="paymentRecoveryList"></div>
+    </details>
+  </section>
+
   <section id="packStep" hidden aria-label="Choose credit package">
     <fieldset id="creditPackageCards" class="choice-list" disabled><legend class="visually-hidden">Credit package</legend><div id="creditPackageList"></div></fieldset>
     <p class="subnote">Credits are added to your NENE AI wallet after verified payment.</p>
@@ -46,11 +53,24 @@
       <aside class="protected"><strong>Protected checkout · NGN</strong><p>Your payment is securely processed. NENE AI never stores your card details. International payments are converted by your card issuer where applicable.</p></aside>
       <p class="subnote"> <a href="./terms.html">Terms and refund policy</a> · <a href="./privacy.html">Privacy</a></p>
       <button id="testCreate" class="gold full" type="submit" disabled>Continue securely <span aria-hidden="true">›</span></button>
-      <button id="backToPackages" class="secondary full" type="button">Back to packages</button>
+      <button id="backToPackages" class="secondary full" type="button">← Back to packages</button>
     </form>
   </section>
 
+  <section id="orderReviewPanel" hidden aria-label="Review your payment">
+    <div class="details">
+      <div><span>Package</span><strong id="reviewPackage"></strong></div>
+      <div><span>Amount</span><strong id="reviewAmount"></strong></div>
+      <div><span>Credits</span><strong id="reviewCredits"></strong></div>
+      <div><span>Payment method</span><strong id="reviewMethod"></strong></div>
+    </div>
+    <p class="order-reference" id="reviewReference"></p>
+    <p class="subnote">Your original payment reference is protected. If you want to change your package or payment method, check the existing payment first so you do not pay twice.</p>
+    <button id="returnToStatus" class="gold full" type="button">Return to payment status</button>
+    <button id="reviewCheck" class="secondary full" type="button">Check before changing payment</button>
+  </section>
   <section id="orderStep" hidden aria-label="Payment status">
+    <button id="reviewOrder" class="secondary full" type="button">← Review payment details</button>
     <div id="paymentSymbol" class="symbol" aria-hidden="true">…</div>
     <h2 id="orderHeadline">Awaiting payment confirmation</h2>
     <p id="orderExplanation"></p>
@@ -79,5 +99,5 @@
 <script src="./vendor/supabase-js-2.117.3.js?v=1"></script>
 <script src="./production-auth-config.js?v=1"></script><script src="./account-setup.js?v=50"></script><script src="./auth.js?v=61"></script>
 <script src="./payment-surface.js?v=1"></script>
-<script src="./credits-checkout.js?v=1"></script>
+<script src="./credits-checkout.js?v=3"></script>
 </body></html>
