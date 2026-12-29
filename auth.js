@@ -596,6 +596,10 @@
     "renderJobCenter"
   ].forEach(name => protectAction(name));
 
+  // Start the Supabase SDK's local session restoration early, while the
+  // remaining app scripts load. Do not reveal the installed home or unlock
+  // any action until the existing verified-session startup check completes.
+  try { if (configured()) initClient(); } catch (_) { /* Retry after parsing. */ }
   document.addEventListener("DOMContentLoaded", async function () {
     try {
       if (!configured()) throw new Error("Account service unavailable");
