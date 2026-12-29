@@ -155,7 +155,7 @@
   </section>
   <section class="gold-wallet" aria-label="Video credits">
    <div>${badge(6)}<span>Available credits</span><strong id="profileAmount">—</strong><span hidden id="profilePaidBalance"></span></div>
-   <button data-profile-action="credits">Buy credits</button>
+   ${window.NENE_PLAY_PAYMENT_SURFACE === true ? "" : '<button data-profile-action="credits">Buy credits</button>'}
    <button data-profile-action="history">Transaction history ›</button>
   </section>
   <section class="library-totals" aria-label="Saved creations">
