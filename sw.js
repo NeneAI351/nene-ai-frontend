@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v151';
-const SHELL_MARKER = 'sw.js?v=81';
+const CACHE = 'nene-ai-shell-v152';
+const SHELL_MARKER = 'sw.js?v=82';
 
 const SHELL = [
   './',
@@ -36,7 +36,7 @@ const SHELL = [
   './ad-studio.js?v=61',
   './social-content.js?v=59',
   './prompt-assist.js?v=50',
-  './video-studio.js?v=79',
+  './video-studio.js?v=80',
   './output-report.js?v=50',
   './story-studio.js?v=76',
   './video-studio.css?v=50',
@@ -141,4 +141,5 @@ self.addEventListener('fetch', event => {
     finally{clearTimeout(timer);}
   })());
 });
+
 

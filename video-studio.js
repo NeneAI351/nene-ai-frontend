@@ -552,6 +552,10 @@
         player.controls=true;player.playsInline=true;player.preload='metadata';
         player.style.cssText='width:100%;aspect-ratio:16/9;background:#000;border-radius:12px';
         player.setAttribute('aria-label',title);
+        // Native player downloads can reuse a short-lived playback URL. Keep
+        // the explicit owner-checked download button as the single save route.
+        player.setAttribute('controlslist','nodownload');
+        player.addEventListener('contextmenu',event=>event.preventDefault());
         const play=el('button','▶ Play video','btn');
         play.type='button';
         const status=el('p',undefined,'subtitle');status.setAttribute('role','status');
@@ -583,36 +587,51 @@
           const stillOwned=async()=>current()&&owner===await window.neneAuthGetUserId?.();
           try{
             if(!await stillOwned())return;
-            // Request a fresh owner-authorized link rather than reusing a
-            // previously opened player URL, which may have expired.
-            const media=await api({owner},`/api/generations/${item.id}/media-url`);
-            const url=new URL(media.url);
-            if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private download URL.');
-            if(!await stillOwned())return;
             const filename='NENE-AI-'+item.id+'.mp4';
-            // The installed Android app already exposes this secure device
-            // save bridge. It handles the phone's file picker and transfer.
-            if(typeof window.neneSave==='function'){
-              if(window.neneSave(url.href,filename)){
-                downloadStatus.textContent='Choose where to save the video on your phone.';
-              }else{
-                downloadStatus.textContent='Another download may be in progress. Finish it, then try again.';
-              }
-              return;
-            }
-            // On the website, download an actual local MP4 instead of
-            // navigating to the cross-origin signed playback URL.
+            // Retrieve and validate the whole file while a fresh private URL
+            // is valid. The Android document picker must not depend on a
+            // remote link remaining valid while the user chooses a folder.
             const controller=new AbortController();
             const timer=setTimeout(()=>controller.abort(),180000);
             let blob;
             try{
-              const response=await fetch(url.href,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
-              if(!response.ok)throw Error('Video transfer failed.');
-              blob=await response.blob();
+              for(let attempt=0;attempt<2;attempt++){
+                if(!await stillOwned())return;
+                const media=await api({owner},`/api/generations/${item.id}/media-url`);
+                const url=new URL(media.url);
+                if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private download URL.');
+                if(!await stillOwned())return;
+                const response=await fetch(url.href,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+                // Storage reports expired private links as 400, 401 or 403.
+                // Obtain a new signed URL only once instead of retrying a
+                // stale link or extending its public lifetime.
+                if(!response.ok){
+                  if(attempt===0&&[400,401,403].includes(response.status))continue;
+                  throw Error('Video transfer failed.');
+                }
+                blob=await response.blob();
+                break;
+              }
             }finally{clearTimeout(timer);}
             if(!blob?.size||blob.type.split(';')[0]!=='video/mp4')throw Error('Invalid video file.');
             if(!await stillOwned())return;
             const objectUrl=URL.createObjectURL(blob);
+            // Existing installed app reads this local blob immediately and
+            // writes its bytes through Android's document picker. No network
+            // fetch of an expired video URL occurs after the picker opens.
+            if(typeof window.neneSave==='function'){
+              let accepted=false;
+              try{
+                accepted=window.neneSave(objectUrl,filename);
+                downloadStatus.textContent=accepted
+                  ?'Video ready. Choose Downloads or another folder, then tap Save. Check your Files app if it does not appear in Gallery.'
+                  :'Another download may be in progress. Finish or cancel it, then try again.';
+              }finally{
+                if(accepted)setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+                else URL.revokeObjectURL(objectUrl);
+              }
+              return;
+            }
             const link=el('a');
             link.href=objectUrl;link.download=filename;
             card.append(link);
@@ -785,6 +804,7 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
 
 
 

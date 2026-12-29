@@ -411,18 +411,22 @@ async function downloadSetup(){
  return {...s,root,button,requests};
 }
 test('Android finished-video download uses a newly signed link and native save, without generating or charging again',async()=>{
- const s=await downloadSetup();let saved=[];
+ const s=await downloadSetup();let saved=[],created;
+ s.w.URL.createObjectURL=blob=>{created=blob;return 'blob:https://nene.test/file';};s.w.URL.revokeObjectURL=()=>{};
  s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};
  s.button.click();s.button.click();await settle();
- assert.deepEqual(saved,[{url:'https://private.test/video.mp4?fresh=2',name:'NENE-AI-'+JOB+'.mp4'}]);
+ assert.deepEqual(saved,[{url:'blob:https://nene.test/file',name:'NENE-AI-'+JOB+'.mp4'}]);
+ assert.equal(created.type,'video/mp4');assert.equal(created.size,11);
+ assert.ok(s.requests.some(x=>x.url==='https://private.test/video.mp4?fresh=2'));
+ assert.equal(s.root.querySelector('video').getAttribute('controlslist'),'nodownload');
  assert.equal(s.requests.filter(x=>x.url.endsWith('/media-url')).length,2);
  assert.ok(s.requests.every(x=>!x.options.method));
- assert.match(s.root.textContent,/Choose where to save/);
+ assert.match(s.root.textContent,/Choose Downloads.*tap Save/);
  assert.equal(s.button.disabled,false);
  s.dom.window.close();
 });
 test('busy Android bridge does not navigate externally or claim a completed download',async()=>{
- const s=await downloadSetup();s.w.neneSave=()=>false;
+ const s=await downloadSetup();s.w.URL.createObjectURL=()=> 'blob:https://nene.test/file';s.w.URL.revokeObjectURL=()=>{};s.w.neneSave=()=>false;
  s.button.click();await settle();
  assert.match(s.root.textContent,/Another download may be in progress/);assert.equal(s.button.disabled,false);
  s.dom.window.close();
@@ -451,4 +455,29 @@ test('account switch while retrieving a fresh link cannot save another account v
  s.w.neneSave=()=>{saved=true;return true;};
  s.w.fetch=async(url,opts)=>{const response=await orig(url,opts);if(url.endsWith('/media-url'))s.setOwner(null);return response;};
  s.button.click();await settle();assert.equal(saved,false);s.dom.window.close();
+});
+
+
+test('expired link is replaced once, then the native picker receives only validated local bytes',async()=>{
+ const s=await downloadSetup();const orig=s.w.fetch;let saved=[],attempts=[];
+ s.w.URL.createObjectURL=blob=>{assert.equal(blob.size,11);assert.equal(blob.type,'video/mp4');return 'blob:https://nene.test/fresh';};s.w.URL.revokeObjectURL=()=>{};
+ s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};
+ s.w.fetch=async(url,opts)=>{if(url.startsWith('https://private.test')){attempts.push(url);if(attempts.length===1)return {ok:false,status:400};}return orig(url,opts);};
+ s.button.click();await settle();
+ assert.deepEqual(attempts,['https://private.test/video.mp4?fresh=2','https://private.test/video.mp4?fresh=3']);
+ assert.deepEqual(saved,[{url:'blob:https://nene.test/fresh',name:'NENE-AI-'+JOB+'.mp4'}]);
+ assert.equal(s.requests.filter(x=>x.url.endsWith('/media-url')).length,3);
+ assert.equal(s.button.disabled,false);s.dom.window.close();
+});
+test('a second expired link is not handed to the picker and no infinite retry is made',async()=>{
+ const s=await downloadSetup();const orig=s.w.fetch;let nativeCalls=0,attempts=0;
+ s.w.neneSave=()=>{nativeCalls++;return true;};
+ s.w.fetch=async(url,opts)=>{if(url.startsWith('https://private.test')){attempts++;return {ok:false,status:400};}return orig(url,opts);};
+ s.button.click();await settle();assert.equal(attempts,2);assert.equal(nativeCalls,0);assert.match(s.root.textContent,/No extra credits are charged/);s.dom.window.close();
+});
+test('switching accounts while video bytes transfer never passes the file to Android',async()=>{
+ const s=await downloadSetup();const orig=s.w.fetch;let nativeCalls=0;
+ s.w.neneSave=()=>{nativeCalls++;return true;};
+ s.w.fetch=async(url,opts)=>{const r=await orig(url,opts);if(url.startsWith('https://private.test'))s.setOwner(null);return r;};
+ s.button.click();await settle();assert.equal(nativeCalls,0);s.dom.window.close();
 });
