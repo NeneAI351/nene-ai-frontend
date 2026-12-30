@@ -43,7 +43,10 @@ final class Downloads {
                 size<=0 || size>MAX_VERIFIED || name.length()>150 ||
                 !name.matches("[A-Za-z0-9][A-Za-z0-9._ -]*") ||
                 !((mime.equals("video/mp4") && name.toLowerCase(Locale.ROOT).endsWith(".mp4")) ||
-                  (mime.equals("video/webm") && name.toLowerCase(Locale.ROOT).endsWith(".webm")))) throw new IOException();
+                  (mime.equals("video/webm") && name.toLowerCase(Locale.ROOT).endsWith(".webm")) ||
+                  (mime.equals("image/jpeg") && name.toLowerCase(Locale.ROOT).endsWith(".jpg") && size<=20L*1024*1024) ||
+                  (mime.equals("image/png") && name.toLowerCase(Locale.ROOT).endsWith(".png") && size<=20L*1024*1024) ||
+                  (mime.equals("image/webp") && name.toLowerCase(Locale.ROOT).endsWith(".webp") && size<=20L*1024*1024))) throw new IOException();
         }
     }
 

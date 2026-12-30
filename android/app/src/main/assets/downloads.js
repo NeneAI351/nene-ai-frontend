@@ -18,7 +18,7 @@
     try {
       const file=await pending;
       const mime=file?.type?.split(';')[0];
-      if (!file?.size || file.size>160*1024*1024 || !['video/mp4','video/webm'].includes(mime)) throw Error();
+      if (!file?.size || file.size>160*1024*1024 || !['video/mp4','video/webm','image/jpeg','image/png','image/webp'].includes(mime) || (mime.startsWith('image/') && file.size>20*1024*1024)) throw Error();
       const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
       const request={id:crypto.randomUUID(),name,mime,size:file.size,sha256:[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('')};
       return await new Promise(resolve=>{
