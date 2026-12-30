@@ -152,8 +152,13 @@
     const data=await api(v,`/api/generations/${id}/media-url`);if(!alive(v)||v.selected!==id)return;
     const url=new URL(data.url);if(url.protocol!=='https:')throw new Error('A secure video link is not available.');
     v.output.replaceChildren();const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.width='100%';video.src=url.href;
-    const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
-    v.output.append(video,download);
+    if(window.NENENormalDownload){
+      video.setAttribute('controlslist','nodownload');
+      v.output.append(video,window.NENENormalDownload.button({owner:v.owner,id,kind:'video',getUrl:async()=>{const latest=await api(v,'/api/generations/'+id+'/media-url');return latest.url;}}));
+    }else{
+      const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
+      v.output.append(video,download);
+    }
     if(v.library){
       const remove=el('button','Delete video','btn');remove.type='button';
       remove.onclick=async()=>{
