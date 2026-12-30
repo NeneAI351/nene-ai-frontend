@@ -484,7 +484,7 @@
       const owner=await window.neneAuthGetUserId?.();
       if(!root.isConnected)return;
       if(!owner){root.textContent='Sign in to see your pending videos.';return;}
-      const modes=['text','image','talking'];
+      const modes=['text','image','talking','edit'];
       const jobs=modes.flatMap(mode=>read({owner,mode},'jobs',[]));
       const unique=[...new Map(jobs.filter(job=>UUID.test(job?.id)).map(job=>[job.id,job])).values()].slice(0,20);
       root.replaceChildren();
