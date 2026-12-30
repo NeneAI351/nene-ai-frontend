@@ -99,9 +99,15 @@ final class Downloads {
                             ContentValues values=new ContentValues();
                             values.put(MediaStore.MediaColumns.DISPLAY_NAME,job.name);
                             values.put(MediaStore.MediaColumns.MIME_TYPE,job.mime);
-                            values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS);
+                            boolean picture=job.mime.startsWith("image/");
+                            // Gallery collections store real user-visible media, not app-private files.
+                            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                                (picture?Environment.DIRECTORY_PICTURES:Environment.DIRECTORY_MOVIES)+"/NENE AI");
                             values.put(MediaStore.MediaColumns.IS_PENDING,1);
-                            destination=a.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                            Uri collection=picture
+                                ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                                : MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                            destination=a.getContentResolver().insert(collection,values);
                             if (destination==null) throw new IOException();
                             pendingMedia=true;
                             output=a.getContentResolver().openOutputStream(destination,"wt");
@@ -145,7 +151,7 @@ final class Downloads {
                                 JSONObject receipt=new JSONObject();
                                 receipt.put("status","saved"); receipt.put("id",job.id);
                                 receipt.put("size",job.size); receipt.put("sha256",job.sha);
-                                receipt.put("location",Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q?"Downloads":"selected folder");
+                                receipt.put("location",Build.VERSION.SDK_INT>=Build.VERSION_CODES.Q?(job.mime.startsWith("image/")?"gallery-pictures":"gallery-videos"):"selected-folder");
                                 a.runOnUiThread(() -> finishVerified(receipt));
                             } else a.runOnUiThread(() -> finish(R.string.saved));
                         } else if (data.startsWith("part:")) {
