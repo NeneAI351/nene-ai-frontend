@@ -16,7 +16,7 @@ test('service worker ignores API, cross-origin and non-GET requests',()=>{
  const call=worker();for(const req of [{method:'POST',url:'https://app.test/'},{method:'GET',url:'https://backend.test/api/wallet'},{method:'GET',url:'https://app.test/api/wallet'}])assert.equal(call(req),undefined);
 });
 test('installed versioned scripts and local authentication SDK load without network round trips',async()=>{
- const urls=['https://app.test/auth.js?v=65','https://app.test/normal-download.js?v=1','https://app.test/feedback.js?v=2','https://app.test/vendor/supabase-js-2.117.3.js?v=1','https://app.test/lagos.webp'];
+ const urls=['https://app.test/auth.js?v=66','https://app.test/normal-download.js?v=1','https://app.test/feedback.js?v=3','https://app.test/vendor/supabase-js-2.117.3.js?v=1','https://app.test/lagos.webp'];
  let networkCalls=0;const call=worker(Object.fromEntries(urls.map(u=>[u,new Response('cached '+u)])),async()=>{networkCalls++;throw Error('network');});
  for(const url of urls)assert.equal(await (await call({method:'GET',url,mode:'cors'})).text(),'cached '+url);
  assert.equal(networkCalls,0);

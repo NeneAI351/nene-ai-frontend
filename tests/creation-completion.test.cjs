@@ -16,7 +16,7 @@ for(const [category,label] of Object.entries({videos:'Videos',photos:'Photos',pl
  const t=setup();try{
  const box=t.d.createElement('p');t.d.querySelector('#screen').append(box);
  t.w.neneCreationReady(box,'Confirmed saved work',category,t.owner());
- assert.match(box.textContent,/Your creation is ready/);assert.match(box.textContent,new RegExp('Open '+label+' in My Creations'));
+ assert.match(box.textContent,/Your creation is ready/);assert.match(box.textContent,/Open in My Creations/);assert.equal(box.querySelector('button').dataset.creationDestination,category);
  t.w.neneCreationReady(box,'Confirmed saved work (updated)',category,t.owner());
  assert.equal(box.querySelectorAll('button').length,1);
  const button=box.querySelector('button');button.click();await tick();assert.deepEqual(t.calls,[category]);

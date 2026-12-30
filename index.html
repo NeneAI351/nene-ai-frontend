@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-t1ATI+oS2FLDH7NLNFzkMuXMketQU5ZqMQW9X4uh3/Y=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-3QTokZNvRWp82BZ+wyL/CEayeG7whSxXqmWuqhNY2Mg='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-oPcxrsNNrpK8FzvCMS6xRTmPLrfOHQpt1ChQ1N1Q4V0=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-3QTokZNvRWp82BZ+wyL/CEayeG7whSxXqmWuqhNY2Mg='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
 
 <script>
 window.NENE_PHOTO_DESIGN_PREVIEW = true;
@@ -154,7 +154,7 @@ window.NENEBackend={
 <link rel="stylesheet" href="./ai-video-edit.css?v=3">
 <link rel="stylesheet" href="./creative.css?v=3">
 <link rel="stylesheet" href="./profile.css?v=1">
-<link rel="stylesheet" href="./feedback.css?v=1">
+<link rel="stylesheet" href="./feedback.css?v=2">
 <link rel="stylesheet" href="./creation-assistant.css?v=2">
 <link rel="stylesheet" href="./workspace.css?v=1">
 <style id="nene-auth-entry-css">
@@ -195,7 +195,7 @@ html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="c
   <a class="credits" href="./credits.html" aria-label="Buy credits and view your video credit balance">Buy credits<br><b id="credits">0</b></a>
   <button id="neneAuthHeaderButton" class="auth-header-btn" onclick="neneOpenAuth()">Sign in</button>
   <button id="neneFullscreenButton" class="fullscreen-button" type="button" aria-label="Enter full screen" title="Full screen">⛶</button>
-  <img id="avatar" class="avatar" alt="NENE AI profile" title="NENE AI profile">
+  <button id="neneAssistantHeader" type="button" aria-label="Nene AI assistant: feedback and support" title="Feedback & Support"><img id="avatar" class="avatar" src="./nene-still.webp" alt=""></button>
 </header>
 <div id="screen"></div>
 <div class="bottom">
@@ -211,7 +211,7 @@ html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="c
   <div class="nene-entry-brand"><img src="./brand-mark.svg?v=50" alt=""><div><b>NENE AI</b><small>Create. Imagine. Bring it to life.</small></div></div>
   <div id="neneWelcomeContent" class="nene-entry-center">
    <span class="nene-entry-label">Meet your AI assistant</span>
-   <span class="nene-entry-portrait"><picture><source media="(prefers-reduced-motion: no-preference)" data-srcset="./nene-wink.webp"><img loading="lazy" src="./nene-still.webp" alt="Nene, your AI assistant"></picture></span>
+   <span class="nene-entry-portrait"><picture><source media="(prefers-reduced-motion: no-preference)" data-srcset="./nene-guide-wink.webp?v=1"><img loading="lazy" src="./nene-still.webp" alt="Nene, your AI assistant"></picture></span>
    <h1>Hi, I’m Nene.</h1><p>Welcome to NENE AI. Let’s bring your imagination to life.</p>
   </div>
   <div id="neneEntryStatus" role="status"><p id="neneEntryStatusText">Opening NENE AI…</p><button type="button" class="btn" id="neneEntryRetry" onclick="neneRetryEntrySession()">Try again</button><button type="button" class="btn gold" id="neneEntryRecovery" onclick="neneOpenAuth('update')">Continue password reset</button></div>
@@ -222,8 +222,6 @@ html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="c
 <div class="modal" id="modal"><div class="modalbox" id="modalbox"></div></div>
 </div>
 <script>
-const avatarData = "./studio-sunset.webp";
-document.getElementById('avatar').src=avatarData;
 
 // Older shared browser records have no verified owner and are not imported.
 const PROJECTS_KEY='nene_ai_projects_v2';
@@ -1327,8 +1325,8 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-media.js?v=51"></script>
 <script src="./editor-billing.js?v=51"></script>
 <script src="./video-editor.js?v=63"></script>
-<script src="./auth.js?v=65"></script>
-<script src="./feedback.js?v=2"></script>
+<script src="./auth.js?v=66"></script>
+<script src="./feedback.js?v=3"></script>
 <script src="./studio-ui.js?v=53"></script>
 <script src="./director.js?v=62"></script>
 <script src="./payment-surface.js?v=1"></script>

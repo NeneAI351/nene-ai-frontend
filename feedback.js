@@ -51,6 +51,7 @@
  }
  async function access(owner){return await request("support-admin/access",{},owner)}
  function portrait(){
+  if(window.neneAssistantPortrait)return window.neneAssistantPortrait("Nene, your AI assistant","nene-feedback-avatar");
   const p=el("img",undefined,"nene-feedback-avatar");p.src="./nene-still.webp";p.alt="Nene, your AI assistant";return p;
  }
  function field(label,input){const wrapper=el("label",label,"nene-feedback-field");wrapper.append(input);return wrapper;}
@@ -73,10 +74,21 @@
    throw Error("Choose a smaller screenshot.");
   }finally{URL.revokeObjectURL(url)}
  }
- async function openFeedback(category="") {
+ function openAssistant(){
+  const view=page("NENE AI Assistant");
+  view.root.append(portrait(),el("h2","How can I help?","nene-assistant-question"),
+   el("p","Tell us about your experience with NENE AI.","nene-feedback-subtitle"));
+  const choices=el("div",undefined,"nene-assistant-choices");
+  const complaint=button("Make a complaint",()=>{if(valid(view))void openFeedback("problem",true);},"btn gold");
+  const review=button("Leave a review",()=>{if(valid(view))void openFeedback("rating",true);});
+  choices.append(complaint,review);
+  view.root.append(choices,el("p","Your complaint or review goes privately to the NENE AI team.","nene-feedback-subtitle"));
+ }
+ async function openFeedback(category="",fromAssistant=false) {
   if(!await window.neneRequireAccount?.())return;
   const owner=await currentOwner();if(!owner)return;
-  const view=page("Feedback & Support");view.owner=owner;
+  const view=page(fromAssistant?(category==="rating"?"Leave a review":"Make a complaint"):"Feedback & Support");view.owner=owner;
+  if(fromAssistant){const back=view.root.querySelector(".nene-feedback-back");back.onclick=openAssistant;back.setAttribute("aria-label","Back to NENE AI Assistant");}
   view.root.append(portrait(),el("p","Help us make NENE AI better.","nene-feedback-subtitle"));
   const form=el("form");const stars=el("div",undefined,"nene-feedback-stars");stars.setAttribute("role","group");stars.setAttribute("aria-label","Optional rating");
   let rating=null,screenshot=null,busy=false,imageBusy=false,requestId=null,lastFingerprint=null;
@@ -250,5 +262,5 @@
  window.addEventListener("nene-auth-changed",()=>{if(active)close()});
  window.addEventListener("pagehide",clear);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&active?.unlocked)close()});
- window.neneFeedback={open:openFeedback,mountOwnerEntry,ownScreenshot};
+ window.neneFeedback={open:openFeedback,openAssistant,mountOwnerEntry,ownScreenshot};
 })();

@@ -21,7 +21,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=2', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp', './nene-guide-wink.webp?v=1',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=65', './feedback.js?v=2', './feedback.css?v=1',
+  './auth.js?v=66', './feedback.js?v=3', './feedback.css?v=2',
   './characters.js?v=53',
   './script-writer.js?v=52',
   './video-editor.js?v=63',
