@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v152';
-const SHELL_MARKER = 'sw.js?v=82';
+const CACHE = 'nene-ai-shell-v153';
+const SHELL_MARKER = 'sw.js?v=83';
 
 const SHELL = [
   './',
@@ -20,7 +20,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=1', './creation-assistant.js?v=2', './nene-still.webp', './nene-wink.webp',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=64', './feedback.js?v=2', './feedback.css?v=1',
+  './auth.js?v=65', './feedback.js?v=2', './feedback.css?v=1',
   './characters.js?v=53',
   './script-writer.js?v=52',
   './video-editor.js?v=62',

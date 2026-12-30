@@ -93,6 +93,9 @@
     });
     if (!authSubscription) {
       const result = client.auth.onAuthStateChange((event, session) => {
+        // INITIAL_SESSION may arrive after an explicit session lookup. Only
+        // currentUser() owns restoration; actual sign-in/out events still apply.
+        if (event === "INITIAL_SESSION") return;
         const user = session?.user || null;
         if (event === "PASSWORD_RECOVERY" && user) {
           recoveryCallback = null; recoveryCallbackError = false;
@@ -664,25 +667,49 @@
     "renderJobCenter"
   ].forEach(name => protectAction(name));
 
-  // Start the Supabase SDK's local session restoration early, while the
-  // remaining app scripts load. Do not reveal the installed home or unlock
-  // any action until the existing verified-session startup check completes.
+  // Restore the SDK's existing session in this document. Retry a temporary
+  // startup failure without reloading the shell or asking for a new password.
+  let entryCheck = null;
+  async function checkEntrySession() {
+    if (entryCheck) return entryCheck;
+    if (installedEntry && !currentAuthUser && !recoveryUser) setEntryGate("checking");
+    const task = (async () => {
+      try {
+        if (!configured()) throw new Error("Account service unavailable");
+        const user = await currentUser();
+        authReady = true;
+        reconcileEntry();
+        if (recoveryUser && user?.id === recoveryUser && !document.querySelector('.nene-auth-entry[data-mode="update"]')) window.neneOpenAuth("update");
+        else if (recoveryCallbackError) window.neneOpenAuth("reset", "", "This reset link could not be verified. Request a fresh email and use its reset code instead.");
+      } catch (_error) {
+        // A failed session lookup is not a sign-out. Never restore or copy a
+        // rejected token; only the SDK can establish a usable session.
+        if (currentAuthUser) { authReady = true; reconcileEntry(); }
+        else if (installedEntry || recoveryCallback) setEntryGate("retry");
+      }
+    })();
+    entryCheck = task;
+    try { await task; } finally { if (entryCheck === task) entryCheck = null; }
+  }
+  window.neneRetryEntrySession = function () {
+    // Explicit retry may reload once if the actual library did not load.
+    if (!configured() || typeof window.supabase?.createClient !== "function") { window.location.reload(); return; }
+    return checkEntrySession();
+  };
+  function retryWhenReady() {
+    if (document.documentElement.dataset.neneAuthGate === "retry" && !authFormBusy && !verifyingRecoveryCode) void checkEntrySession();
+  }
+  window.addEventListener("online", retryWhenReady);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") retryWhenReady();
+  });
+
+  // Start the SDK early; its initial notification is not a separate session
+  // decision. The same getSession check owns startup, including offline retry.
   if (recoveryCallback) setEntryGate("checking");
   try { if (configured()) initClient(); } catch (_) { /* Retry after parsing. */ }
   document.addEventListener("DOMContentLoaded", async function () {
-    try {
-      if (!configured()) throw new Error("Account service unavailable");
-      const user = await currentUser();
-      authReady = true;
-      reconcileEntry();
-      if (recoveryUser && user?.id === recoveryUser && !document.querySelector('.nene-auth-entry[data-mode="update"]')) window.neneOpenAuth("update");
-      else if (recoveryCallbackError) window.neneOpenAuth("reset", "", "This reset link could not be verified. Request a fresh email and use its reset code instead.");
-    } catch (_error) {
-      // A failed session lookup is not a sign-out. Keep stored sessions and
-      // show retry only on installed entry; never force web visitors to login.
-      if (currentAuthUser) { authReady = true; reconcileEntry(); }
-      else if (installedEntry || recoveryCallback) setEntryGate("retry");
-    }
+    await checkEntrySession();
     const screen = document.getElementById("screen");
     if (screen && window.MutationObserver) {
       const observer = new MutationObserver(() => updateAuthUi(currentAuthUser));
@@ -690,4 +717,3 @@
     }
   });
 })();
-
