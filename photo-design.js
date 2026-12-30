@@ -167,6 +167,15 @@
             download.disabled = true;
             message.textContent = 'Preparing download…';
             try {
+              if(window.NENENormalDownload){
+                await window.NENENormalDownload.normalMedia({owner,id:edit.id,kind:'photo',status:message,getUrl:async()=>{
+                  const latest=await request(owner,offset?'edits?offset='+offset:'edits');
+                  const exact=latest.edits?.find(item=>item.id===edit.id);
+                  if(!exact?.image_url)throw Error('Refresh My Creations and retry.');
+                  return exact.image_url;
+                }});
+                return;
+              }
               const response = await fetch(url.href, {credentials: 'omit'});
               if (!response.ok) throw new Error();
               const photo = await response.blob();
