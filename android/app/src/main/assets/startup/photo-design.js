@@ -167,6 +167,15 @@
             download.disabled = true;
             message.textContent = 'Preparing download…';
             try {
+              if(window.NENENormalDownload){
+                await window.NENENormalDownload.normalMedia({owner,id:edit.id,kind:'photo',status:message,getUrl:async()=>{
+                  const latest=await request(owner,offset?'edits?offset='+offset:'edits');
+                  const exact=latest.edits?.find(item=>item.id===edit.id);
+                  if(!exact?.image_url)throw Error('Refresh My Creations and retry.');
+                  return exact.image_url;
+                }});
+                return;
+              }
               const response = await fetch(url.href, {credentials: 'omit'});
               if (!response.ok) throw new Error();
               const photo = await response.blob();
@@ -426,7 +435,7 @@
         pendingPhotos(owner, quote.quote_id, false);
         if (!root.isConnected) return;
         quote = undefined;
-        if (window.neneCreationStatus) window.neneCreationStatus(status, 'Done. Check in My Creations for the edited photo.', 'done');
+        if (window.neneCreationReady) window.neneCreationReady(status, 'Your edited photo is ready and saved.', 'photos', owner);
         else status.textContent = 'Done. Check in My Creations for the edited photo.';
         creations.hidden = false;
       } catch (error) {
@@ -449,3 +458,4 @@
 
   };
 })();
+

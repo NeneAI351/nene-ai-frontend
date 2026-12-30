@@ -8,7 +8,8 @@
   const displayValue=(name,value)=>name==='duration'?value+' seconds':name==='ratio'?({'16:9':'16:9 · Landscape','9:16':'9:16 · Portrait','1:1':'1:1 · Square','source':'Match source image'}[value]||value):value;
   function say(v,text,phase){
     if(active!==v||!v.root.isConnected)return;
-    if(phase&&window.neneCreationStatus)window.neneCreationStatus(v.message,text,phase);
+    if(phase==='done'&&window.neneCreationReady)window.neneCreationReady(v.message,text,'videos',v.owner);
+    else if(phase&&window.neneCreationStatus)window.neneCreationStatus(v.message,text,phase);
     else v.message.textContent=text;
   }
   function storageKey(v,suffix){return `nene_video_${v.mode}_${suffix}_v1:${v.owner}`;}
@@ -298,7 +299,12 @@
     buttons[Math.max(0,options.findIndex(o=>o.value===select.value))]?.focus();
   }
   function speechDraft(v){return {text:v.form.elements.dialogue.value.trim(),voice:v.form.elements.ttsVoice.value};}
-  function speechSay(v,text){if(alive(v))v.voiceMessage.textContent=text;}
+  function speechSay(v,text,phase){
+    if(!alive(v))return;
+    if(!v.libraryOnly&&phase==='done'&&window.neneCreationReady)window.neneCreationReady(v.voiceMessage,text,'voice',v.owner);
+    else if(!v.libraryOnly&&phase&&window.neneCreationStatus)window.neneCreationStatus(v.voiceMessage,text,phase);
+    else v.voiceMessage.textContent=text;
+  }
   function renderSpeechJobs(v){
     if(!v.voiceOnly){
       v.voiceJobs.replaceChildren();const jobs=read(v,'speech_jobs',[]);
@@ -338,7 +344,7 @@
     v.busy=true;v.voiceGenerate.disabled=true;lock(v,true);let started=false;
     try{
       const request=pending||{key:crypto.randomUUID(),body:{...speechDraft(v),credit_limit:v.speechQuote.cost}};
-      write(v,'speech_pending',request);v.speechPending=request;started=true;
+      write(v,'speech_pending',request);v.speechPending=request;started=true;speechSay(v,'Creating your voice track…','voice');
       const result=await api(v,'/api/speech/generations',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':request.key},body:JSON.stringify(request.body)});
       if(!UUID.test(result.generation_id))throw Error('The voice job could not be confirmed. Retry this saved request.');
       const job={id:result.generation_id,text:request.body.text,voice:request.body.voice};
@@ -393,7 +399,7 @@
           useVoice.type = 'button';
           useVoice.onclick = () => {if(alive(v)&&v.speechSelected===job.id)window.neneOpenLipSync({resolution:'480p', voiceId:data.source_audio_id});};
           v.voiceOutput.append(useVoice);
-          speechSay(v,'Voice ready. Listen here or choose a saved 480p video.');
+          speechSay(v,'Voice ready. It is saved in My Creations → AI Voice. You can still listen here or use it with a video.','done');
           try { await window.neneRefreshPaidWallet?.(); } catch (_) {}
           return;
         }
@@ -405,12 +411,12 @@
         }
         const approve=el('button',v.voiceOnly?'Animate a character with this voice':'Use this voice and script for video','btn gold');approve.type='button';approve.id='voice-approve';approve.disabled=data.can_animate!==true;
         approve.onclick=()=>{if(!alive(v)||v.speechSelected!==job.id)return;v.form.elements.dialogue.value=job.text;v.form.elements.ttsVoice.value=job.voice;v.form.querySelector('[data-choice-for="ttsVoice"]').textContent=job.voice;if(v.animationDetails)v.animationDetails.open=true;v.audioAsset=data;v.approvedSpeech={script:job.text,voice:job.voice,id:data.source_audio_id};v.quote=null;v.generate.disabled=true;speechSay(v,'Voice approved. Review the video price below; the saved voice will be used without another voice-generation charge.');};v.voiceOutput.append(approve);
-        speechSay(v,data.can_animate?`Voice ready · ${data.duration_seconds} seconds. Listen, approve it, then review the video price.`:'Voice ready. This track is outside the 2–10 second video limit. Shorten or split the script before creating another paid voice track.');
+        speechSay(v,data.can_animate?`Voice ready · ${data.duration_seconds} seconds. Listen, approve it, then review the video price.`:'Voice ready. This track is outside the 2–10 second video limit. Shorten or split the script before creating another paid voice track.','done');
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(result.status==='failed'){speechSay(v,'Voice creation failed. Check your wallet for released credits. A new voice is a separate paid request.');return;}
       if(v.libraryOnly&&['cancelled','canceled'].includes(result.status)){speechSay(v,'Voice creation was cancelled.');return;}
-      speechSay(v,'Voice status: '+result.status+'. This saved job is being checked; no replacement is submitted.');
+      speechSay(v,'Voice status: '+result.status+'. This saved job is being checked; no replacement is submitted.','voice');
       if(attempt<120)v.speechTimer=setTimeout(()=>pollSpeech(v,job,attempt+1),5000);
     }catch(e){speechSay(v,e.message+(v.voiceOnly?' Open My Creations → AI Voice to check the same job again.':' Use Saved voice tracks to check the same job again.'));}
   }
@@ -546,6 +552,10 @@
         player.controls=true;player.playsInline=true;player.preload='metadata';
         player.style.cssText='width:100%;aspect-ratio:16/9;background:#000;border-radius:12px';
         player.setAttribute('aria-label',title);
+        // Native player downloads can reuse a short-lived playback URL. Keep
+        // the explicit owner-checked download button as the single save route.
+        player.setAttribute('controlslist','nodownload');
+        player.addEventListener('contextmenu',event=>event.preventDefault());
         const play=el('button','▶ Play video','btn');
         play.type='button';
         const status=el('p',undefined,'subtitle');status.setAttribute('role','status');
@@ -566,6 +576,75 @@
         };
         player.onerror=()=>{if(current())status.textContent='Playback could not load. Tap Play video to refresh access.';};
         play.onclick=()=>load(true);
+        const download=el('button','Download video','btn gold');
+        download.type='button';
+        const downloadStatus=el('p',undefined,'subtitle');
+        downloadStatus.setAttribute('role','status');
+        download.onclick=async()=>{
+          if(download.disabled)return;
+          download.disabled=true;
+          downloadStatus.textContent='Preparing your video download…';
+          const stillOwned=async()=>current()&&owner===await window.neneAuthGetUserId?.();
+          try{
+            if(!await stillOwned())return;
+            const filename='NENE-AI-'+item.id+'.mp4';
+            // Retrieve and validate the whole file while a fresh private URL
+            // is valid. The Android document picker must not depend on a
+            // remote link remaining valid while the user chooses a folder.
+            const controller=new AbortController();
+            const timer=setTimeout(()=>controller.abort(),180000);
+            let blob;
+            try{
+              for(let attempt=0;attempt<2;attempt++){
+                if(!await stillOwned())return;
+                const media=await api({owner},`/api/generations/${item.id}/media-url`);
+                const url=new URL(media.url);
+                if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private download URL.');
+                if(!await stillOwned())return;
+                const response=await fetch(url.href,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+                // Storage reports expired private links as 400, 401 or 403.
+                // Obtain a new signed URL only once instead of retrying a
+                // stale link or extending its public lifetime.
+                if(!response.ok){
+                  if(attempt===0&&[400,401,403].includes(response.status))continue;
+                  throw Error('Video transfer failed.');
+                }
+                blob=await response.blob();
+                break;
+              }
+            }finally{clearTimeout(timer);}
+            if(!blob?.size||blob.type.split(';')[0]!=='video/mp4')throw Error('Invalid video file.');
+            if(!await stillOwned())return;
+            const objectUrl=URL.createObjectURL(blob);
+            // Existing installed app reads this local blob immediately and
+            // writes its bytes through Android's document picker. No network
+            // fetch of an expired video URL occurs after the picker opens.
+            if(window.NENENormalDownload && typeof window.neneSaveVerified==='function' && blob.size<=160*1024*1024){
+              try{await window.NENENormalDownload.verifiedAndroid({owner,id:item.id,blob,url:objectUrl,filename,status:downloadStatus});return;}
+              finally{URL.revokeObjectURL(objectUrl);}
+            }
+            if(typeof window.neneSave==='function'){
+              let accepted=false;
+              try{
+                accepted=window.neneSave(objectUrl,filename);
+                downloadStatus.textContent=accepted
+                  ?'Video ready. Choose Downloads or another folder, then tap Save. Check your Files app if it does not appear in Gallery.'
+                  :'Another download may be in progress. Finish or cancel it, then try again.';
+              }finally{
+                if(accepted)setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+                else URL.revokeObjectURL(objectUrl);
+              }
+              return;
+            }
+            const link=el('a');
+            link.href=objectUrl;link.download=filename;
+            card.append(link);
+            try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);}
+            downloadStatus.textContent='Download started. Check Files → Downloads on your device.';
+          }catch(_){
+            if(await stillOwned())downloadStatus.textContent='Could not download the video. Try again. No extra credits are charged.';
+          }finally{if(current())download.disabled=false;}
+        };
         const report=el('button','Report AI content','btn');report.type='button';
         report.onclick=()=>window.neneOpenOutputReport?.({kind:'video',id:item.id,owner});
         const remove=el('button','Delete video','btn');
@@ -578,7 +657,7 @@
             if(current())await window.neneLoadFinishedVideos(root);
           }catch(error){status.textContent=error.message;remove.disabled=false;}
         };
-        card.append(player,el('p',title,'subtitle'),play,status,report,remove);
+        card.append(player,el('p',title,'subtitle'),play,status,download,downloadStatus,report,remove);
         root.append(card);
         if(index===0)void load(false);
       }
@@ -729,6 +808,8 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
+
 
 
 

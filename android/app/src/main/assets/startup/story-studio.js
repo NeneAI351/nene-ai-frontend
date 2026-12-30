@@ -185,7 +185,8 @@
     if(state.batchMode&&scenes.some(s=>!s.generation_id))box.append(action('Choose remaining scenes',()=>continueStory(state)));
     if(story.status!=='completed'&&scenes.length&&scenes.every(s=>s.status==='succeeded'))box.append(action('Combine into film',()=>assemble(state)));
     if(story.status==='completed'){
-      if(inCreations)box.prepend(node('p','Your film is ready and saved to My Creations.'),action('Watch finished film',()=>{player.pause();return watchFilm(state);}));
+      if(inCreations){box.prepend(node('p','Your film is ready and saved to My Creations.'),action('Watch finished film',()=>{player.pause();return watchFilm(state);}));
+        if(window.NENENormalDownload)box.append(window.NENENormalDownload.button({owner:state.owner,id:state.storyId,kind:'story',getUrl:()=>secureMedia(state.owner,'/api/stories/'+state.storyId+'/video')}));}
       box.append(action('Report AI content',()=>window.neneOpenOutputReport?.({kind:'story',id:state.storyId,owner:state.owner})),
         action('Edit finished film',async()=>{
           const url=await secureMedia(state.owner,`/api/stories/${state.storyId}/video`);
@@ -203,7 +204,9 @@
     if(!onStoryPage(state))return;
     document.getElementById('neneResumeStory')?.setAttribute('hidden','');
     progress(state,'Done',finishedMessage);
-    document.getElementById('neneStoryProgress').append(creationsButton());
+    const box=document.getElementById('neneStoryProgress');
+    if(document.getElementById('storyScenes')&&window.neneCreationReady)window.neneCreationReady(box,finishedMessage,'stories',state.owner);
+    else if(!document.getElementById('neneStoryFilms'))box.append(creationsButton());
   }
   async function assemble(state){
     if(state.owner!==await window.neneAuthGetUserId?.())throw Error('Sign in to the same account.');
@@ -343,6 +346,7 @@
           row.replaceChildren(node('h3',story.title),node('p',statusLabel(story.status)));
           if(story.status==='completed'){
             row.append(action('Watch finished film',()=>watchFilm(state)));
+            if(window.NENENormalDownload)row.append(window.NENENormalDownload.button({owner,id:story.id,kind:'story',getUrl:()=>secureMedia(owner,'/api/stories/'+story.id+'/video')}));
             const saved=savedFor(owner,story.id);
             if(document.getElementById('neneStoryWorkspace')?.dataset.storyId===story.id&&rows.get(story.id)?.status!=='completed')await workspace(saved?.storyId===story.id?saved:state);
           }
@@ -450,3 +454,4 @@
     return result;
   };
 })();
+

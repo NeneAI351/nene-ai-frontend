@@ -75,8 +75,8 @@
   }
   async function send(request){
    if(inflight||!state?.available||!live(view))return;
-   const operation={owner,view};inflight=operation;for(const e of form.elements)e.disabled=true;check.disabled=true;retry.disabled=true;abandon.disabled=true;message(view,'Writing your script…');
-   try{const record=await api(owner,'/plans',{method:'POST',headers:{'Idempotency-Key':request.key},body:JSON.stringify(request.brief)});if(!live(view))return;showRecord(view,owner,record);message(view,'Script saved to your account. The same request can retrieve it without a new charge.');try{await saved(view,owner);}catch(_){message(view,'Script saved. The recent-scripts list could not refresh; reload it when connected.');}}
+   const operation={owner,view};inflight=operation;for(const e of form.elements)e.disabled=true;check.disabled=true;retry.disabled=true;abandon.disabled=true;if(window.neneCreationStatus)window.neneCreationStatus(status,'Writing your script…','writing');else message(view,'Writing your script…');
+   try{const record=await api(owner,'/plans',{method:'POST',headers:{'Idempotency-Key':request.key},body:JSON.stringify(request.brief)});if(!live(view))return;showRecord(view,owner,record);if(window.neneCreationReady)window.neneCreationReady(status,'Script saved in My Creations → AI Director plans. The same request can retrieve it without a new charge.','plans',owner);else message(view,'Script saved to your account.');try{await saved(view,owner);}catch(_){/* Keep the verified completion and library link visible. */}}
    catch(error){message(view,error.message+' Your request key is retained. Reload saved scripts or retry this saved request.');}
    finally{if(inflight===operation){inflight=null;if(live(view)){for(const e of form.elements)e.disabled=false;generate.disabled=!state?.available;check.disabled=false;abandon.disabled=false;pendingUi();}await window.neneRefreshPaidWallet?.();}}
   }
@@ -95,3 +95,4 @@
  const original=window.openFeature;window.openFeature=function(type){return type==='script'?open():original.apply(this,arguments);};
  window.addEventListener('nene-auth-changed',()=>{epoch++;if(active?.isConnected)active.replaceChildren(node('h1','Account changed'),node('p','Reopen AI Script Writer for the signed-in account.','notice'));active=null;inflight=null;});
 })();
+

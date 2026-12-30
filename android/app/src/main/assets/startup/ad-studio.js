@@ -12,7 +12,8 @@
   }
   function say(v,text,phase){
     if(active!==v||!v.root.isConnected)return;
-    if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
+    if(phase==='done'&&window.neneCreationReady&&!v.library)window.neneCreationReady(v.message,text,'ads',v.owner);
+    else if(phase&&window.neneCreationStatus&&!v.library)window.neneCreationStatus(v.message,text,phase);
     else v.message.textContent=text;
   }
   function storageKey(v,suffix){return `nene_ad_${suffix}_v1:${v.owner}`;}
@@ -151,8 +152,13 @@
     const data=await api(v,`/api/generations/${id}/media-url`);if(!alive(v)||v.selected!==id)return;
     const url=new URL(data.url);if(url.protocol!=='https:')throw new Error('A secure video link is not available.');
     v.output.replaceChildren();const video=el('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.width='100%';video.src=url.href;
-    const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
-    v.output.append(video,download);
+    if(window.NENENormalDownload){
+      video.setAttribute('controlslist','nodownload');
+      v.output.append(video,window.NENENormalDownload.button({owner:v.owner,id,kind:'video',getUrl:async()=>{const latest=await api(v,'/api/generations/'+id+'/media-url');return latest.url;}}));
+    }else{
+      const download=el('a','Open / download video','btn');download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.style.display='block';
+      v.output.append(video,download);
+    }
     if(v.library){
       const remove=el('button','Delete video','btn');remove.type='button';
       remove.onclick=async()=>{
@@ -173,7 +179,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(v.library&&job.removed_from_library){removeFromList(v,id);return;}
       if(job.status==='succeeded'){
-        say(v,'Your advertisement video is ready. The private viewing link expires; refresh it here when needed.','done');await media(v,id);
+        say(v,'Your advertisement is ready and saved in My Creations → Advertisements.','done');try{await media(v,id);}catch(error){if(v.library)throw error;}
         try{await window.neneRefreshPaidWallet?.();}catch(_){}return;
       }
       if(job.status==='failed'){
@@ -257,4 +263,5 @@
     say(v,'Account changed. Check your account and availability before continuing.');
   });
 })();
+
 

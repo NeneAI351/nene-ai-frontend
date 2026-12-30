@@ -180,14 +180,19 @@
     const serialized = JSON.stringify(brief);
     if (!retryRequest || retryRequest.brief !== serialized) retryRequest = { brief: serialized, key: crypto.randomUUID() };
     const button = view.querySelector('#directorGenerate'); busy = true; button.disabled = true;
-    message(view, 'Planning your script and scenes… Please keep this screen open.');
+    const status=view.querySelector('#directorMessage');
+    if(window.neneCreationStatus)window.neneCreationStatus(status,'Planning your script and scenes… Please keep this screen open.','plan');
+    else message(view, 'Planning your script and scenes… Please keep this screen open.');
     try {
       const record = await api(view, '/plans?billing_policy=response-v1&reviewed_credits='+encodeURIComponent(view.reviewedCredits), { method: 'POST', headers: { 'Content-Type': 'application/json',
         'Idempotency-Key': retryRequest.key }, body: serialized });
+      if(!view.isConnected||activeView!==view||owner!==view.owner)return;
       showPlan(view, record);
-      await window.neneRefreshPaidWallet?.();
-      const balance = window.NENE_PAID_WALLET;
-      message(view, 'Your production plan is ready.' + (Number.isFinite(balance) ? ' Wallet balance: ' + balance + ' credits.' : '') + ' Review the scenes before choosing any video generation.');
+      const ready='Your production plan is saved. Review your scenes before choosing video generation.';
+      if(window.neneCreationReady)window.neneCreationReady(status,ready,'plans',owner);
+      else message(view,ready);
+      // A failed wallet refresh must not replace confirmed success with an error.
+      try{await window.neneRefreshPaidWallet?.();}catch(_){}
       // Keep the same key until the brief changes: repeated clicks retrieve the
       // saved result rather than charging the model for identical work again.
     } catch (error) { if (activeView === view) message(view, error.message); await window.neneRefreshPaidWallet?.(); }
@@ -267,8 +272,9 @@
     window.NENEStudioUI?.enhance({root:view,signin:signIn,check,generate,settings:true,removeInfo:true,hideSignedInRow:true});
     await refresh();
   };
-  window.addEventListener('nene-auth-changed',()=>{
+  window.addEventListener('nene-auth-changed',event=>{
     const view=activeView;if(!view?.isConnected)return;
+    if(view.owner&&event.detail?.owner===view.owner)return;
     if(view.savedOnly){view.owner=null;void window.neneOpenDirectorPlans(view.fromCreations);return;}
     view.owner=null;view.available=false;view.refreshTicket=(view.refreshTicket||0)+1;retryRequest=null;
     view.querySelector('#directorGenerate').disabled=true;view.querySelector('#directorResult').replaceChildren();
@@ -277,4 +283,5 @@
     if(!busy)view.refresh?.();
   });
 })();
+
 
