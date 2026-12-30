@@ -273,7 +273,7 @@
       const job=data.generation||{};v.output.replaceChildren();
       if(job.status==='succeeded'){
         if(v.mode==='talking'){
-          say(v,'Done. Your video is ready to play here or in My Creations → Videos.','done');await media(v,id);
+          say(v,'Done. Your video is ready to play here or in My Creations → Videos.','done');try{await media(v,id);}catch(_){if(alive(v)&&v.selected===id)say(v,'Your video is saved. Open My Creations → Videos to watch or download it.','done');}
         }else{
           say(v,'Done. Check in My Creations for the finished video.','done');
           appendReport(v,id);
@@ -364,7 +364,7 @@
         v.voiceOutput.replaceChildren();const preview=el('audio');preview.controls=true;preview.src=url.href;preview.style.width='100%';v.voiceOutput.append(el('p',job.text),preview);
         const download=el('a','Open / download voice track','btn');download.id='voice-download';download.href=url.href;download.target='_blank';download.rel='noopener noreferrer';download.download='nene-ai-voice.wav';
         const refresh=el('button','Refresh voice link','btn');refresh.type='button';refresh.onclick=()=>pollSpeech(v,job,0);
-        preview.onerror=()=>speechSay(v,'The voice preview could not load. Refresh the voice link to reopen this saved track; no new voice will be generated.');
+        preview.onerror=()=>speechSay(v,'The voice preview could not load. Open the saved track in My Creations → AI Voice or refresh the link; no new voice will be generated.','done');
         const addToEditor=el('button','Add voiceover to Video Editor','btn gold');addToEditor.type='button';
         addToEditor.onclick=async()=>{
           if(addToEditor.disabled||!alive(v)||v.speechSelected!==job.id)return;

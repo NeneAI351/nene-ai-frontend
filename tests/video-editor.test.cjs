@@ -37,3 +37,14 @@ test('Stop cancels both local video and audio imports without adding a partial t
 test('invalid subtitle timing leaves existing text unchanged and restores controls',async()=>{const t=ui();await t.w.neneOpenVideoEditor();await add(t);await t.click('Add text');const d=t.w.document,text=d.querySelector('.editor-caption textarea');text.value='Keep this';text.oninput();const input=d.querySelector('[aria-label="Import SRT subtitles"]');Object.defineProperty(input,'files',{value:[{size:40,text:async()=> '1\n00:00:00,000 --> 00:00:04,000\nOutside film'}]});await input.onchange();assert.equal(d.querySelector('.editor-caption textarea').value,'Keep this');assert.match(d.querySelector('[role=status]').textContent,/previous text has been kept/);assert.equal(input.disabled,false);t.w.close();});
 test('Back waits for the latest draft write before leaving the editor',async()=>{const t=ui();await t.w.neneOpenVideoEditor();await add(t);let release,left=false;const original=t.w.NENEEditorStore.put;t.w.NENEEditorStore.put=async(...args)=>{await new Promise(resolve=>release=resolve);return original(...args);};t.w.renderCreateHub=()=>{left=true;};const title=[...t.w.document.querySelectorAll('label')].find(x=>x.textContent.startsWith('Title ·')).querySelector('input');title.value='Latest edit';title.oninput();const leaving=t.click('‹');await new Promise(setImmediate);assert.equal(left,false);release();await leaving;assert.equal(left,true);assert.equal(t.data.get('owner:draft').project.title,'Latest edit');assert.equal(t.w.document.body.classList.contains('nene-editing'),false);t.w.close();});
 test('restoring a minimum-length clip never extends its end beyond the source duration',async()=>{const t=ui(),p=P();p.clips[0].end=.2;t.data.set('owner:draft',{project:p,sources:[{file:new t.w.File(['x'],'short.mp4'),kind:'video'}]});t.w.NENEEditorMedia.loadVideo=async file=>({source:A,duration:.2,file});await t.w.neneOpenVideoEditor();await t.click('Prepare finished export · no charge');assert.equal(t.data.get('owner:draft').project.clips[0].end,.2);assert.equal(t.posts(),0);t.w.close();});
+
+test('assistant remains visible after paid export even when wallet refresh fails',async()=>{
+ const t=ui();try{
+  t.w.eval(fs.readFileSync('creation-assistant.js','utf8'));t.w.neneRefreshPaidWallet=async()=>{throw Error('Wallet network error');};
+  let destination;t.w.renderCreations=category=>destination=category;
+  await t.w.neneOpenVideoEditor();await add(t);await t.click('Prepare finished export · no charge');await t.click('Review export price');await t.click('Confirm 30 credits and unlock MP4');
+  const guide=t.w.document.querySelector('[data-creation-destination=edits]');assert.ok(guide);
+  assert.match(t.w.document.querySelector('[role=status]').textContent,/Export unlocked/);assert.equal(t.posts(),1);
+  await guide.onclick();assert.equal(destination,'edits');assert.equal(t.posts(),1);
+ }finally{t.w.close();}
+});

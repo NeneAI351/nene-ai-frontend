@@ -80,10 +80,42 @@ test('auth still clears on actual account change and sign out; only known initia
  update({id:'different'});update({id:'same'});update(null);assert.deepEqual(emitted,['different','same',null]);
 });
 test('new cached shell references identical versions for every changed asset',()=>{
- const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v156/);assert.match(html,/sw\.js\?v=86/);
+ const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v160/);assert.match(html,/sw\.js\?v=90/);
  for(const file of ['auth','creation-assistant','director','video-studio','story-studio','photo-design','ai-video-section','ai-video-edit','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
   const match=html.match(new RegExp(file+'\\.js\\?v=\\d+'));assert.ok(match,file);assert.ok(sw.includes(match[0]),file);
  }
  const crypto=require('node:crypto');for(const m of html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)){if(!m[1].trim())continue;const hash=crypto.createHash('sha256').update(m[1]).digest('base64');assert.ok(html.includes(hash),'CSP hash missing');}
 });
 
+
+test('saved-result recovery is not a full-film success and links only the correct account and category',async()=>{
+ const t=setup();try{const box=t.d.createElement('div');t.d.querySelector('#screen').append(box);
+ t.w.neneCreationRecovery(box,'The edited section is saved; full rebuild can be retried.','videos',t.owner());
+ assert.equal(box.querySelector('.creation-guide').dataset.phase,'recovery');assert.doesNotMatch(box.textContent,/Your creation is ready!/);
+ const button=box.querySelector('button');t.setOwner('different');button.click();await tick();assert.deepEqual(t.calls,[]);
+ t.setOwner('test-owner');button.click();await tick();assert.deepEqual(t.calls,['videos']);
+ }finally{t.close();}
+});
+test('a second confirmed destination updates both visible text and destination data',async()=>{
+ const t=setup();try{const box=t.d.createElement('div');t.d.querySelector('#screen').append(box);
+ t.w.neneCreationReady(box,'Section saved','videos',t.owner());t.w.neneCreationReady(box,'Full film saved','edits',t.owner());
+ assert.equal(box.querySelectorAll('button').length,1);assert.equal(box.querySelector('button').dataset.creationDestination,'edits');
+ box.querySelector('button').click();await tick();assert.deepEqual(t.calls,['edits']);
+ }finally{t.close();}
+});
+test('lip-sync saved result keeps its assistant link even when the preview URL fails',async()=>{
+ const t=setup();try{
+  const job='11111111-1111-4111-8111-111111111111';
+  t.w.setNav=()=>{};t.w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.nene.test'};t.w.neneAuthGetAccessToken=async()=>'test-only';
+  t.w.localStorage.setItem('nene-lip-sync:'+t.owner(),JSON.stringify({job}));
+  let posts=0;
+  t.w.fetch=async(url,opts)=>{if(opts.method==='POST')posts++;
+   if(url.pathname.endsWith('/options'))return {ok:true,json:async()=>({available:true,videos:[{id:'video',duration:10}],voices:[{id:'voice',duration:10}],credits_per_second:10})};
+   if(url.pathname.endsWith('/media-url'))return {ok:false,status:503,json:async()=>({detail:'Preview unavailable'})};
+   return {ok:true,json:async()=>({generation:{status:'succeeded'}})};
+  };
+  t.w.eval(read('lip-sync.js'));await t.w.neneOpenLipSync();await tick();await tick();
+  const b=t.d.querySelector('[data-creation-destination=videos]');assert.ok(b);
+  assert.match(t.d.querySelector('[role=status]').textContent,/saved/);b.click();await tick();assert.deepEqual(t.calls,['videos']);assert.equal(posts,0);
+ }finally{t.close();}
+});

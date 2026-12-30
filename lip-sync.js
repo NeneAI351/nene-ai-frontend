@@ -81,6 +81,8 @@
           const {generation}=await api(owner,'/api/generations/'+job);
           if (!root.isConnected || displayed!==job) return;
           if (generation.status==='succeeded') {
+            if(window.neneCreationReady)window.neneCreationReady(status,'Your lip-sync video is ready and saved.','videos',owner);else status.textContent='Ready. Your video is also in My Creations.';
+            try{
             const media=await api(owner,'/api/generations/'+job+'/media-url');
             if (!root.isConnected || displayed!==job) return;
             const url=new URL(media.url);
@@ -88,7 +90,7 @@
             const player=element('video');player.controls=true;player.playsInline=true;player.style.width='100%';player.src=url.href;
             const download=element('a','Open or download video');download.href=url.href;download.target='_blank';download.rel='noopener';
             output.replaceChildren(player,download);
-            if(window.neneCreationReady)window.neneCreationReady(status,'Your lip-sync video is ready and saved.','videos',owner);else status.textContent='Ready. Your video is also in My Creations.';
+            }catch(error){if(root.isConnected&&displayed===job){if(window.neneCreationReady)window.neneCreationReady(status,'Your lip-sync video is saved. Open My Creations → Videos to watch or download.','videos',owner);else status.textContent='Your saved video is in My Creations → Videos.';}}
           } else if (generation.status==='failed') {
             status.textContent='Lip-sync failed. Check your wallet for released credits.';
           } else {
