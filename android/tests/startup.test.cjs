@@ -59,6 +59,10 @@ test('AI Video Edit is present in the bundled startup and uses the exact eligibl
  assert.equal(manifest.get('/creation-assistant.js?v=3'),'creation-assistant.js');
  assert.equal(manifest.get('/creation-assistant.css?v=2'),'creation-assistant.css');
  assert.equal(manifest.get('/nene-guide-wink.webp?v=1'),'nene-guide-wink.webp');
+ assert.equal(manifest.get('/feedback.js?v=3'),'feedback.js');
+ assert.equal(manifest.get('/auth.js?v=66'),'auth.js');
+ assert.match(html,/id="neneAssistantHeader"/);
+ assert.match(fs.readFileSync(path.join(root,'feedback.js'),'utf8'),/openAssistant/);
  assert.match(fs.readFileSync(path.join(root,'creation-assistant.js'),'utf8'),/neneCreationRecovery/);
 });
 
@@ -84,13 +88,14 @@ test('outdated screen recovery is only one bounded normal-launch refresh and pre
  const vm=require('node:vm');
  const script=freshness.split('PUBLIC_VERSION_CHECK =')[1].split(';\n}')[0].match(/"(?:[^"\\]|\\.)*"/g).map(x=>JSON.parse(x)).join('');
  function run(url,versions,functions=true){
-  const location=new URL(url);const window=functions?{neneCreationRecovery(){},neneOpenAiVideoEdit(){},neneOpenMediaEditing(){}}:{};
+  const location=new URL(url);const window=functions?{neneCreationRecovery(){},neneOpenAiVideoEdit(){},neneOpenMediaEditing(){},neneFeedback:{openAssistant(){}}}:{};
   const document={scripts:Object.entries(versions).map(([name,v])=>({src:location.origin+'/'+name+'?v='+v}))};
   return vm.runInNewContext(script,{window,document,location,URL});
  }
- const old={'photo-design.js':18},previous={'photo-design.js':19,'ai-video-edit.js':5,'ai-video-section.js':2,'creation-assistant.js':2,'video-editor.js':62,'video-studio.js':82,'lip-sync.js':3},current={'photo-design.js':19,'ai-video-edit.js':6,'ai-video-section.js':2,'creation-assistant.js':3,'video-editor.js':63,'video-studio.js':83,'lip-sync.js':4},newer=Object.fromEntries(Object.entries(current).map(([k,v])=>[k,v+1]));
+ const old={'photo-design.js':18},previous={'photo-design.js':19,'ai-video-edit.js':5,'ai-video-section.js':2,'creation-assistant.js':2,'video-editor.js':62,'video-studio.js':82,'lip-sync.js':3,'auth.js':65,'feedback.js':2},current={'photo-design.js':19,'ai-video-edit.js':6,'ai-video-section.js':2,'creation-assistant.js':3,'video-editor.js':63,'video-studio.js':83,'lip-sync.js':4,'auth.js':66,'feedback.js':3},newer=Object.fromEntries(Object.entries(current).map(([k,v])=>[k,v+1]));
  assert.equal(run('https://neneai.app/',previous),'outdated');
  assert.equal(run('https://neneai.app/',{...current,'creation-assistant.js':2}),'outdated');
+ assert.equal(run('https://neneai.app/',{...current,'feedback.js':2}),'outdated');
  assert.equal(run('https://neneai.app/',old),'outdated');
  assert.equal(run('https://neneai.app/',current),'current');
  assert.equal(run('https://neneai.app/',newer),'current');

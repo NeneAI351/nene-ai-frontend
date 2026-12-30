@@ -16,6 +16,28 @@
     translation:'Translating your words…',
     done:'Your creation is ready!'
   };
+  function portrait(alt='Nene, your AI assistant',cls=''){
+    const picture=document.createElement('picture'),img=document.createElement('img');
+    if(cls)picture.className=cls;
+    img.alt=alt;img.decoding='async';
+    if(!navigator.connection?.saveData){
+      const motion=document.createElement('source');
+      motion.media='(prefers-reduced-motion: no-preference)';
+      motion.srcset='./nene-guide-wink.webp?v=1';
+      picture.append(motion);
+      img.addEventListener('error',()=>motion.remove(),{once:true});
+    }
+    img.src='./nene-still.webp';picture.append(img);return picture;
+  }
+  // Also used by the private feedback screen; never touches account state.
+  window.neneAssistantPortrait=portrait;
+  const header=document.getElementById('neneAssistantHeader');
+  if(header){
+    const image=portrait('');
+    image.querySelector('img').id='avatar';image.querySelector('img').className='avatar';
+    header.replaceChildren(image);
+    header.onclick=()=>{if(window.neneFeedback?.openAssistant)window.neneFeedback.openAssistant();else window.toast?.('Feedback is unavailable. Please use Profile → Help & support.');};
+  }
   window.neneCreationStatus=(box,text,phase)=>{
     if(!captions[phase]||!box.isConnected){box.textContent=text;return;}
     const previous=box.firstElementChild;
@@ -30,18 +52,9 @@
     const frame=document.createElement('span');
     frame.className='guide-frame';
     frame.setAttribute('aria-hidden','true');
-    const picture=document.createElement('picture');
-    const img=document.createElement('img');
-    img.alt='';
-    img.onerror=()=>{frame.hidden=true;};
-    if(!navigator.connection?.saveData){
-      const motion=document.createElement('source');
-      motion.media='(prefers-reduced-motion: no-preference)';
-      motion.srcset='./nene-guide-wink.webp?v=1';
-      picture.append(motion);
-    }
-    picture.append(img);
-    img.src='./nene-still.webp';
+    const picture=portrait('');
+    const img=picture.querySelector('img');
+    img.addEventListener('error',()=>{if(!picture.querySelector('source'))frame.hidden=true;});
     frame.append(picture);
     const heading=document.createElement('strong');
     heading.textContent=captions[phase];
@@ -66,7 +79,7 @@
       box.append(open);
     }
     open.dataset.creationDestination=category;
-    open.textContent='Open '+destinations[category]+' in My Creations';
+    open.textContent=phase==='done'?'Open in My Creations':'Open '+destinations[category]+' in My Creations';
     open.onclick=async()=>{
       if(open.disabled||!box.isConnected)return;
       open.disabled=true;

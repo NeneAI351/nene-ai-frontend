@@ -62,7 +62,7 @@
   }
   function brandMarkup() {
     return '<div class="nene-entry-brand"><img src="./brand-mark.svg?v=50" alt=""><div><b>NENE AI</b><small>Create. Imagine. Bring it to life.</small></div></div>' +
-      '<span class="nene-entry-portrait"><img src="./nene-still.webp" alt="Nene, your AI assistant"></span>';
+      '<span class="nene-entry-portrait"><picture>' + (!navigator.connection?.saveData ? '<source media="(prefers-reduced-motion: no-preference)" srcset="./nene-guide-wink.webp?v=1">' : '') + '<img src="./nene-still.webp" alt="Nene, your AI assistant"></picture></span>';
   }
   function legalMarkup() {
     return '<div class="nene-entry-legal"><a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a> · <a href="./terms.html" target="_blank" rel="noopener">Terms of Use</a></div>';
