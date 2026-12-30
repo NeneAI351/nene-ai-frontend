@@ -3,10 +3,41 @@
 (() => {
  'use strict';
  const policy='download-only-4d-v1', max=160*1024*1024, uuid=/^[a-f0-9-]{36}$/i, sha=/^[a-f0-9]{64}$/;
+ const intentsCache=new Map();window.addEventListener('nene-auth-changed',()=>intentsCache.clear());
  async function same(owner){return owner && owner===await window.neneAuthGetUserId?.();}
  async function enabled(owner){
   if(!window.NENEStorageApi||!await same(owner))return false;
   try{const info=await window.NENEStorageApi.request(owner,'/api/storage/status');return info.device_retention_enabled===true&&info.recovery_days===4;}catch(_){return false;}
+ }
+ function drawRecovery({owner,id,kind,status,record}){
+  if(!status.isConnected)return;
+  const old=status.nextElementSibling;
+  if(old?.dataset.neneRecovery==='1')old.remove();
+  if(!record||!['scheduled','blocked','purged'].includes(record.state))return;
+  const panel=document.createElement('div');panel.dataset.neneRecovery='1';
+  const message=document.createElement('p');message.className='subtitle';
+  if(record.state==='purged'){message.textContent='Online recovery ended. Your downloaded phone file remains.';panel.append(message);status.after(panel);return;}
+  message.textContent='Online recovery until '+new Date(record.delete_after).toLocaleString()+'.';
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Keep online copy';
+  cancel.onclick=async()=>{try{
+   if(!await same(owner))return;
+   const r=await window.NENEStorageApi.request(owner,'/api/storage/cancel-expiry',{method:'POST',body:{kind,creation_id:id}});
+   intentsCache.delete(owner);
+   if(await same(owner)&&r.state==='cancelled'){message.textContent='Online copy kept. Your download is unchanged.';cancel.remove();}
+  }catch(_){message.textContent='Could not cancel online recovery. Reconnect and try again.';}};
+  panel.append(message,cancel);status.after(panel);
+ }
+ async function restoreStatus({owner,id,kind='video',status}){
+  if(!status.isConnected||!await same(owner)||!window.NENEStorageApi)return;
+  let cached=intentsCache.get(owner);
+  if(!cached||Date.now()-cached.at>15000){
+   const task=(async()=>{if(!await enabled(owner))return [];const data=await window.NENEStorageApi.request(owner,'/api/storage/intents');return Array.isArray(data.items)?data.items:[];})().catch(()=>[]);
+   cached={at:Date.now(),task};intentsCache.set(owner,cached);
+  }
+  const items=await cached.task;
+  if(intentsCache.get(owner)!==cached||!status.isConnected||!await same(owner))return;
+  const record=items.find(r=>r.creation_id===id&&r.kind===kind);
+  if(record)drawRecovery({owner,id,kind,status,record});
  }
  async function schedule(owner,id,receipt,status,kind="video"){
   if(!['video','story'].includes(kind)||!await same(owner)||!uuid.test(id)||!uuid.test(receipt.id)||!sha.test(receipt.sha256)||!(receipt.size>0&&receipt.size<=max)||!['android_verified_download','user_reopened_download'].includes(receipt.save_method))return false;
@@ -18,9 +49,7 @@
    if(!await same(owner)||!status.isConnected)return true;
    if(data.delete_after && ['scheduled','blocked'].includes(data.state)){
     status.textContent='Saved to your device. Online recovery until '+new Date(data.delete_after).toLocaleString()+'.';
-    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn';cancel.textContent='Keep online copy';
-    cancel.onclick=async()=>{try{if(!await same(owner))return;const r=await window.NENEStorageApi.request(owner,'/api/storage/cancel-expiry',{method:'POST',body:{kind,creation_id:id}});if(await same(owner)&&r.state==='cancelled'){status.textContent='Online copy kept. Your download is unchanged.';cancel.remove();}}catch(_){status.textContent='Could not cancel online recovery. Reconnect and try again.';}};
-    status.after(cancel);
+    intentsCache.delete(owner);drawRecovery({owner,id,kind,status,record:data});
    }
    return true;
   }catch(_){if(await same(owner)&&status.isConnected)status.textContent='Your video is downloaded. Online expiry was not confirmed; your phone file is unchanged.';return false;}
@@ -96,7 +125,8 @@
   b.type='button';b.className='btn gold';b.textContent=spec.kind==='story'?'Download film':'Download video';
   status.className='subtitle';status.setAttribute('role','status');box.append(b,status);
   b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await normalVideo({...spec,status});}catch(_){if(status.isConnected&&await same(spec.owner))status.textContent='Could not download. Try again without generating another video.';}finally{b.disabled=false;}};
+  queueMicrotask(()=>void restoreStatus({...spec,status}));
   return box;
  }
- window.NENENormalDownload=Object.freeze({verifiedAndroid,offerBrowserVerification,normalVideo,button});
+ window.NENENormalDownload=Object.freeze({verifiedAndroid,offerBrowserVerification,normalVideo,button,restoreStatus});
 })();

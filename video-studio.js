@@ -660,6 +660,7 @@
         };
         card.append(player,el('p',title,'subtitle'),play,status,download,downloadStatus,report,remove);
         root.append(card);
+        void window.NENENormalDownload?.restoreStatus({owner,id:item.id,kind:'video',status:downloadStatus});
         if(index===0)void load(false);
       }
     }catch(_){if(current())root.textContent='Your videos could not load. Reopen My Creations to try again.';}
