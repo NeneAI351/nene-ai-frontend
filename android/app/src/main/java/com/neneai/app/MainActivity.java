@@ -96,8 +96,22 @@ public final class MainActivity extends ComponentActivity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         downloads = new Downloads(this,web);
         startupShell = new StartupShell(this);
+        // Keep the exact pinned local editor wrapper and worker available
+        // to both page-controlled and service-worker-controlled requests.
+        final StartupShell editAssets = startupShell;
+        try {
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                    return editAssets.respondEditTool(request);
+                }
+            });
+        } catch (RuntimeException ignored) { /* WebView network fallback still works. */ }
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (startupShell!=null) {
+                    WebResourceResponse editorTool=startupShell.respondEditTool(request);
+                    if (editorTool!=null) return editorTool;
+                }
                 if (useBundledShell && startupShell!=null) {
                     WebResourceResponse response=startupShell.respond(request);
                     if (response!=null) return response;

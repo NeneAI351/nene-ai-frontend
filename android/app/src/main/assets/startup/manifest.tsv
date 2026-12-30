@@ -53,8 +53,8 @@
 /story-studio.js?v=77	story-studio.js
 /video-studio.css?v=50	video-studio.css
 /photo-design.js?v=19	photo-design.js
-/ai-video-section.js?v=1	ai-video-section.js
-/ai-video-edit.js?v=4	ai-video-edit.js
+/ai-video-section.js?v=2	ai-video-section.js
+/ai-video-edit.js?v=5	ai-video-edit.js
 /ai-video-edit.css?v=2	ai-video-edit.css
 /layout.js?v=68	layout.js
 /layout.css?v=56	layout.css
@@ -74,3 +74,6 @@
 /nene-icon-512-v2.png	nene-icon-512-v2.png
 /icon-192.png	icon-192.png
 /icon-512.png	icon-512.png
+/vendor/ffmpeg/ffmpeg.js?v=0.12.15	vendor/ffmpeg/ffmpeg.js
+/vendor/ffmpeg/ffmpeg.js	vendor/ffmpeg/ffmpeg.js
+/vendor/ffmpeg/814.ffmpeg.js	vendor/ffmpeg/814.ffmpeg.js

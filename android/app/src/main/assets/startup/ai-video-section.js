@@ -39,9 +39,20 @@ function mergeArgs(range,width,height,fps){
  filters.push(parts.join('')+'concat=n='+parts.length+':v=1:a=0[out]');
  return ['-i','original.mp4','-i','edited.mp4','-filter_complex',filters.join(';'),'-map','[out]','-map','0:a:0?','-t',String(range.total),'-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart','-y','full.mp4'];
 }
+function loadWrapper(path){
+ return new Promise((ok,no)=>{
+  const script=document.createElement('script');let done=false;
+  const finish=success=>{if(done)return;done=true;clearTimeout(timer);script.onload=script.onerror=null;
+    if(success&&window.FFmpegWASM?.FFmpeg)ok();else{script.remove();no(Error('Local video tools could not load.'));}};
+  const timer=setTimeout(()=>finish(false),15000);
+  script.src=new URL(path,root).href;script.onload=()=>finish(true);script.onerror=()=>finish(false);document.head.append(script);
+ });
+}
 function loadLibrary(){
- if(window.FFmpegWASM)return Promise.resolve();
- if(!library)library=new Promise((ok,no)=>{const s=document.createElement('script');s.src=new URL('vendor/ffmpeg/ffmpeg.js',root).href;s.onload=ok;s.onerror=()=>{s.remove();library=null;no(Error('Local video tools could not load. Try again.'));};document.head.append(s);});
+ if(window.FFmpegWASM?.FFmpeg)return Promise.resolve();
+ if(!library)library=loadWrapper('vendor/ffmpeg/ffmpeg.js?v=0.12.15')
+   .catch(()=>loadWrapper('vendor/ffmpeg/ffmpeg.js'))
+   .catch(()=>{library=null;throw Error('Local video tools could not load. Reconnect and retry. No additional credits were used by local processing.');});
  return library;
 }
 async function withEngine(signal,onStage,fn){
@@ -74,5 +85,5 @@ async function replace(original,edited,range,width,height,{signal,onStage=()=>{}
   await e.run(mergeArgs(range,width,height,fps));return e.read('full.mp4',MAX);
  });
 }
-window.NENEAISection=Object.freeze({parseTime,formatTime,validateRange,extractArgs,mergeArgs,extract,replace,maxBytes:MAX});
+window.NENEAISection=Object.freeze({parseTime,formatTime,validateRange,extractArgs,mergeArgs,extract,replace,preload:loadLibrary,maxBytes:MAX});
 })();

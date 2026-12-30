@@ -8,7 +8,7 @@ const helper=fs.readFileSync(path.join(source,'java/com/neneai/app/StartupShell.
 test('offline startup contains the coherent, versioned public home and its full entry scripts',()=>{
  assert.equal(manifest.get('/'),'index.html');assert.equal(manifest.get('/index.html'),'index.html');
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/sw\.js\?v=88/);
+ assert.match(html,/sw\.js\?v=89/);
  for(const m of html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/gi)){
    assert.ok(manifest.has('/'+m[1]),'missing script '+m[1]);
  }
@@ -45,14 +45,31 @@ test('mainframe errors retry bundled home once and network update is not pinned 
 
 test('AI Video Edit is present in the bundled startup and uses the exact eligible wallet field',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/ai-video-edit\.js\?v=4/);
- assert.equal(manifest.get('/ai-video-edit.js?v=4'),'ai-video-edit.js');
+ assert.match(html,/ai-video-edit\.js\?v=5/);
+ assert.equal(manifest.get('/ai-video-edit.js?v=5'),'ai-video-edit.js');
  assert.equal(manifest.get('/photo-design.js?v=19'),'photo-design.js');
- assert.equal(manifest.get('/ai-video-section.js?v=1'),'ai-video-section.js');
+ assert.equal(manifest.get('/ai-video-section.js?v=2'),'ai-video-section.js');
  assert.equal(manifest.get('/ai-video-edit.css?v=2'),'ai-video-edit.css');
  const menu=fs.readFileSync(path.join(root,'photo-design.js'),'utf8');
  const edit=fs.readFileSync(path.join(root,'ai-video-edit.js'),'utf8');
  assert.match(menu,/Edit video with AI/);
  assert.match(edit,/AI Video Edit credits:/);
  assert.match(edit,/ai_video_edit_available_credits/);
+});
+
+test('pinned editor wrapper and worker are available from Android, even with the online or older cached shell',()=>{
+ const wrapper='vendor/ffmpeg/ffmpeg.js';
+ assert.equal(manifest.get('/'+wrapper),wrapper);
+ assert.equal(manifest.get('/'+wrapper+'?v=0.12.15'),wrapper);
+ assert.equal(manifest.get('/vendor/ffmpeg/814.ffmpeg.js'),'vendor/ffmpeg/814.ffmpeg.js');
+ const fn=helper.slice(helper.indexOf('WebResourceResponse respondEditTool('),helper.indexOf('private static String mime'));
+ assert.match(fn,/request.isForMainFrame\(\)/);
+ assert.match(fn,/"GET"\.equals\(request.getMethod\(\)\)/);
+ assert.match(fn,/!MainActivity.internal\(uri\)/);
+ assert.match(fn,/"v=0.12.15".equals\(query\)/);
+ assert.match(fn,/if \(!wrapper && !worker\) return null/);
+ assert.match(activity,/setServiceWorkerClient/);
+ assert.match(activity,/editAssets.respondEditTool\(request\)/);
+ assert.match(activity,/startupShell.respondEditTool\(request\)/);
+ assert.match(fs.readFileSync(path.join(root,'ai-video-section.js'),'utf8'),/loadWrapper\('vendor\/ffmpeg\/ffmpeg.js\?v=0.12.15'\)/);
 });

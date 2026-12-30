@@ -66,6 +66,21 @@ final class StartupShell {
         } catch (IOException ignored) { return null; }
     }
 
+    /** Only the pinned public editor wrapper / worker. Available even when
+     * the page is served online or the old service-worker shell is active. */
+    WebResourceResponse respondEditTool(WebResourceRequest request) {
+        Uri uri=request.getUrl();
+        if (request.isForMainFrame() || !"GET".equals(request.getMethod()) ||
+                !MainActivity.internal(uri)) return null;
+        String path=uri.getEncodedPath();
+        String query=uri.getEncodedQuery();
+        boolean wrapper="/vendor/ffmpeg/ffmpeg.js".equals(path) &&
+                (query==null || "v=0.12.15".equals(query));
+        boolean worker="/vendor/ffmpeg/814.ffmpeg.js".equals(path) && query==null;
+        if (!wrapper && !worker) return null;
+        return respond(request);
+    }
+
     private static String mime(String file) {
         if(file.endsWith(".html"))return "text/html";
         if(file.endsWith(".css"))return "text/css";
