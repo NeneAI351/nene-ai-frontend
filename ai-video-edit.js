@@ -41,9 +41,12 @@ async function downloadFull(owner,id,blob,status){
 }
 function fullCard(owner,root,job,item){
  const card=el('article',undefined,'block'),status=el('p','','subtitle');
+ const previewButton=el('button','Preview full video','btn'),player=el('video');previewButton.type='button';player.controls=true;player.playsInline=true;player.preload='metadata';player.hidden=true;player.className='ai-edit-preview';
+ let previewURL=null;previewButton.onclick=async()=>{if(!await same(owner)||!card.isConnected)return;if(previewURL){player.pause();player.removeAttribute('src');URL.revokeObjectURL(previewURL);previewURL=null;player.hidden=true;previewButton.textContent='Preview full video';return;}previewURL=URL.createObjectURL(item.blob);player.src=previewURL;player.hidden=false;previewButton.textContent='Close preview';};
+ const cleanup=new MutationObserver(()=>{if(!card.isConnected){if(previewURL)URL.revokeObjectURL(previewURL);cleanup.disconnect();}});cleanup.observe(document.getElementById('screen'),{childList:true,subtree:true});
  const download=el('button','Download full edited video','btn gold');download.type='button';
  download.onclick=async()=>{if(download.disabled)return;download.disabled=true;try{await downloadFull(owner,job.id,item.blob,status);}catch(e){status.textContent=e.message;}finally{download.disabled=false;}};
- card.append(el('b','Full AI-edited video'),el('p',window.NENEAISection.formatTime(job.range.start)+'–'+window.NENEAISection.formatTime(job.range.end)+' edited · full video '+window.NENEAISection.formatTime(job.range.total),'subtitle'),download,status);root.append(card);
+ card.append(el('b','Full AI-edited video'),el('p',window.NENEAISection.formatTime(job.range.start)+'–'+window.NENEAISection.formatTime(job.range.end)+' edited · full video '+window.NENEAISection.formatTime(job.range.total),'subtitle'),previewButton,player,download,status);root.append(card);
 }
 window.neneLoadAiSectionFilms=async root=>{
  const owner=await window.neneAuthGetUserId?.();if(!owner||!root?.isConnected||!window.NENEEditorStore)return;
