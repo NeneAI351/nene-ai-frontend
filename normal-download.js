@@ -3,6 +3,10 @@
 (() => {
  'use strict';
  const policy='download-only-4d-v1', max=160*1024*1024, uuid=/^[a-f0-9-]{36}$/i, sha=/^[a-f0-9]{64}$/;
+ const format={'video/mp4':'mp4','video/webm':'webm','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+ const mediaType=(kind,mime)=>kind==='photo'?mime.startsWith('image/')&&!!format[mime]:mime.startsWith('video/')&&!!format[mime];
+ const sizeLimit=kind=>kind==='photo'?20*1024*1024:max;
+ const label=kind=>kind==='photo'?'photo':kind==='story'?'film':'video';
  const intentsCache=new Map();window.addEventListener('nene-auth-changed',()=>intentsCache.clear());
  async function same(owner){return owner && owner===await window.neneAuthGetUserId?.();}
  async function enabled(owner){
@@ -40,9 +44,9 @@
   if(record)drawRecovery({owner,id,kind,status,record});
  }
  async function schedule(owner,id,receipt,status,kind="video"){
-  if(!['video','story'].includes(kind)||!await same(owner)||!uuid.test(id)||!uuid.test(receipt.id)||!sha.test(receipt.sha256)||!(receipt.size>0&&receipt.size<=max)||!['android_verified_download','user_reopened_download'].includes(receipt.save_method))return false;
+  if(!['video','story','photo'].includes(kind)||!await same(owner)||!uuid.test(id)||!uuid.test(receipt.id)||!sha.test(receipt.sha256)||!(receipt.size>0&&receipt.size<=sizeLimit(kind))||!['android_verified_download','user_reopened_download'].includes(receipt.save_method))return false;
   if(!await enabled(owner)||!await same(owner))return false;
-  if(!window.confirm('Your video is safely downloaded. Keep the online copy for only four days? After that, NENE AI may remove its online copy. Your phone file will not be deleted. Choose Cancel to keep the online copy.'))return false;
+  if(!window.confirm('Your file is safely downloaded. Keep the online copy for only four days? After that, NENE AI may remove its online copy. Your phone file will not be deleted. Choose Cancel to keep the online copy.'))return false;
   if(!await same(owner))return false;
   try{
    const data=await window.NENEStorageApi.request(owner,'/api/storage/device-only',{method:'POST',body:{kind,creation_id:id,size:receipt.size,sha256:receipt.sha256,consent:true,policy_version:policy,download_receipt_id:receipt.id,save_method:receipt.save_method}});
@@ -52,10 +56,10 @@
     intentsCache.delete(owner);drawRecovery({owner,id,kind,status,record:data});
    }
    return true;
-  }catch(_){if(await same(owner)&&status.isConnected)status.textContent='Your video is downloaded. Online expiry was not confirmed; your phone file is unchanged.';return false;}
+  }catch(_){if(await same(owner)&&status.isConnected)status.textContent='Your file is downloaded. Online expiry was not confirmed; your phone file is unchanged.';return false;}
  }
  async function verifiedAndroid({owner,id,blob,url,filename,status,kind='video'}){
-  if(typeof window.neneSaveVerified!=='function'||blob.size>max)return false;
+  if(typeof window.neneSaveVerified!=='function'||blob.size>sizeLimit(kind))return false;
   if(!await same(owner))return true;
   const result=await window.neneSaveVerified(url,filename);
   if(!await same(owner)||!status.isConnected)return true;
@@ -63,15 +67,15 @@
    status.textContent=result.status==='cancelled'?'Download cancelled. Your online copy remains.':'Download could not be confirmed. Try again. Your online copy remains.';
    return true;
   }
-  status.textContent='Download complete. Find your video in Files → '+(result.location==='Downloads'?'Downloads.':'the folder you selected.');
+  status.textContent='Download complete. Find your file in Files → '+(result.location==='Downloads'?'Downloads.':'the folder you selected.');
   await schedule(owner,id,{...result,save_method:'android_verified_download'},status,kind);
   return true;
  }
  async function offerBrowserVerification({owner,id,blob,status,kind='video'}){
-  if(blob.size>max||!crypto.subtle||!crypto.randomUUID||!await enabled(owner)||!status.isConnected||!await same(owner))return;
+  if(blob.size>sizeLimit(kind)||!crypto.subtle||!crypto.randomUUID||!await enabled(owner)||!status.isConnected||!await same(owner))return;
   const hash=async f=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
   const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Confirm saved download (optional)';
-  const picker=document.createElement('input');picker.type='file';picker.accept='video/mp4,video/webm';picker.hidden=true;
+  const picker=document.createElement('input');picker.type='file';picker.accept=kind==='photo'?'image/jpeg,image/png,image/webp':'video/mp4,video/webm';picker.hidden=true;
   button.onclick=()=>picker.click();
   picker.onchange=async()=>{
    const file=picker.files?.[0];if(!file||!await same(owner))return;
@@ -84,9 +88,9 @@
   };
   status.after(button,picker);
  }
- async function normalVideo({owner,id,kind='video',getUrl,status}){
+ async function normalMedia({owner,id,kind='video',getUrl,status}){
   if(!await same(owner))throw Error('Account changed.');
-  status.textContent='Preparing your video download…';
+  status.textContent='Preparing your '+label(kind)+' download…';
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),180000);
   let blob;
   try{
@@ -95,23 +99,23 @@
     const url=new URL(await getUrl());if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private download link.');
     const response=await fetch(url.href,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
     if(!response.ok){if(attempt===0&&[400,401,403].includes(response.status))continue;throw Error('Download failed. Try again.');}
-    if(response.status!==200)throw Error('Incomplete video response.');
+    if(response.status!==200)throw Error('Incomplete media response.');
     blob=await response.blob();
     const length=Number(response.headers.get('content-length'));
-    if(!blob.size||!['video/mp4','video/webm'].includes(blob.type.split(';')[0])||(length>0&&blob.size!==length))throw Error('Incomplete video response.');
+    if(!blob.size||!mediaType(kind,blob.type.split(';')[0])||(length>0&&blob.size!==length))throw Error('Incomplete media response.');
     break;
    }
   }finally{clearTimeout(timer);}
   if(!blob||!await same(owner)||!status.isConnected)return;
-  const filename='NENE-AI-'+id+(blob.type.startsWith('video/webm')?'.webm':'.mp4');
+  const filename='NENE-AI-'+id+'.'+format[blob.type.split(';')[0]];
   const url=URL.createObjectURL(blob);
-  if(typeof window.neneSaveVerified==='function'&&blob.size<=max){
+  if(typeof window.neneSaveVerified==='function'&&blob.size<=sizeLimit(kind)){
    try{await verifiedAndroid({owner,id,kind,blob,url,filename,status});}finally{URL.revokeObjectURL(url);}
    return;
   }
   if(typeof window.neneSave==='function'){
    const accepted=window.neneSave(url,filename);
-   status.textContent=accepted?'Choose Downloads or another folder, then tap Save. Find the video in Files.':'Finish or cancel the other download, then retry.';
+   status.textContent=accepted?'Choose Downloads or another folder, then tap Save. Find the file in Files.':'Finish or cancel the other download, then retry.';
    if(accepted)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);
    return;
   }
@@ -122,11 +126,11 @@
  }
  function button(spec){
   const box=document.createElement('div'),b=document.createElement('button'),status=document.createElement('p');
-  b.type='button';b.className='btn gold';b.textContent=spec.kind==='story'?'Download film':'Download video';
+  b.type='button';b.className='btn gold';b.textContent='Download '+label(spec.kind);
   status.className='subtitle';status.setAttribute('role','status');box.append(b,status);
-  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await normalVideo({...spec,status});}catch(_){if(status.isConnected&&await same(spec.owner))status.textContent='Could not download. Try again without generating another video.';}finally{b.disabled=false;}};
+  b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await normalMedia({...spec,status});}catch(_){if(status.isConnected&&await same(spec.owner))status.textContent='Could not download. Try again without generating another file.';}finally{b.disabled=false;}};
   queueMicrotask(()=>void restoreStatus({...spec,status}));
   return box;
  }
- window.NENENormalDownload=Object.freeze({verifiedAndroid,offerBrowserVerification,normalVideo,button,restoreStatus});
+ window.NENENormalDownload=Object.freeze({verifiedAndroid,offerBrowserVerification,normalMedia,button,restoreStatus});
 })();

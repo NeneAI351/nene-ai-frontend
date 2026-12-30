@@ -20,3 +20,23 @@ test('cancelled, failed, denied consent, disabled policy and switched account ne
 test('old Android and website without verified receipt never claim a completed save',async()=>{
  const t=front();try{delete t.w.neneSaveVerified;assert.equal(await t.w.NENENormalDownload.verifiedAndroid(t.args),false);assert.equal(t.actions.length,0);}finally{t.dom.window.close();}
 });
+test('photo download refreshes expired link, saves JPG correctly and applies four-day photo policy only',async()=>{
+ const t=front();try{
+  let requests=0,urls=0,savedName;
+  t.w.fetch=async()=>++requests===1?new Response('',{status:403}):new Response(new Uint8Array([1,2,3,4]),{headers:{'content-type':'image/jpeg','content-length':'4'}});
+  t.w.URL.createObjectURL=()=> 'blob:https://neneai.app/photo';t.w.URL.revokeObjectURL=()=>{};
+  t.w.neneSaveVerified=async(_,name)=>{savedName=name;return {status:'saved',id:RID,size:4,sha256:SHA,location:'Downloads'};};
+  await t.w.NENENormalDownload.normalMedia({owner:A,id:ID,kind:'photo',status:t.status,getUrl:async()=>{urls++;return 'https://media.invalid/photo';}});
+  assert.equal(urls,2);assert.equal(requests,2);assert.ok(savedName.endsWith('.jpg'));
+  const calls=t.actions.filter(([p])=>p.endsWith('device-only'));assert.equal(calls.length,1);assert.equal(calls[0][1].body.kind,'photo');
+  assert.equal(calls[0][1].body.policy_version,'download-only-4d-v1');
+ }finally{t.dom.window.close();}
+});
+test('partial or incorrect photo response never starts native download or expiry',async()=>{
+ for(const [code,mime] of [[206,'image/png'],[200,'text/html']]){
+  const t=front();try{let saves=0;t.w.neneSaveVerified=async()=>{saves++;};t.w.fetch=async()=>new Response(new Uint8Array([1,2,3,4]),{status:code,headers:{'content-type':mime}});
+   await assert.rejects(t.w.NENENormalDownload.normalMedia({owner:A,id:ID,kind:'photo',status:t.status,getUrl:async()=> 'https://media.invalid/photo'}));
+   assert.equal(saves,0);assert.equal(t.actions.length,0);
+  }finally{t.dom.window.close();}
+ }
+});
