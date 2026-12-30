@@ -57,6 +57,8 @@ test('AI Video Edit is present in the bundled startup and uses the exact eligibl
  assert.match(edit,/ai_video_edit_available_credits/);
  assert.match(edit,/savedGuide/);
  assert.equal(manifest.get('/creation-assistant.js?v=3'),'creation-assistant.js');
+ assert.equal(manifest.get('/creation-assistant.css?v=2'),'creation-assistant.css');
+ assert.equal(manifest.get('/nene-guide-wink.webp?v=1'),'nene-guide-wink.webp');
  assert.match(fs.readFileSync(path.join(root,'creation-assistant.js'),'utf8'),/neneCreationRecovery/);
 });
 

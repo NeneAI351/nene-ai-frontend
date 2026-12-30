@@ -37,7 +37,7 @@
     if(!navigator.connection?.saveData){
       const motion=document.createElement('source');
       motion.media='(prefers-reduced-motion: no-preference)';
-      motion.srcset='./nene-wink.webp';
+      motion.srcset='./nene-guide-wink.webp?v=1';
       picture.append(motion);
     }
     picture.append(img);

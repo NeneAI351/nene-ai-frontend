@@ -28,6 +28,6 @@
 
 /* Compact guide and both saved-result destinations, in the existing action area. */
 .nene-ai-video-edit .ai-edit-assistant { margin:0;scroll-margin-bottom:90px; }
-.nene-ai-video-edit .ai-edit-assistant .guide-frame { width:clamp(80px,26vw,112px);margin-bottom:10px; }
+.nene-ai-video-edit .ai-edit-assistant .guide-frame { width:clamp(128px,38vw,150px);margin-bottom:12px; }
 .nene-ai-video-edit .ai-edit-assistant .btn { display:block;width:100%;margin:12px 0 0; }
 .nene-ai-video-edit .ai-edit-library-links { display:flex;flex-wrap:wrap;justify-content:center;gap:4px; }
