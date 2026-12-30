@@ -6,7 +6,7 @@
 .creation-guide,.creation-guide strong,.creation-guide+span{display:block}
 .creation-guide strong{font:750 clamp(18px,5vw,24px)/1.2 system-ui,sans-serif;letter-spacing:-.035em;color:#fff;margin-bottom:6px}
 .creation-guide .guide-frame{
-  position:relative;display:block;width:clamp(104px,40vw,170px);aspect-ratio:1;
+  position:relative;display:block;width:clamp(128px,40vw,170px);aspect-ratio:1;
   margin:0 auto 15px;border-radius:50%;padding:2px;background:linear-gradient(135deg,#fff1ba,#d08712,#ffe39a);
   box-shadow:0 0 20px #ffb23430;
 }

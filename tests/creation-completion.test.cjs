@@ -119,3 +119,25 @@ test('lip-sync saved result keeps its assistant link even when the preview URL f
   assert.match(t.d.querySelector('[role=status]').textContent,/saved/);b.click();await tick();assert.deepEqual(t.calls,['videos']);assert.equal(posts,0);
  }finally{t.close();}
 });
+test('guide uses the repeated original Nene wink and respects reduced-motion and data-saving settings',()=>{
+ const t=setup();try{
+  const box=t.d.createElement('div');t.d.querySelector('#screen').append(box);
+  t.w.neneCreationStatus(box,'Working','editing');
+  const source=box.querySelector('source');assert.equal(source.getAttribute('media'),'(prefers-reduced-motion: no-preference)');
+  assert.match(source.getAttribute('srcset'),/nene-guide-wink\.webp\?v=1/);
+  assert.match(box.querySelector('img').getAttribute('src'),/nene-still\.webp/);
+  Object.defineProperty(t.w.navigator,'connection',{value:{saveData:true},configurable:true});
+  t.w.neneCreationStatus(box,'Saved','done');assert.equal(box.querySelector('source'),null);
+  assert.match(read('sw.js'),/nene-guide-wink\.webp\?v=1/);
+  const original=fs.readFileSync('nene-wink.webp'),looped=fs.readFileSync('nene-guide-wink.webp');
+  assert.equal(original.length,looped.length);
+  function chunks(buf){const result=[];for(let pos=12;pos+8<=buf.length;){let size=buf.readUInt32LE(pos+4);result.push({tag:buf.toString('ascii',pos,pos+4),data:buf.subarray(pos+8,pos+8+size)});pos+=8+size+(size%2);}return result;}
+  const a=chunks(original),b=chunks(looped);assert.equal(b.find(x=>x.tag==='ANIM').data.readUInt16LE(4),0);
+  assert.equal(a.length,b.length);
+  for(let i=0;i<a.length;i++){assert.equal(a[i].tag,b[i].tag);const x=Buffer.from(a[i].data),y=Buffer.from(b[i].data);
+   if(a[i].tag==='ANIM'){x.fill(0,4,6);y.fill(0,4,6);}
+   if(a[i].tag==='ANMF'){x.fill(0,12,15);y.fill(0,12,15);}
+   assert.deepEqual(x,y,'original compressed portrait frames unchanged');
+  }
+ }finally{t.close();}
+});

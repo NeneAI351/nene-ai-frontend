@@ -19,7 +19,7 @@ const SHELL = [
   './creation-help.html',
   './privacy-actions.js?v=51',
   './privacy-pages.css?v=50',
-  './creation-assistant.css?v=1', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp',
+  './creation-assistant.css?v=2', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp', './nene-guide-wink.webp?v=1',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
   './auth.js?v=65', './feedback.js?v=2', './feedback.css?v=1',
   './characters.js?v=53',
