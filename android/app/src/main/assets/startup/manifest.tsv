@@ -48,11 +48,14 @@
 /social-content.js?v=60	social-content.js
 /prompt-assist.js?v=50	prompt-assist.js
 /normal-download.js?v=1	normal-download.js
-/video-studio.js?v=81	video-studio.js
+/video-studio.js?v=82	video-studio.js
 /output-report.js?v=50	output-report.js
 /story-studio.js?v=77	story-studio.js
 /video-studio.css?v=50	video-studio.css
-/photo-design.js?v=18	photo-design.js
+/photo-design.js?v=19	photo-design.js
+/ai-video-section.js?v=1	ai-video-section.js
+/ai-video-edit.js?v=4	ai-video-edit.js
+/ai-video-edit.css?v=2	ai-video-edit.css
 /layout.js?v=68	layout.js
 /layout.css?v=56	layout.css
 /creative.css?v=3	creative.css

@@ -239,11 +239,13 @@
     back.setAttribute('aria-label', 'Back to Create');
     back.onclick = () => window.renderCreateHub();
     header.append(back, node('h1', 'Video or Picture Editing'));
-    const video = node('button', 'Edit a video', 'btn');
+    const aiVideo = node('button', 'Edit video with AI', 'btn gold');
+    aiVideo.onclick = () => window.neneOpenAiVideoEdit?.();
+    const video = node('button', 'Manual video editor', 'btn');
     video.onclick = () => window.neneOpenVideoEditor();
     const picture = node('button', 'Edit a picture', 'btn');
     picture.onclick = () => window.neneOpenPhotoDesign();
-    root.append(header, video, picture);
+    root.append(header, aiVideo, video, picture);
     window.setNav('create');
     document.getElementById('screen').replaceChildren(root);
   };

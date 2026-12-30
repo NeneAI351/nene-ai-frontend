@@ -8,7 +8,7 @@ const helper=fs.readFileSync(path.join(source,'java/com/neneai/app/StartupShell.
 test('offline startup contains the coherent, versioned public home and its full entry scripts',()=>{
  assert.equal(manifest.get('/'),'index.html');assert.equal(manifest.get('/index.html'),'index.html');
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/sw\.js\?v=78/);
+ assert.match(html,/sw\.js\?v=88/);
  for(const m of html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/gi)){
    assert.ok(manifest.has('/'+m[1]),'missing script '+m[1]);
  }
@@ -41,4 +41,18 @@ test('mainframe errors retry bundled home once and network update is not pinned 
  assert.match(activity,/navigator\.serviceWorker\.controller/);
  assert.match(activity,/putBoolean\(CACHED_SHELL,true\)/);
  assert.match(activity,/useBundledShell=false/);
+});
+
+test('AI Video Edit is present in the bundled startup and uses the exact eligible wallet field',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ assert.match(html,/ai-video-edit\.js\?v=4/);
+ assert.equal(manifest.get('/ai-video-edit.js?v=4'),'ai-video-edit.js');
+ assert.equal(manifest.get('/photo-design.js?v=19'),'photo-design.js');
+ assert.equal(manifest.get('/ai-video-section.js?v=1'),'ai-video-section.js');
+ assert.equal(manifest.get('/ai-video-edit.css?v=2'),'ai-video-edit.css');
+ const menu=fs.readFileSync(path.join(root,'photo-design.js'),'utf8');
+ const edit=fs.readFileSync(path.join(root,'ai-video-edit.js'),'utf8');
+ assert.match(menu,/Edit video with AI/);
+ assert.match(edit,/AI Video Edit credits:/);
+ assert.match(edit,/ai_video_edit_available_credits/);
 });

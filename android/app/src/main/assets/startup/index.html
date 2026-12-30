@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-RMvVxzzMbhUrnD9FpxCM5m3oB2J2rhY7MkssEhP1WZQ=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-17s2KhqJGIwh8DGNHv1Ld/NMR5hgm8B/t3nN5Qu2+rs='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-t1ATI+oS2FLDH7NLNFzkMuXMketQU5ZqMQW9X4uh3/Y=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-1QjEoarfHzaaiNblwKYq/S4VrAVxI4WJ+tL5VvJ/pd8='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
 
 <script>
 window.NENE_PHOTO_DESIGN_PREVIEW = true;
@@ -151,6 +151,7 @@ window.NENEBackend={
 <link rel="stylesheet" href="./video-studio.css?v=50">
 <link rel="stylesheet" href="./studio-ui.css?v=50">
 <link rel="stylesheet" href="./video-editor.css?v=50">
+<link rel="stylesheet" href="./ai-video-edit.css?v=2">
 <link rel="stylesheet" href="./creative.css?v=3">
 <link rel="stylesheet" href="./profile.css?v=1">
 <link rel="stylesheet" href="./feedback.css?v=1">
@@ -1264,7 +1265,7 @@ function renderCreations(category){
   if(category==='voice')window.neneLoadSavedVoiceTracks?.(list);
   if(category==='ads')window.neneLoadAdvertisements?.(list);
   if(category==='social')window.neneLoadSocialVideos?.(list);
-  if(category==='edits')window.neneLoadVideoEdits?.(list);
+  if(category==='edits')Promise.resolve(window.neneLoadVideoEdits?.(list)).then(()=>window.neneLoadAiSectionFilms?.(list));
   if(category==='photos')window.neneLoadSavedPhotos?.(list);
   if(category==='stories'){
    list.id='neneStoryFilms';
@@ -1309,7 +1310,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('DOMContentLoaded', () => {
-    navigator.serviceWorker.register('./sw.js?v=84', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=88', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1338,11 +1339,13 @@ if ('serviceWorker' in navigator) {
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
 <script src="./normal-download.js?v=1"></script>
-<script src="./video-studio.js?v=81"></script>
+<script src="./video-studio.js?v=82"></script>
 <script src="./story-studio.js?v=77"></script>
 <script src="./privacy-actions.js?v=51"></script>
 
-<script src="./photo-design.js?v=18"></script>
+<script src="./ai-video-section.js?v=1"></script>
+<script src="./ai-video-edit.js?v=4"></script>
+<script src="./photo-design.js?v=19"></script>
 <script src="./lip-sync.js?v=3"></script>
 <script src="./translate-subtitles.js?v=4"></script>
 <script src="./premiere.js?v=2"></script>
