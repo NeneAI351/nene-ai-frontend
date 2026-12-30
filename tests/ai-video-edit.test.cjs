@@ -64,6 +64,7 @@ test('AI guide appears beside creation controls and opens the exact saved short-
  await t.choose();await t.button('Review edit price').onclick();await t.button('Confirm 100').onclick();await tick();
  assert.equal(status.querySelector('.creation-guide').dataset.phase,'done');
  assert.equal(status.querySelector('[data-creation-destination]').dataset.creationDestination,'videos');
+ assert.equal(status.querySelector('button').textContent,'Open in My Creations');
  assert.ok(t.scrolls.includes('notice ai-edit-assistant'));
  status.querySelector('button').click();await tick();assert.deepEqual(t.destinations,['videos']);
  assert.equal(t.calls.filter(x=>x.method==='POST').length,2);t.w.close();
@@ -75,6 +76,7 @@ test('full rebuilt film assistant opens Video edits; local failure opens saved s
   const status=t.w.document.querySelector('.ai-edit-assistant');
   assert.equal(status.querySelector('.creation-guide').dataset.phase,failRebuild?'recovery':'done');
   assert.equal(status.querySelector('button').dataset.creationDestination,failRebuild?'videos':'edits');
+ if(!failRebuild)assert.equal(status.querySelector('button').textContent,'Open in My Creations');
   if(failRebuild){assert.ok(t.button('Retry full video for free'));assert.equal(t.local.has(OWNER+'ai-section-full:'+JOB),false);}
   status.querySelector('button').click();await tick();assert.deepEqual(t.destinations,[failRebuild?'videos':'edits']);
   assert.equal(t.calls.filter(x=>x.method==='POST').length,2);t.w.close();

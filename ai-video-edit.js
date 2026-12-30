@@ -80,7 +80,8 @@ window.neneOpenAiVideoEdit=async(options={})=>{
   if(!root.isConnected)return;
   const guide=recovery?window.neneCreationRecovery:window.neneCreationReady;
   if(typeof guide==='function')guide(status,message,category,owner);
-  else {say(message);const b=el('button','Open '+(category==='edits'?'Video edits':'Videos')+' in My Creations','btn gold');b.type='button';b.onclick=()=>openSaved(category);status.append(b);}
+  else {say(message);const b=el('button',recovery?'Open saved section in My Creations':'Open in My Creations','btn gold');b.type='button';b.onclick=()=>openSaved(category);status.append(b);}
+  if(!recovery){const link=status.querySelector('[data-creation-destination]');if(link)link.textContent='Open in My Creations';}
   showGuide();
  };
  try{
@@ -135,7 +136,7 @@ window.neneOpenAiVideoEdit=async(options={})=>{
     }
     if(!await live())return;
     fullCard(owner,results,job,saved);
-    savedGuide('Done. Your full edited video is saved on this device. Open My Creations → Video edits to watch or download it.','edits');
+    savedGuide('Full video saved on this device.','edits');
    }catch(e){if(!await live())return;savedGuide(e.message+' Your AI-edited section is saved in My Creations → Videos. Retry the full video for free on this device.','videos',true);const b=el('button','Retry full video for free','btn gold');b.type='button';b.onclick=()=>buildFull(job);results.append(b);}
    finally{processing=null;busy=false;controls();}
   }
@@ -144,7 +145,7 @@ window.neneOpenAiVideoEdit=async(options={})=>{
    if(generation?.status==='succeeded'){
     Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});void refreshEditBalance();
     if(job.sourceId){const b=el('button','Build full edited video · free','btn gold');b.type='button';b.onclick=()=>buildFull(job);results.replaceChildren(b);say('AI section ready. Replacing just that part in the full film…','editing');if(!busy)void buildFull(job);return;}
-    savedGuide('Done. Your edited video is saved in My Creations → Videos. Open it to watch or download.','videos');return;
+    savedGuide('Saved in My Creations.','videos');return;
    }
    if(['failed','cancelled','canceled'].includes(generation?.status)){say('The edit failed. Check your wallet for restored credits.');Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});void refreshEditBalance();return;}
    say(generation?.status==='submission_unknown'?'The edit is being verified. Do not submit again.':'Creating your edited section… follow the progress in My Creations.','editing');
