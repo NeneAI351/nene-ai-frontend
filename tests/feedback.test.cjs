@@ -69,3 +69,32 @@ test('newly verified authenticator does not expose admin records before out-of-b
   assert.equal(t.state.adminRequests,0);
  }finally{t.close()}
 });
+test('header assistant opens only two private feedback choices, no network calls until a report is submitted',async()=>{
+ const t=setup();try{
+  const header=t.d.createElement('button');header.id='neneAssistantHeader';t.d.body.prepend(header);
+  t.w.eval(fs.readFileSync(__dirname+'/../creation-assistant.js','utf8'));
+  assert.match(header.querySelector('source').getAttribute('srcset'),/nene-guide-wink/);
+  header.click();await settle();
+  assert.match(t.d.querySelector('#neneFeedbackBody').textContent,/How can I help/);
+  assert.deepEqual([...t.d.querySelectorAll('.nene-assistant-choices button')].map(b=>b.textContent),['Make a complaint','Leave a review']);
+  assert.equal(t.calls.length,0);
+  await t.click('Make a complaint');assert.equal(t.d.querySelector('form select').value,'problem');
+  t.d.querySelector('textarea').value='A test complaint';await t.submit();
+  const complaint=JSON.parse(t.calls.at(-1).options.body);assert.equal(complaint.category,'problem');assert.equal(complaint.rating,null);
+  assert.equal(t.state.adminRequests,0);
+  header.click();await settle();await t.click('Leave a review');
+  assert.equal(t.d.querySelector('form select').value,'rating');t.d.querySelector('textarea').value='A test review';
+  t.d.querySelector('[aria-label="5 out of 5 stars"]').click();await t.submit();
+  const review=JSON.parse(t.calls.at(-1).options.body);assert.equal(review.category,'rating');assert.equal(review.rating,5);assert.equal(t.state.adminRequests,0);
+ }finally{t.close();}
+});
+test('assistant back closes form to menu, unauthenticated choice requires sign-in before private feedback',async()=>{
+ const t=setup();try{
+  let requires=0;t.w.neneRequireAccount=async()=>{requires++;return true};
+  t.w.neneFeedback.openAssistant();await t.click('Make a complaint');
+  assert.equal(requires,1);assert.equal(t.d.querySelector('form select').value,'problem');
+  t.d.querySelector('[aria-label="Back to NENE AI Assistant"]').click();await settle();assert.ok(t.d.querySelector('.nene-assistant-choices'));
+  t.w.neneRequireAccount=async()=>{requires++;return false};t.state.user=null;
+  await t.click('Leave a review');assert.equal(requires,2);assert.equal(t.d.querySelector('#neneFeedbackBody form'),null);assert.equal(t.calls.length,0);
+ }finally{t.close();}
+});

@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v159';
-const SHELL_MARKER = 'sw.js?v=89';
+const CACHE = 'nene-ai-shell-v160';
+const SHELL_MARKER = 'sw.js?v=90';
 
 const SHELL = [
   './',
@@ -19,13 +19,13 @@ const SHELL = [
   './creation-help.html',
   './privacy-actions.js?v=51',
   './privacy-pages.css?v=50',
-  './creation-assistant.css?v=1', './creation-assistant.js?v=2', './nene-still.webp', './nene-wink.webp',
+  './creation-assistant.css?v=2', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp', './nene-guide-wink.webp?v=1',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=65', './feedback.js?v=2', './feedback.css?v=1',
+  './auth.js?v=66', './feedback.js?v=3', './feedback.css?v=2',
   './characters.js?v=53',
   './script-writer.js?v=52',
-  './video-editor.js?v=62',
-  './lip-sync.js?v=3',
+  './video-editor.js?v=63',
+  './lip-sync.js?v=4',
   './translate-subtitles.js?v=4',
   './editor-model.js?v=50',
   './editor-store.js?v=50',
@@ -37,11 +37,11 @@ const SHELL = [
   './ad-studio.js?v=62',
   './social-content.js?v=60',
   './prompt-assist.js?v=50',
-  './normal-download.js?v=1', './video-studio.js?v=82',
+  './normal-download.js?v=1', './video-studio.js?v=83',
   './output-report.js?v=50',
   './story-studio.js?v=77',
   './video-studio.css?v=50',
-  './photo-design.js?v=19', './ai-video-section.js?v=2', './ai-video-edit.js?v=5', './ai-video-edit.css?v=2',
+  './photo-design.js?v=19', './ai-video-section.js?v=2', './ai-video-edit.js?v=6', './ai-video-edit.css?v=3',
   './layout.js?v=68',
   './layout.css?v=56',
   './creative.css?v=3',
