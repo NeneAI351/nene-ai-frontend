@@ -38,6 +38,18 @@ final class StartupShell {
 
     boolean ready() { return paths.containsKey("/"); }
 
+    // Only the public, signed-in-package home snapshot. Never a remote,
+    // user-generated, or callback document.
+    String bundledHomeHtml() throws IOException {
+        try (BufferedReader reader=new BufferedReader(new InputStreamReader(
+                context.getAssets().open(PREFIX+"index.html"),StandardCharsets.UTF_8))) {
+            StringBuilder html=new StringBuilder();
+            char[] buf=new char[8192];
+            for(int n;(n=reader.read(buf))!=-1;) html.append(buf,0,n);
+            return html.toString();
+        }
+    }
+
     static boolean plainHome(Uri uri) {
         return MainActivity.internal(uri) && ("/".equals(uri.getEncodedPath()) ||
                 "/index.html".equals(uri.getEncodedPath())) && uri.getEncodedQuery()==null &&

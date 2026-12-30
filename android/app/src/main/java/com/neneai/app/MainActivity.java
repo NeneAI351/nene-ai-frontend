@@ -29,6 +29,10 @@ public final class MainActivity extends ComponentActivity {
     private boolean clearAfterLoad;
     private StartupShell startupShell;
     private volatile boolean useBundledShell;
+    private boolean initialScreenChecked;
+    private boolean initialScreenRefreshed;
+    private final java.util.concurrent.atomic.AtomicBoolean refreshingPublicShell =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
     private boolean fallbackAttempted, fallbackPending, ordinaryLaunch;
     private int startupProbe;
     private static final String STARTUP_PREFS = "nene_startup";
@@ -99,10 +103,13 @@ public final class MainActivity extends ComponentActivity {
         // Keep the exact pinned local editor wrapper and worker available
         // to both page-controlled and service-worker-controlled requests.
         final StartupShell editAssets = startupShell;
+        final java.util.concurrent.atomic.AtomicBoolean refreshShell = refreshingPublicShell;
         try {
             ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
                 @Override public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
-                    return editAssets.respondEditTool(request);
+                    WebResourceResponse editor=editAssets.respondEditTool(request);
+                    if(editor!=null) return editor;
+                    return refreshShell.get() ? editAssets.respond(request) : null;
                 }
             });
         } catch (RuntimeException ignored) { /* WebView network fallback still works. */ }
@@ -140,14 +147,28 @@ public final class MainActivity extends ComponentActivity {
                 if (req.isForMainFrame()) failed(req.getUrl());
             }
             @Override public void onPageFinished(WebView view,String url) {
+                if (refreshingPublicShell.get() && internal(Uri.parse(url))) {
+                    refreshingPublicShell.set(false);
+                    view.setVisibility(View.VISIBLE);
+                }
                 if (clearAfterLoad && internal(Uri.parse(url))) {
                     view.clearHistory();
                     clearAfterLoad=false;
                 }
                 if (ordinaryLaunch && StartupShell.plainHome(Uri.parse(url))) {
                     retry.setVisibility(View.GONE);
-                    view.setVisibility(View.VISIBLE);
-                    probeCachedShell(++startupProbe, 0);
+                    // A normal app startup may still be controlled by a very old
+                    // service worker even after Google installs a new package.
+                    // Inspect only public entry versions, before any user interaction.
+                    final int revision=++startupProbe;
+                    if (!initialScreenChecked) {
+                        initialScreenChecked=true;
+                        verifyStartupScreen(revision);
+                    } else {
+                        refreshingPublicShell.set(false);
+                        view.setVisibility(View.VISIBLE);
+                        probeCachedShell(revision, 0);
+                    }
                 }
             }
         });
@@ -194,6 +215,50 @@ public final class MainActivity extends ComponentActivity {
         bars().show(WindowInsetsCompat.Type.systemBars());
         exitMovie.onCustomViewHidden();
     }
+    /** Only for the initial ordinary launch; do not touch authentication
+     * callbacks, later navigation, editor drafts, or already-current screens. */
+    private void verifyStartupScreen(int revision) {
+        if (web==null || !ordinaryLaunch || revision!=startupProbe) return;
+        // Keep the old screen from receiving taps while the short public check runs.
+        web.setVisibility(View.INVISIBLE);
+        final java.util.concurrent.atomic.AtomicBoolean resolved = new java.util.concurrent.atomic.AtomicBoolean(false);
+        web.evaluateJavascript(StartupScreen.PUBLIC_VERSION_CHECK, value -> {
+            if(!resolved.compareAndSet(false,true)) return;
+            if (web==null || revision!=startupProbe || !ordinaryLaunch ||
+                    !StartupShell.plainHome(Uri.parse(String.valueOf(web.getUrl())))) return;
+            if ("\"outdated\"".equals(value) && !initialScreenRefreshed &&
+                    startupShell!=null && startupShell.ready()) {
+                try {
+                    String publicHtml=startupShell.bundledHomeHtml();
+                    initialScreenRefreshed=true;
+                    useBundledShell=true;
+                    fallbackAttempted=true;
+                    refreshingPublicShell.set(true);
+                    clearAfterLoad=true;
+                    // Valid HTTPS base preserves the existing origin/storage;
+                    // only the trusted packaged HTML replaces the stale document.
+                    // No localStorage, IndexedDB, cookies, cache or user media cleared.
+                    web.loadDataWithBaseURL(HOME,publicHtml,"text/html","UTF-8",HOME);
+                    web.postDelayed(()->{
+                        if(web!=null && revision==startupProbe && initialScreenRefreshed) {
+                            web.setVisibility(View.VISIBLE);
+                        }
+                    },1500);
+                    return;
+                } catch (java.io.IOException ignored) { /* Keep currently visible content. */ }
+            }
+            web.setVisibility(View.VISIBLE);
+            probeCachedShell(revision,0);
+        });
+        // Never strand the user behind a hidden WebView if JS callback is slow.
+        web.postDelayed(()->{
+            if(web!=null && revision==startupProbe && resolved.compareAndSet(false,true)) {
+                web.setVisibility(View.VISIBLE);
+                probeCachedShell(revision,0);
+            }
+        },750);
+    }
+
     /** Observe only the public worker-controller boolean, never tokens or account data. */
     private void probeCachedShell(int revision,int attempt) {
         if (web==null||revision!=startupProbe||attempt>20||
@@ -241,6 +306,9 @@ public final class MainActivity extends ComponentActivity {
         clearAfterLoad=true;
         startupProbe++;
         ordinaryLaunch=!valid;
+        initialScreenChecked=false;
+        initialScreenRefreshed=false;
+        refreshingPublicShell.set(false);
         boolean cached=getSharedPreferences(STARTUP_PREFS,MODE_PRIVATE).getBoolean(CACHED_SHELL,false);
         useBundledShell=ordinaryLaunch&&!cached&&startupShell!=null&&startupShell.ready();
         fallbackAttempted=useBundledShell;

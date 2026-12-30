@@ -73,3 +73,31 @@ test('pinned editor wrapper and worker are available from Android, even with the
  assert.match(activity,/startupShell.respondEditTool\(request\)/);
  assert.match(fs.readFileSync(path.join(root,'ai-video-section.js'),'utf8'),/loadWrapper\('vendor\/ffmpeg\/ffmpeg.js\?v=0.12.15'\)/);
 });
+
+test('outdated screen recovery is only one bounded normal-launch refresh and preserves user storage',()=>{
+ const freshness=fs.readFileSync(path.join(source,'java/com/neneai/app/StartupScreen.java'),'utf8');
+ const vm=require('node:vm');
+ const script=freshness.split('PUBLIC_VERSION_CHECK =')[1].split(';\n}')[0].match(/"(?:[^"\\]|\\.)*"/g).map(x=>JSON.parse(x)).join('');
+ function run(url,versions,functions=true){
+  const location=new URL(url);const window=functions?{neneOpenAiVideoEdit(){},neneOpenMediaEditing(){}}:{};
+  const document={scripts:Object.entries(versions).map(([name,v])=>({src:location.origin+'/'+name+'?v='+v}))};
+  return vm.runInNewContext(script,{window,document,location,URL});
+ }
+ const old={'photo-design.js':18},current={'photo-design.js':19,'ai-video-edit.js':5,'ai-video-section.js':2},newer={'photo-design.js':20,'ai-video-edit.js':6,'ai-video-section.js':3};
+ assert.equal(run('https://neneai.app/',old),'outdated');
+ assert.equal(run('https://neneai.app/',current),'current');
+ assert.equal(run('https://neneai.app/',newer),'current');
+ assert.equal(run('https://neneai.app/',current,false),'outdated');
+ assert.equal(run('https://neneai.app/?code=auth',old),'skip');
+ assert.equal(run('https://neneai.app/#access_token=test',old),'skip');
+ assert.equal(run('https://neneai.app/privacy.html',old),'skip');
+ assert.equal(run('https://example.test/',old),'skip');
+ const refresh=activity.slice(activity.indexOf('private void verifyStartupScreen('),activity.indexOf('private void probeCachedShell('));
+ assert.match(refresh,/!ordinaryLaunch/);
+ assert.match(refresh,/!initialScreenRefreshed/);
+ assert.match(refresh,/loadDataWithBaseURL\(HOME,publicHtml,"text\/html","UTF-8",HOME\)/);
+ assert.match(refresh,/resolved.compareAndSet\(false,true\)/);
+ assert.match(refresh,/clearAfterLoad=true/);
+ assert.doesNotMatch(refresh,/clearCache\(|deleteAllData\(|removeAllCookies\(|localStorage\.clear\(|indexedDB\.deleteDatabase\(|caches\.delete\(/);
+ assert.match(helper,/context.getAssets\(\).open\(PREFIX\+"index.html"\)/);
+});
