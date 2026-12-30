@@ -14,7 +14,7 @@ async function ui(opts={}){
  w.neneCreationReady=(box,text,category,owner)=>{ready={text,category,owner};box.textContent=text;};
  w.fetch=async(url,o)=>{let path=new URL(url).pathname;calls.push({path,method:o.method||'GET',body:o.body,key:o.headers?.['Idempotency-Key']});
   if(path.endsWith('/options'))return response({available:opts.available!==false,durations:[6,8,10],max_bytes:32000000,prices:{6:100,8:140,10:170}});
-  if(path==='/api/wallet/paid')return response({paid_available_credits:String(paid),free_generation:false});
+  if(path==='/api/wallet/paid')return response({paid_available_credits:String(paid),...(opts.edit!==undefined?{ai_video_edit_available_credits:String(opts.edit)}:{}),free_generation:false});
   if(path.endsWith('/source'))return response({source_video_id:ASSET,private:true,duration:6});
   if(path==='/api/ai-video-edit/generations'){if(failSubmit){failSubmit=false;throw Error('connection interrupted');}return response({generation_id:JOB});}
   if(path==='/api/generations/'+JOB)return response({generation:{status}});
@@ -28,7 +28,7 @@ async function ui(opts={}){
  return {w,calls,choose,button,ready:()=>ready,local,sectionCalls,deny:()=>confirmation=false,change:()=>user='44444444-4444-4444-8444-444444444444'};
 }
 test('upload & prompt screen reviews price first; confirm uploads exact video, submits once and directs to My Creations',async()=>{const t=await ui();await t.choose();assert.equal(t.calls.length,1);await t.button('Review edit price').onclick();assert.equal(t.calls.filter(x=>x.method==='POST').length,0);assert.match(t.button('Confirm 100').textContent,/100 credits/);await t.button('Confirm 100').onclick();await tick();assert.equal(t.calls.filter(x=>x.method==='POST').length,2);const job=t.calls.find(x=>x.path.endsWith('/generations')&&x.method==='POST');assert.equal(JSON.parse(job.body).prompt,'Change red to blue');assert.ok(job.key);assert.equal(t.ready().category,'videos');assert.equal(t.ready().owner,OWNER);assert.ok(t.w.localStorage.getItem('nene_video_edit_jobs_v1:'+OWNER).includes(JOB));t.w.close();});
-test('insufficient credits blocks file upload and generation',async()=>{const t=await ui({paid:20});await t.choose();await t.button('Review edit price').onclick();assert.equal(t.calls.filter(x=>x.method==='POST').length,0);assert.match(t.w.document.body.textContent,/requires 100 paid credits/);t.w.close();});
+test('insufficient credits blocks file upload and generation',async()=>{const t=await ui({paid:20});await t.choose();await t.button('Review edit price').onclick();assert.equal(t.calls.filter(x=>x.method==='POST').length,0);assert.match(t.w.document.body.textContent,/requires 100 eligible credits/);t.w.close();});
 test('declining confirmation sends no upload or generation',async()=>{const t=await ui();await t.choose();await t.button('Review edit price').onclick();t.deny();await t.button('Confirm 100').onclick();assert.equal(t.calls.filter(x=>x.method==='POST').length,0);t.w.close();});
 test('ambiguous submission can resume using the exact same key and same uploaded asset',async()=>{const t=await ui({failSubmit:true});await t.choose();await t.button('Review edit price').onclick();await t.button('Confirm 100').onclick();assert.ok(t.w.localStorage.getItem('nene_ai_video_edit_pending:'+OWNER));await t.button('Resume the same edit').onclick();await tick();let posts=t.calls.filter(x=>x.method==='POST');assert.equal(posts.filter(x=>x.path.endsWith('/source')).length,1);let jobs=posts.filter(x=>x.path.endsWith('/generations'));assert.equal(jobs.length,2);assert.equal(jobs[0].key,jobs[1].key);assert.equal(jobs[0].body,jobs[1].body);assert.equal(t.w.localStorage.getItem('nene_ai_video_edit_pending:'+OWNER),null);t.w.close();});
 test('feature disabled does not expose a creation form',async()=>{const t=await ui({available:false});assert.equal(t.w.document.querySelector('textarea'),null);assert.match(t.w.document.body.textContent,/currently unavailable/);t.w.close();});
@@ -51,3 +51,6 @@ test('invalid selection rejects price review before uploading or spending',async
  start.value='02:15';end.value='02:45';start.onchange();end.onchange();
  await t.button('Review edit price').onclick();assert.equal(t.calls.length,1);assert.match(t.w.document.body.textContent,/Select an edit from 1 to 10 seconds/);t.w.close();
 });
+
+test('dedicated edit credits allow price review when general paid balance is zero',async()=>{const t=await ui({paid:0,edit:100});await t.choose();await t.button('Review edit price').onclick();assert.ok(t.button('Confirm 100'));assert.equal(t.calls.filter(x=>x.method==='POST').length,0);t.w.close();});
+test('explicit zero edit allowance never falls back to paid display',async()=>{const t=await ui({paid:500,edit:0});await t.choose();await t.button('Review edit price').onclick();assert.match(t.w.document.body.textContent,/requires 100 eligible credits/);assert.equal(t.calls.filter(x=>x.method==='POST').length,0);t.w.close();});
