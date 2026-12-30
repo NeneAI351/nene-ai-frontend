@@ -36,7 +36,7 @@ function setup(options={}) {
  const set=(id,value)=>{d.getElementById(id).value=value};
  const submit=async()=>{d.getElementById('neneAuthForm').dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));await tick();await tick()};
  const message=()=>d.getElementById('neneAuthMessage').textContent;
- return {w,d,state,calls,synced,set,submit,message,homeCount:()=>homeCount,emit:(event,sess)=>{state.session=sess;authEvent(event,sess)},close:()=>dom.window.close()};
+ return {w,d,state,calls,synced,set,submit,message,homeCount:()=>homeCount,emit:(event,sess)=>{state.session=sess;authEvent(event,sess)},notify:(event,sess)=>authEvent(event,sess),close:()=>dom.window.close()};
 }
 test('signup preserves password and terms, opens code form without resending, verified session syncs agreement', async()=>{
  const t=setup();try{
@@ -242,4 +242,35 @@ test('a password sign-in saves the session on this app and restores it on reopen
   assert.equal(reopened.d.querySelector('#neneAuthHeaderButton').textContent,'Account');
   assert.equal(reopened.calls.filter(x=>x[0]==='signin').length,0);
  }finally{reopened.close()}
+});
+
+
+test('a failed startup session check retries in place once connectivity returns',async()=>{
+ const t=setup({installed:true,sessionError:Error('temporary offline')});try{
+  await tick();await tick();assert.equal(t.d.documentElement.dataset.neneAuthGate,'retry');
+  t.state.sessionError=null;t.state.session=session;
+  t.w.dispatchEvent(new t.w.Event('online'));await tick();await tick();
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,undefined);
+  assert.equal(t.d.getElementById('neneAuthHeaderButton').textContent,'Account');
+  assert.equal(t.calls.filter(c=>c[0]==='signin').length,0);
+ }finally{t.close()}
+});
+
+test('a late empty initial-session notification cannot undo successful restoration',async()=>{
+ const t=setup({installed:true,initialSession:session});try{
+  await tick();await tick();assert.equal(t.d.documentElement.dataset.neneAuthGate,undefined);
+  t.notify('INITIAL_SESSION',null);await tick();
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,undefined);
+  assert.equal(t.d.getElementById('neneAuthHeaderButton').textContent,'Account');
+  t.emit('SIGNED_OUT',null);await tick();assert.equal(t.d.documentElement.dataset.neneAuthGate,'welcome');
+ }finally{t.close()}
+});
+
+test('recovering from a temporary failure does not unlock a missing or revoked session',async()=>{
+ const t=setup({installed:true,sessionError:Error('temporary offline')});try{
+  await tick();await tick();t.state.sessionError=null;t.state.session=null;
+  t.w.dispatchEvent(new t.w.Event('online'));await tick();await tick();
+  assert.equal(t.d.documentElement.dataset.neneAuthGate,'welcome');
+  assert.equal(await t.w.neneAuthGetAccessToken(),null);
+ }finally{t.close()}
 });
