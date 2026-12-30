@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v154';
-const SHELL_MARKER = 'sw.js?v=84';
+const CACHE = 'nene-ai-shell-v156';
+const SHELL_MARKER = 'sw.js?v=86';
 
 const SHELL = [
   './',
@@ -36,11 +36,11 @@ const SHELL = [
   './ad-studio.js?v=62',
   './social-content.js?v=60',
   './prompt-assist.js?v=50',
-  './normal-download.js?v=1', './video-studio.js?v=81',
+  './normal-download.js?v=1', './video-studio.js?v=82',
   './output-report.js?v=50',
   './story-studio.js?v=77',
   './video-studio.css?v=50',
-  './photo-design.js?v=18',
+  './photo-design.js?v=19', './ai-video-section.js?v=1', './ai-video-edit.js?v=2', './ai-video-edit.css?v=2',
   './layout.js?v=68',
   './layout.css?v=56',
   './creative.css?v=3',
