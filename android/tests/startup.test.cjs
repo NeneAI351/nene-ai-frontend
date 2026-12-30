@@ -8,7 +8,7 @@ const helper=fs.readFileSync(path.join(source,'java/com/neneai/app/StartupShell.
 test('offline startup contains the coherent, versioned public home and its full entry scripts',()=>{
  assert.equal(manifest.get('/'),'index.html');assert.equal(manifest.get('/index.html'),'index.html');
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/sw\.js\?v=89/);
+ assert.match(html,/sw\.js\?v=90/);
  for(const m of html.matchAll(/<script\b[^>]*\bsrc="\.\/([^"]+)"/gi)){
    assert.ok(manifest.has('/'+m[1]),'missing script '+m[1]);
  }
@@ -45,16 +45,19 @@ test('mainframe errors retry bundled home once and network update is not pinned 
 
 test('AI Video Edit is present in the bundled startup and uses the exact eligible wallet field',()=>{
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
- assert.match(html,/ai-video-edit\.js\?v=5/);
- assert.equal(manifest.get('/ai-video-edit.js?v=5'),'ai-video-edit.js');
+ assert.match(html,/ai-video-edit\.js\?v=6/);
+ assert.equal(manifest.get('/ai-video-edit.js?v=6'),'ai-video-edit.js');
  assert.equal(manifest.get('/photo-design.js?v=19'),'photo-design.js');
  assert.equal(manifest.get('/ai-video-section.js?v=2'),'ai-video-section.js');
- assert.equal(manifest.get('/ai-video-edit.css?v=2'),'ai-video-edit.css');
+ assert.equal(manifest.get('/ai-video-edit.css?v=3'),'ai-video-edit.css');
  const menu=fs.readFileSync(path.join(root,'photo-design.js'),'utf8');
  const edit=fs.readFileSync(path.join(root,'ai-video-edit.js'),'utf8');
  assert.match(menu,/Edit video with AI/);
  assert.match(edit,/AI Video Edit credits:/);
  assert.match(edit,/ai_video_edit_available_credits/);
+ assert.match(edit,/savedGuide/);
+ assert.equal(manifest.get('/creation-assistant.js?v=3'),'creation-assistant.js');
+ assert.match(fs.readFileSync(path.join(root,'creation-assistant.js'),'utf8'),/neneCreationRecovery/);
 });
 
 test('pinned editor wrapper and worker are available from Android, even with the online or older cached shell',()=>{
@@ -79,11 +82,13 @@ test('outdated screen recovery is only one bounded normal-launch refresh and pre
  const vm=require('node:vm');
  const script=freshness.split('PUBLIC_VERSION_CHECK =')[1].split(';\n}')[0].match(/"(?:[^"\\]|\\.)*"/g).map(x=>JSON.parse(x)).join('');
  function run(url,versions,functions=true){
-  const location=new URL(url);const window=functions?{neneOpenAiVideoEdit(){},neneOpenMediaEditing(){}}:{};
+  const location=new URL(url);const window=functions?{neneCreationRecovery(){},neneOpenAiVideoEdit(){},neneOpenMediaEditing(){}}:{};
   const document={scripts:Object.entries(versions).map(([name,v])=>({src:location.origin+'/'+name+'?v='+v}))};
   return vm.runInNewContext(script,{window,document,location,URL});
  }
- const old={'photo-design.js':18},current={'photo-design.js':19,'ai-video-edit.js':5,'ai-video-section.js':2},newer={'photo-design.js':20,'ai-video-edit.js':6,'ai-video-section.js':3};
+ const old={'photo-design.js':18},previous={'photo-design.js':19,'ai-video-edit.js':5,'ai-video-section.js':2,'creation-assistant.js':2,'video-editor.js':62,'video-studio.js':82,'lip-sync.js':3},current={'photo-design.js':19,'ai-video-edit.js':6,'ai-video-section.js':2,'creation-assistant.js':3,'video-editor.js':63,'video-studio.js':83,'lip-sync.js':4},newer=Object.fromEntries(Object.entries(current).map(([k,v])=>[k,v+1]));
+ assert.equal(run('https://neneai.app/',previous),'outdated');
+ assert.equal(run('https://neneai.app/',{...current,'creation-assistant.js':2}),'outdated');
  assert.equal(run('https://neneai.app/',old),'outdated');
  assert.equal(run('https://neneai.app/',current),'current');
  assert.equal(run('https://neneai.app/',newer),'current');

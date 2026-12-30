@@ -10,7 +10,8 @@ final class StartupScreen {
         "const scripts=Array.from(document.scripts);"+
         "function version(name){for(const s of scripts){if(!s.src)continue;const u=new URL(s.src,location.href);"+
         "if(u.origin===location.origin&&u.pathname==='/'+name){const n=Number(u.searchParams.get('v'));if(Number.isFinite(n))return n;}}return 0;}"+
-        "return version('photo-design.js')>=19&&version('ai-video-edit.js')>=5&&version('ai-video-section.js')>=2"+
-        "&&typeof window.neneOpenAiVideoEdit==='function'&&typeof window.neneOpenMediaEditing==='function'?'current':'outdated';"+
+        "return version('photo-design.js')>=19&&version('ai-video-edit.js')>=6&&version('ai-video-section.js')>=2&&version('creation-assistant.js')>=3"+
+        "&&version('video-editor.js')>=63&&version('video-studio.js')>=83&&version('lip-sync.js')>=4"+
+        "&&typeof window.neneCreationRecovery==='function'&&typeof window.neneOpenAiVideoEdit==='function'&&typeof window.neneOpenMediaEditing==='function'?'current':'outdated';"+
         "}catch(_){return 'skip';}})()";
 }

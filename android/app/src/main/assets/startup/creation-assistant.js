@@ -1,6 +1,8 @@
 /* A presentation-only enhancement. The studio owns the job and its status text. */
 (()=>{
   const captions={
+    help:'Your NENE AI assistant',
+    recovery:'Your saved result is safe',
     queued:'In the queue',
     video:'Bringing your idea to life…',
     photo:'Working on your picture…',
@@ -17,7 +19,7 @@
   window.neneCreationStatus=(box,text,phase)=>{
     if(!captions[phase]||!box.isConnected){box.textContent=text;return;}
     const previous=box.firstElementChild;
-    if(previous?.classList.contains('creation-guide')&&previous.dataset.phase===phase){
+    if(previous?.classList.contains('creation-guide')&&previous.dataset.phase===phase&&previous.nextElementSibling){
       const detail=previous.nextElementSibling;
       if(detail.textContent!==text)detail.textContent=text;
       return;
@@ -55,15 +57,15 @@
     videos:'Videos', photos:'Photos', plans:'AI Director plans', stories:'Story films',
     ads:'Advertisements', social:'Social videos', voice:'AI Voice', edits:'Video edits', characters:'Characters'
   });
-  window.neneCreationReady=(box,text,category,owner)=>{
+  const withDestination=(box,text,phase,category,owner)=>{
     if(!box?.isConnected||!owner||!Object.hasOwn(destinations,category))return;
-    window.neneCreationStatus(box,text,'done');
+    window.neneCreationStatus(box,text,phase);
     let open=box.querySelector('[data-creation-destination]');
     if(!open){
       open=document.createElement('button');open.type='button';open.className='btn gold';
-      open.dataset.creationDestination=category;
       box.append(open);
     }
+    open.dataset.creationDestination=category;
     open.textContent='Open '+destinations[category]+' in My Creations';
     open.onclick=async()=>{
       if(open.disabled||!box.isConnected)return;
@@ -76,5 +78,9 @@
       finally{open.disabled=false;}
     };
   };
+  window.neneCreationReady=(box,text,category,owner)=>withDestination(box,text,'done',category,owner);
+  // A confirmed saved result may be opened even if local preview or assembly fails.
+  // Do not describe an unfinished full film as ready.
+  window.neneCreationRecovery=(box,text,category,owner)=>withDestination(box,text,'recovery',category,owner);
 })();
 
