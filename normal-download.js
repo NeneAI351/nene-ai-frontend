@@ -52,7 +52,7 @@
    const data=await window.NENEStorageApi.request(owner,'/api/storage/device-only',{method:'POST',body:{kind,creation_id:id,size:receipt.size,sha256:receipt.sha256,consent:true,policy_version:policy,download_receipt_id:receipt.id,save_method:receipt.save_method}});
    if(!await same(owner)||!status.isConnected)return true;
    if(data.delete_after && ['scheduled','blocked'].includes(data.state)){
-    status.textContent='Saved to your device. Online recovery until '+new Date(data.delete_after).toLocaleString()+'.';
+    status.textContent+=' Online recovery until '+new Date(data.delete_after).toLocaleString()+'.';
     intentsCache.delete(owner);drawRecovery({owner,id,kind,status,record:data});
    }
    return true;
@@ -67,7 +67,10 @@
    status.textContent=result.status==='cancelled'?'Download cancelled. Your online copy remains.':'Download could not be confirmed. Try again. Your online copy remains.';
    return true;
   }
-  status.textContent='Download complete. Find your file in Files → '+(result.location==='Downloads'?'Downloads.':'the folder you selected.');
+  const location=result.location==='gallery-pictures'?'Gallery → NENE AI (or Files → Pictures → NENE AI)':
+   result.location==='gallery-videos'?'Gallery → NENE AI (or Files → Movies → NENE AI)':
+   result.location==='Downloads'?'Files → Downloads':'the folder you selected';
+  status.textContent='Download complete. Find your '+label(kind)+' in '+location+'.';
   await schedule(owner,id,{...result,save_method:'android_verified_download'},status,kind);
   return true;
  }
