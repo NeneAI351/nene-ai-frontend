@@ -85,11 +85,14 @@ window.neneOpenAiVideoEdit=async(options={})=>{
   const start=field('Start time','00:00'),end=field('End time','00:06'),details=el('div',undefined,'ai-edit-options');details.append(start.wrap,end.wrap);
   const setStart=el('button','Use current time','ai-edit-set-time'),setEnd=el('button','Use current time','ai-edit-set-time');setStart.type=setEnd.type='button';setStart.hidden=setEnd.hidden=true;start.wrap.append(setStart);end.wrap.append(setEnd);
   const editInfo=el('small','Select 1–10 seconds to edit · 480p AI output','ai-edit-hint');
+  const editBalance=el('p','Checking AI Video Edit credits…','ai-edit-price');editBalance.setAttribute('aria-live','polite');
   const priceText=el('p','', 'ai-edit-price'),review=el('button','Review edit price','btn gold'),submit=el('button','Confirm & edit video','btn gold');review.type=submit.type='button';submit.hidden=!pending;
   const library=el('button','My Creations → Video edits','ai-edit-library');library.type='button';library.onclick=async()=>{if(await live()){clean();window.renderCreations('edits');}};
   const results=el('div',undefined,'ai-edit-results'),cancel=el('button','Stop local processing','btn');cancel.type='button';cancel.hidden=true;cancel.onclick=()=>processing?.abort();
-  form.append(el('p','Upload a video, select the section and describe your changes.','subtitle'),fileLabel,preview,details,editInfo,promptLabel,el('small','AI edits can vary. Preview the result before downloading.','ai-edit-hint'),priceText,review,submit,cancel,library,results);root.insertBefore(form,status);
-  let reviewedRange=null;
+  form.append(el('p','Upload a video, select the section and describe your changes.','subtitle'),editBalance,fileLabel,preview,details,editInfo,promptLabel,el('small','AI edits can vary. Preview the result before downloading.','ai-edit-hint'),priceText,review,submit,cancel,library,results);root.insertBefore(form,status);
+  let reviewedRange=null,balanceVersion=0;
+  async function readEditBalance(){const version=++balanceVersion;try{const wallet=await api(owner,'/api/wallet/paid');if(!await live())throw Error('The account changed. Open AI Video Edit again.');const available=Number(wallet.ai_video_edit_available_credits??wallet.paid_available_credits);if(wallet.free_generation!==false||!Number.isFinite(available)||available<0)throw Error('Could not confirm your credits.');if(version===balanceVersion)editBalance.textContent='AI Video Edit credits: '+available.toLocaleString();return available;}catch(e){if(version===balanceVersion&&await live())editBalance.textContent='Editing credits unavailable. Review edit price to retry.';throw e;}}
+  const refreshEditBalance=()=>readEditBalance().catch(()=>{});
   const controls=()=>{for(const x of [file,start.input,end.input,prompt,review,setStart,setEnd])x.disabled=busy||!!pending||!settings.available;submit.disabled=busy;review.hidden=!!pending||!!price;submit.hidden=!pending&&!price;submit.textContent=pending?'Resume the same edit':'Confirm '+price+' credits & edit video';cancel.hidden=!processing;};
   const reset=()=>{if(pending)return;price=null;reviewedRange=null;priceText.textContent='';controls();};
   function valid(){if(!file.files?.[0])throw Error('Choose a video first.');if(!prompt.value.trim())throw Error('Describe what you want to change.');if(!section)throw Error('Local video tools are unavailable. Refresh NENE AI.');return section.validateRange(start.input.value,end.input.value,preview.duration);}
@@ -101,7 +104,7 @@ window.neneOpenAiVideoEdit=async(options={})=>{
   setStart.onclick=()=>{if(!Number.isFinite(preview.duration))return;const position=Math.min(Math.max(0,Math.floor(preview.currentTime)),Math.floor(preview.duration)-1);start.input.value=section.formatTime(position);end.input.value=section.formatTime(Math.min(Math.floor(preview.duration),position+6));rangeChanged();};
   setEnd.onclick=()=>{if(!Number.isFinite(preview.duration))return;end.input.value=section.formatTime(Math.floor(preview.currentTime));rangeChanged();};
   review.onclick=async()=>{try{const range=valid(),amount=Number(settings.prices?.[range.duration]);if(!Number.isInteger(amount)||amount<=0)throw Error('The current price is unavailable.');
-   busy=true;controls();const wallet=await api(owner,'/api/wallet/paid');if(!await live())return;const available=Number(wallet.ai_video_edit_available_credits??wallet.paid_available_credits);if(wallet.free_generation!==false||!Number.isFinite(available))throw Error('Could not confirm your credits.');
+   busy=true;controls();const available=await readEditBalance();if(!await live())return;
    if(available<amount)throw Error('This edit requires '+amount+' eligible credits; you have '+available+'.');price=amount;reviewedRange=range;priceText.textContent=amount+' credits for '+range.duration+' selected seconds. No extra charge to rebuild the full video.';say('Price checked. Review and confirm when ready.');
   }catch(e){price=null;reviewedRange=null;say(e.message);}finally{busy=false;controls();}};
   const remember=(id,sourceId,range)=>{const job={id,title:'AI video edit',...(sourceId?{sourceId,range}:{})};localStorage.setItem(keyFor(owner),JSON.stringify([job,...readJobs(owner).filter(x=>x.id!==id)].slice(0,20)));return job;};
@@ -128,11 +131,11 @@ window.neneOpenAiVideoEdit=async(options={})=>{
   async function check(job,attempt=0){if(!await live()||job.id!==selected)return;try{
    const {generation}=await api(owner,'/api/generations/'+job.id);if(!await live()||job.id!==selected)return;
    if(generation?.status==='succeeded'){
-    Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});
+    Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});void refreshEditBalance();
     if(job.sourceId){const b=el('button','Build full edited video · free','btn gold');b.type='button';b.onclick=()=>buildFull(job);results.replaceChildren(b);say('AI section ready. Replacing just that part in the full film…','editing');if(!busy)void buildFull(job);return;}
     if(window.neneCreationReady)window.neneCreationReady(status,'Done. Your edited video is saved in My Creations → Videos.','videos',owner);else say('Done. Your edited video is in My Creations → Videos.');return;
    }
-   if(['failed','cancelled','canceled'].includes(generation?.status)){say('The edit failed. Check your wallet for restored credits.');Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});return;}
+   if(['failed','cancelled','canceled'].includes(generation?.status)){say('The edit failed. Check your wallet for restored credits.');Promise.resolve(window.neneRefreshPaidWallet?.()).catch(()=>{});void refreshEditBalance();return;}
    say(generation?.status==='submission_unknown'?'The edit is being verified. Do not submit again.':'Creating your edited section… follow the progress in My Creations.','editing');
    if(attempt<120)timer=setTimeout(()=>check(job,attempt+1),10000);
   }catch(e){say('Status could not be checked. Open My Creations to check your edit.');}}
@@ -160,12 +163,12 @@ window.neneOpenAiVideoEdit=async(options={})=>{
    say('Submitting your selected section…','queued');const result=await api(owner,'/api/ai-video-edit/generations',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pending.key},body:JSON.stringify(pending.body)});
    if(!await live())return;if(!UUID.test(result.generation_id))throw Error('Submission unconfirmed. Resume the same edit.');
    const job=remember(result.generation_id,pending.sourceId,pending.range);localStorage.removeItem(pendingFor(owner));pending=null;newSource=null;price=null;reviewedRange=null;selected=result.generation_id;
-   priceText.textContent='Review the price before starting another edit.';busy=false;processing=null;controls();void check(job);
+   priceText.textContent='Review the price before starting another edit.';busy=false;processing=null;controls();void refreshEditBalance();void check(job);
   }catch(e){if(pending&&[400,402,403,404,422].includes(e.status)){localStorage.removeItem(pendingFor(owner));newSource=pending.sourceId;pending=null;price=null;}say(e.message+(pending?' Resume the same edit instead of making a new one.':''));}
   finally{if(newSource&&!pending)try{await window.NENEEditorStore?.remove(owner,sourceKey(newSource));}catch(_){};processing=null;busy=false;controls();}};
   if(pending){prompt.value=pending.body.prompt;start.input.value=section.formatTime(pending.range?.start||0);end.input.value=section.formatTime(pending.range?.end||pending.body.duration);say('A submission was interrupted. Resume the same request; it cannot charge twice.');}
   else{reset();say('');if(options.resume){const job=readJobs(owner).find(x=>x.id===options.resume);if(job){selected=job.id;void check(job);}}}
-  controls();
+  controls();void refreshEditBalance();
  }catch(e){say(e.message);}
 };
 })();
