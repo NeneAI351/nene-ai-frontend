@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v158';
-const SHELL_MARKER = 'sw.js?v=88';
+const CACHE = 'nene-ai-shell-v159';
+const SHELL_MARKER = 'sw.js?v=89';
 
 const SHELL = [
   './',
@@ -8,6 +8,7 @@ const SHELL = [
   './premiere.js?v=2',
   './lagos.webp', './amber.webp', './day.webp', './neon.webp', './cub.webp', './smile.webp',
   './vendor/supabase-js-2.117.3.js?v=1',
+  './vendor/ffmpeg/ffmpeg.js?v=0.12.15', './vendor/ffmpeg/814.ffmpeg.js',
   './auth-config.js?v=53', './app-api-route.js?v=1',
   './account-setup.js?v=51',
   './terms.html',
@@ -40,7 +41,7 @@ const SHELL = [
   './output-report.js?v=50',
   './story-studio.js?v=77',
   './video-studio.css?v=50',
-  './photo-design.js?v=19', './ai-video-section.js?v=1', './ai-video-edit.js?v=4', './ai-video-edit.css?v=2',
+  './photo-design.js?v=19', './ai-video-section.js?v=2', './ai-video-edit.js?v=5', './ai-video-edit.css?v=2',
   './layout.js?v=68',
   './layout.css?v=56',
   './creative.css?v=3',

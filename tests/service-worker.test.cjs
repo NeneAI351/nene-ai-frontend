@@ -29,12 +29,12 @@ test('a slow shell returns the complete cached app within the short deadline wit
  });
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate'});
  assert.match(await response.text(),/installed/);
- finished(new Response('<html>sw.js?v=88 updated</html>'));
+ finished(new Response('<html>sw.js?v=89 updated</html>'));
  await new Promise(r=>setTimeout(r,10));
  assert.ok(call.written.some(w=>w.body.includes('updated')));
 });
 test('explicit refresh discovers newer online HTML without mixing incomplete versions',async()=>{
- const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=89 newer</html>'));
+ const call=worker({'./index.html':new Response('<html>old</html>')},async()=>new Response('<html>sw.js?v=90 newer</html>'));
  const response=await call({method:'GET',url:'https://app.test/',mode:'navigate',cache:'reload'});
  assert.match(await response.text(),/newer/);assert.equal(call.written.length,0);
 });
@@ -45,7 +45,7 @@ test('cached launch returns immediately even when network never responds, and ke
  const start=Date.now(),res=await call({method:'GET',url:'https://app.test/',mode:'navigate',cache:'default'});
  assert.equal(await res.text(),'<html>installed</html>');
  assert.ok(Date.now()-start<500,'warm launch should not wait for HTTP');
- release(new Response('<html>sw.js?v=89 future</html>'));await new Promise(r=>setTimeout(r,15));assert.equal(call.written.length,0);
+ release(new Response('<html>sw.js?v=90 future</html>'));await new Promise(r=>setTimeout(r,15));assert.equal(call.written.length,0);
 });
 test('manual refresh falls back to saved shell by a subsecond deadline',async()=>{
  let release,requested;
@@ -53,18 +53,25 @@ test('manual refresh falls back to saved shell by a subsecond deadline',async()=
  setTimeout:(fn,ms)=>{if(ms===650){requested=ms;return setTimeout(fn,0);}return setTimeout(fn,ms);},clearTimeout});
  const res=await call({method:'GET',url:'https://app.test/',mode:'navigate',cache:'reload'});
  assert.equal(requested,650);assert.match(await res.text(),/installed/);
- release(new Response('<html>sw.js?v=88 refreshed</html>'));await new Promise(r=>setTimeout(r,15));
+ release(new Response('<html>sw.js?v=89 refreshed</html>'));await new Promise(r=>setTimeout(r,15));
 });
 
 test('recovery or callback query keeps navigation on the network-first path',async()=>{
- const call=worker({'./index.html':new Response('<html>installed</html>')},async()=>new Response('<html>sw.js?v=89 recovery</html>'));
+ const call=worker({'./index.html':new Response('<html>installed</html>')},async()=>new Response('<html>sw.js?v=90 recovery</html>'));
  const res=await call({method:'GET',url:'https://app.test/index.html?code=test-only',mode:'navigate',cache:'default'});
  assert.match(await res.text(),/recovery/);assert.equal(call.written.length,0);
 });
 
 test('explicit recovery index requests current online auth shell before cached shell',async()=>{
- const call=worker({'./index.html':new Response('<html>old cached app</html>')},async()=>new Response('<html>sw.js?v=88 current reset UI</html>'));
+ const call=worker({'./index.html':new Response('<html>old cached app</html>')},async()=>new Response('<html>sw.js?v=89 current reset UI</html>'));
  const res=await call({method:'GET',url:'https://app.test/index.html',mode:'navigate',cache:'default'});
  assert.match(await res.text(),/current reset UI/);
 });
 
+
+test('preinstalled AI editor wrapper and worker keep loading without an extra network request',async()=>{
+ const urls=['https://app.test/vendor/ffmpeg/ffmpeg.js?v=0.12.15','https://app.test/vendor/ffmpeg/814.ffmpeg.js'];
+ let networkCalls=0;const call=worker(Object.fromEntries(urls.map(u=>[u,new Response('cached '+u)])),async()=>{networkCalls++;throw Error('network');});
+ for(const url of urls)assert.equal(await (await call({method:'GET',url,mode:'cors'})).text(),'cached '+url);
+ assert.equal(networkCalls,0);
+});
