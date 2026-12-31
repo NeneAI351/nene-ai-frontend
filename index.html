@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-oPcxrsNNrpK8FzvCMS6xRTmPLrfOHQpt1ChQ1N1Q4V0=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-3QTokZNvRWp82BZ+wyL/CEayeG7whSxXqmWuqhNY2Mg='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-oPcxrsNNrpK8FzvCMS6xRTmPLrfOHQpt1ChQ1N1Q4V0=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-0bzYzgxVvknRWtHnjOn8ota7I0a0n4Tez+LlgwyYnfs='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
 
 <script>
 window.NENE_PHOTO_DESIGN_PREVIEW = true;
@@ -1308,7 +1308,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('DOMContentLoaded', () => {
-    navigator.serviceWorker.register('./sw.js?v=90', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=91', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1336,14 +1336,15 @@ if ('serviceWorker' in navigator) {
 <script src="./social-content.js?v=60"></script>
 <script src="./prompt-assist.js?v=50"></script>
 <script src="./output-report.js?v=50"></script>
-<script src="./normal-download.js?v=1"></script>
-<script src="./video-studio.js?v=83"></script>
-<script src="./story-studio.js?v=77"></script>
+<script src="./storage-api.js?v=1"></script>
+<script src="./normal-download.js?v=2"></script>
+<script src="./video-studio.js?v=84"></script>
+<script src="./story-studio.js?v=78"></script>
 <script src="./privacy-actions.js?v=51"></script>
 
 <script src="./ai-video-section.js?v=2"></script>
-<script src="./ai-video-edit.js?v=6"></script>
-<script src="./photo-design.js?v=19"></script>
+<script src="./ai-video-edit.js?v=7"></script>
+<script src="./photo-design.js?v=20"></script>
 <script src="./lip-sync.js?v=4"></script>
 <script src="./translate-subtitles.js?v=4"></script>
 <script src="./premiere.js?v=2"></script>

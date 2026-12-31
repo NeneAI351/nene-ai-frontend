@@ -118,7 +118,7 @@
     }
     if (!offset) container.textContent = 'Loading your photos…';
     try {
-      const data = await request(owner, offset ? 'edits?offset=' + offset : 'edits');
+      const data = await request(owner, 'edits?include_expired=true&offset=' + offset);
       if (!container.isConnected || await window.neneAuthGetUserId?.() !== owner) return;
       const edits = Array.isArray(data.edits) ? data.edits : [];
       for (const edit of edits) pendingPhotos(owner, edit.id, false);
@@ -137,6 +137,7 @@
       }
       if (!offset) container.append(node('h2', 'Edited photos'));
       for (const edit of edits) {
+        if(edit.cloud_expired===true){container.append(node('p','Online recovery ended. Find your downloaded photo in Gallery.','subtitle'));continue;}
         const url = new URL(edit.image_url);
         if (url.protocol !== 'https:') continue;
         const preview = node('button', '', 'btn');
@@ -204,6 +205,7 @@
           viewer.onclose = () => { viewer.remove(); preview.focus(); };
           container.append(viewer);
           viewer.showModal();
+          void window.NENENormalDownload?.restoreStatus({owner,id:edit.id,kind:'photo',status:message});
         };
         const remove = node('button', 'Delete photo', 'btn');
         remove.type = 'button';

@@ -33,7 +33,7 @@ async function downloadFull(owner,id,blob,status){
  const url=URL.createObjectURL(blob),filename='NENE-AI-full-edit-'+id+'.mp4';
  try{
   if(window.NENENormalDownload?.verifiedAndroid&&typeof window.neneSaveVerified==='function'){
-   if(await window.NENENormalDownload.verifiedAndroid({owner,id,blob,url,filename,status,kind:'video'}))return;
+   if(await window.NENENormalDownload.verifiedAndroid({owner,id,blob,url,filename,status,kind:'video',retention:false}))return;
   }
   if(typeof window.neneSave==='function'){if(!window.neneSave(url,filename))throw Error('Finish the other download and retry.');status.textContent='Choose where to save the full video.';return;}
   const link=el('a');link.href=url;link.download=filename;status.after(link);link.click();link.remove();status.textContent='Download started. Check your device downloads.';
