@@ -32,3 +32,45 @@ test('generation uses the reviewed prompt once and requires review after control
 test('empty input and HTML-like ideas are handled safely',()=>{
  const s=setup();s.w.enhanceNenePrompt();assert.equal(s.w.document.getElementById('nenePromptSuggestion'),null);assert.match(s.notice,/Describe your idea/);s.field.value='<img src=x onerror=alert(1)> balloon';s.w.enhanceNenePrompt();assert.equal(s.w.document.querySelector('#modalbox img'),null);assert.match(s.w.document.getElementById('nenePromptSuggestion').value,/<img/);s.dom.window.close();
 });
+
+const choice=(s,id)=>s.w.document.querySelector('[data-nene-prompt-choice="'+id+'"]');
+const select=(s,id,value)=>{const e=choice(s,id);e.value=value;e.dispatchEvent(new s.w.Event('change',{bubbles:true}));};
+test('helper chooses supported native controls only on explicit apply; colour appears in preview and undo restores controls',()=>{
+ const s=setup(),style=s.w.document.getElementById('neneStyle');
+ const ratio=s.w.document.createElement('select');ratio.id='neneAspectRatio';ratio.innerHTML='<option>16:9</option><option>9:16</option>';s.w.document.getElementById('screen').append(ratio);
+ s.field.value='A sunset at the beach.';
+ s.w.enhanceNenePrompt();select(s,'neneStyle','Cinematic');select(s,'neneAspectRatio','9:16');select(s,'palette','Warm gold and amber');
+ const draft=s.w.document.getElementById('nenePromptSuggestion').value;assert.match(draft,/Colour palette: Warm gold and amber/);
+ assert.match(draft,/Visual style: Cinematic/);assert.equal(style.value,'3D');assert.equal(ratio.value,'16:9');assert.equal(s.field.value,'A sunset at the beach.');
+ s.button('Use this prompt').click();assert.equal(style.value,'Cinematic');assert.equal(ratio.value,'9:16');assert.equal(s.field.value,draft);assert.equal(s.requests,0);
+ s.w.document.getElementById('neneUndoPrompt').click();assert.equal(style.value,'3D');assert.equal(ratio.value,'16:9');assert.equal(s.field.value,'A sunset at the beach.');s.dom.window.close();
+});
+test('image-to-video protects source and does not allow unsupported crop or restyle preferences',()=>{
+ const s=setup();const ratio=s.w.document.createElement('select');ratio.id='neneAspectRatio';ratio.innerHTML='<option value="source">Match original image</option>';s.w.document.getElementById('screen').append(ratio);
+ s.field.value='Move the wind through the hair.';s.w.enhanceNenePrompt('image');
+ assert.equal(choice(s,'neneStyle'),null);assert.equal(choice(s,'neneLighting'),null);assert.equal(choice(s,'palette'),null);assert.equal(choice(s,'neneAspectRatio').disabled,true);
+ const draft=s.w.document.getElementById('nenePromptSuggestion').value;
+ assert.match(draft,/Preserve the supplied image/);assert.match(draft,/Camera: Static locked camera/);assert.doesNotMatch(draft,/Visual style:/);assert.equal(s.requests,0);s.dom.window.close();
+});
+test('cancelling after changing helper options does not mutate underlying form or prompt',()=>{
+ const s=setup();s.field.value='Flying paper kite';s.w.enhanceNenePrompt();select(s,'neneStyle','Cinematic');s.button('Keep original').click();
+ assert.equal(s.w.document.getElementById('neneStyle').value,'3D');assert.equal(s.field.value,'Flying paper kite');assert.equal(s.requests,0);s.dom.window.close();
+});
+test('owner switch and disabled field block stale helper apply',()=>{
+ const s=setup();s.field.value='A bird';s.w.enhanceNenePrompt();const apply=s.button('Use this prompt');s.w.dispatchEvent(new s.w.Event('nene-auth-changed'));s.field.value='New owner idea';apply.click();assert.equal(s.field.value,'New owner idea');
+ s.field.disabled=true;s.w.enhanceNenePrompt();assert.equal(s.w.document.getElementById('nenePromptSuggestion'),null);assert.equal(s.requests,0);s.dom.window.close();
+});
+test('story uses optional visual direction and actual native story format; mounting never duplicates',()=>{
+ const s=setup();const ratio=s.w.document.createElement('select');ratio.id='storyFormat';ratio.innerHTML='<option>16:9</option><option>9:16</option>';s.w.document.getElementById('screen').append(ratio);
+ s.field.value='A young inventor discovers a lost city';const ctx={kind:'story',ratioId:'storyFormat',maxLength:6000};
+ s.w.NENEPromptAssist.mount(s.field,ctx);s.w.NENEPromptAssist.mount(s.field,ctx);
+ assert.equal(s.w.document.querySelectorAll('.nene-prompt-launch').length,1);
+ s.button('✦ Nene Prompt Helper').click();assert.equal(choice(s,'storyFormat').options.length,2);select(s,'storyFormat','9:16');select(s,'style','Animated');
+ s.button('Use this prompt').click();assert.match(s.field.value,/build tension/);assert.match(s.field.value,/Visual style: Animated/);assert.equal(ratio.value,'9:16');assert.equal(s.requests,0);s.dom.window.close();
+});
+test('picture/video edit helper omits camera and ratio settings, enforces the actual field length',()=>{
+ const s=setup();s.field.value='Change the flower to a rose';s.field.maxLength=2000;s.w.NENEPromptAssist.open(s.field,{kind:'edit'});
+ assert.equal(choice(s,'camera'),null);assert.equal(choice(s,'storyFormat'),null);
+ const editor=s.w.document.getElementById('nenePromptSuggestion');assert.match(editor.value,/Apply only the requested changes/);assert.equal(editor.maxLength,2000);
+ editor.value='a'.repeat(2001);s.button('Use this prompt').click();assert.equal(s.field.value,'Change the flower to a rose');assert.match(s.w.document.querySelector('[role=status]').textContent,/2,000/);s.dom.window.close();
+});

@@ -1,0 +1,25 @@
+/* Only the prompt preview and helper launch controls; no other studio styling. */
+.nene-prompt-helper{display:grid;gap:13px;color:var(--cream,#fff8e8)}
+.nene-prompt-head{display:flex;align-items:center;gap:12px;padding:0 0 5px}
+.nene-prompt-avatar{display:block;flex:0 0 60px;width:60px;height:60px;border:1px solid #765924;border-radius:17px;overflow:hidden;background:#16130d}
+.nene-prompt-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.nene-prompt-head h2{margin:3px 0 0;font-size:24px;font-family:Georgia,serif;color:var(--gold2,#ffe7a1)}
+.nene-prompt-head .eyebrow{font-size:10px}
+.nene-prompt-helper p,.nene-prompt-helper .label{margin:0}
+.nene-prompt-helper .subtitle{line-height:1.45;font-size:13px}
+.nene-prompt-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nene-prompt-option{display:grid;gap:5px;min-width:0}
+.nene-prompt-option select{width:100%;padding:10px 8px;font-size:12px;min-width:0}
+.nene-prompt-option select:disabled{opacity:.65}
+.nene-prompt-helper details{font-size:12px;color:var(--gold2,#ffe7a1);padding:9px 0;border-bottom:1px solid var(--line,#3b2d13)}
+.nene-prompt-helper details p{margin-top:7px;color:var(--muted,#aaa49a)}
+.nene-prompt-helper textarea{min-height:170px;font-size:13px;line-height:1.5;resize:vertical}
+.nene-prompt-count{text-align:right;color:var(--muted,#aaa49a);font-size:11px;margin-top:-7px}
+.nene-prompt-status:empty{display:none}
+.nene-prompt-status,.nene-prompt-note{font-size:12px;line-height:1.4;color:var(--muted,#aaa49a)}
+.nene-prompt-status{color:var(--gold2,#ffe7a1)}
+.nene-prompt-rebuild{border:0;background:none;color:var(--gold2,#ffe7a1);text-decoration:underline;padding:0;text-align:left;width:max-content;font-size:12px}
+.nene-prompt-launch,.nene-prompt-undo{margin-top:8px}
+.nene-prompt-helper .row{gap:8px}
+.nene-prompt-helper .row button{min-height:46px;font-size:13px}
+@media(max-width:350px){.nene-prompt-options{grid-template-columns:1fr}.nene-prompt-helper .row{flex-direction:column}}

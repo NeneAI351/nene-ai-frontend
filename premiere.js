@@ -67,20 +67,99 @@
     field.dispatchEvent(new Event('input',{bubbles:true}));
    }
   };
-  for(const index of [1,2,3,0]){
-   const [key,label]=samples[index],btn=document.createElement('button');
-   btn.innerHTML='<img alt="" src="./'+key+'.webp"><span aria-hidden="true"></span>'+label;
-   btn.hidden=index===0;
-   btn.onclick=()=>{
-    playing=true;select(index);
-    hero.scrollIntoView({block:'center'});
-    toggle.focus({preventScroll:true});
-   };
+  const cardMeta={
+   smile:{type:'Live action',detail:'Social style',duration:1.9},
+   amber:{type:'Product ad',detail:'Image concept'},
+   cub:{type:'Animation',detail:'3D animation',duration:1.6},
+   lagos:{type:'Cinematic film',detail:'Image concept'}
+  };
+  const uploads=[
+   ['08','Spotlight moment','Stage performance',6.59],
+   ['06','A kind moment','Cinematic live action',6.62],
+   ['04','Animal adventure','Animated story',21.4],
+   ['01','Little emotions','Character moment',6.59],
+   ['02','Road scene','Cinematic live action',6.59],
+   ['03','City character','3D animation',6.59],
+   ['05','Tense conversation','Character dialogue',6.62],
+   ['07','Night street','Cinematic scene',8],
+   ['09','Living room scene','Character dialogue',6.59],
+   ['10','Quiet moment','Emotional close-up',6.59]
+  ];
+  let uploadPreview=null;
+  function closeUploadedPreview(restoreFocus=true){
+   if(!uploadPreview)return;
+   const p=uploadPreview;uploadPreview=null;
+   document.removeEventListener('visibilitychange',p.onVisibility);
+   p.video.pause();p.video.removeAttribute('src');p.video.load();
+   try{if(p.dialog.open&&typeof p.dialog.close==='function')p.dialog.close();}catch(_){}
+   p.dialog.remove();
+   if(restoreFocus&&p.button.isConnected)p.button.focus({preventScroll:true});
+  }
+  function openUploadedPreview([key,title,detail,duration],button){
+   closeUploadedPreview(false);
+   playing=false;sync();
+   const dialog=document.createElement('dialog');dialog.className='showcase-dialog';
+   dialog.setAttribute('aria-labelledby','showcase-preview-title');
+   const heading=document.createElement('div');heading.className='showcase-dialog-header';
+   const caption=document.createElement('div');
+   const h=document.createElement('h2');h.id='showcase-preview-title';h.textContent=title;
+   const sub=document.createElement('small');sub.textContent=`${detail} • ${duration}s`;
+   caption.append(h,sub);
+   const close=document.createElement('button');close.type='button';close.className='showcase-dialog-close';close.textContent='✕';close.setAttribute('aria-label','Close video preview');
+   heading.append(caption,close);
+   const clip=document.createElement('video');clip.controls=true;clip.playsInline=true;clip.preload='none';clip.poster=`./showcase-media/creation-${key}.webp`;clip.setAttribute('aria-label',title+' preview');
+   const status=document.createElement('p');status.className='showcase-dialog-status';status.setAttribute('role','status');status.textContent='';status.hidden=true;
+   dialog.append(heading,clip,status);home.append(dialog);
+   const onVisibility=()=>{if(document.hidden)clip.pause();};
+   uploadPreview={dialog,video:clip,button,onVisibility};
+   close.onclick=()=>closeUploadedPreview();
+   dialog.addEventListener('close',()=>{if(uploadPreview?.dialog===dialog)closeUploadedPreview();});
+   dialog.addEventListener('cancel',e=>{e.preventDefault();closeUploadedPreview();});
+   dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeUploadedPreview();}});
+   clip.addEventListener('error',()=>{if(uploadPreview?.dialog===dialog){status.hidden=false;status.textContent='Preview unavailable. Reconnect and try again.';}});
+   clip.addEventListener('play',()=>{status.hidden=true;});
+   document.addEventListener('visibilitychange',onVisibility);
+   if(typeof dialog.showModal==='function')dialog.showModal();else{dialog.setAttribute('open','');dialog.setAttribute('aria-modal','true');}
+   close.focus({preventScroll:true});
+   clip.src=`./showcase-media/creation-${key}.mp4`;
+   Promise.resolve(clip.play()).catch(()=>{if(uploadPreview?.dialog===dialog){status.hidden=false;status.textContent='Tap Play to watch this video.';}});
+  }
+  grid.classList.add('showcase-cards');
+  function loadPoster(btn){const img=btn.querySelector('img');if(img&&!img.hasAttribute('src'))img.src=img.dataset.showcasePoster;}
+  function addCard({title,detail,duration,poster,visible,action}){
+   const btn=document.createElement('button'),isVideo=typeof duration==='number';
+   btn.type='button';btn.className='showcase-card';
+   btn.setAttribute('aria-label',`${isVideo?'Play':'View'} ${title}, ${isVideo?`${duration} second clip`:'image concept'}`);
+   const visual=document.createElement('div');visual.className='showcase-visual';
+   const img=document.createElement('img');img.dataset.showcasePoster=poster;img.alt='';img.loading='lazy';img.decoding='async';
+   const icon=document.createElement('span');icon.className=isVideo?'showcase-play':'showcase-view';icon.setAttribute('aria-hidden','true');if(!isVideo)icon.textContent='View';
+   const badge=document.createElement('small');badge.className='showcase-duration';badge.textContent=isVideo?`${duration}s`:'Image';
+   visual.append(img,icon,badge);
+   const copy=document.createElement('div');copy.className='showcase-copy';
+   const name=document.createElement('b');name.textContent=title;
+   const meta=document.createElement('small');meta.textContent=detail;
+   copy.append(name,meta);btn.append(visual,copy);
+   btn.hidden=!visible;if(visible)loadPoster(btn);
+   btn.onclick=()=>action(btn);
    grid.append(btn);
   }
+  for(const [position,entry] of uploads.entries()){
+   const [key,title,detail,duration]=entry;
+   addCard({title,detail,duration,poster:`./showcase-media/creation-${key}.webp`,visible:position<3,action:btn=>openUploadedPreview(entry,btn)});
+  }
+  for(const index of [1,2,3,0]){
+   const [key]=samples[index],meta=cardMeta[key];
+   addCard({title:meta.type,detail:meta.detail,duration:meta.duration,poster:'./'+key+'.webp',visible:false,action:()=>{
+    playing=true;select(index);hero.scrollIntoView({block:'center'});toggle.focus({preventScroll:true});
+   }});
+  }
   more.onclick=()=>{
-   const expand=grid.lastChild.hidden;
-   grid.lastChild.hidden=!expand;grid.classList.toggle('expanded',expand);
+   const expand=more.getAttribute('aria-expanded')!=='true';
+   for(const [position,btn] of [...grid.children].entries()){
+    btn.hidden=!expand&&position>=3;
+    if(!btn.hidden)loadPoster(btn);
+   }
+   grid.classList.toggle('expanded',expand);
    more.setAttribute('aria-expanded',String(expand));more.textContent=expand?'Show less':'See all ›';
   };
   select(0);
@@ -89,6 +168,7 @@
   document.addEventListener('visibilitychange',sync);
   const cleanup=new MutationObserver(()=>{
    if(hero.isConnected)return;
+   closeUploadedPreview(false);
    cleanup.disconnect();viewport.disconnect();document.removeEventListener('visibilitychange',sync);
    visible=false;sync();
   });

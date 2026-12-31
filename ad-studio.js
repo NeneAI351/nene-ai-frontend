@@ -231,6 +231,7 @@
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id='ad-'+name;caption.htmlFor=select.id;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}block.append(caption,select);v.form.append(block);
     }
+    window.NENEPromptAssist?.mount(v.form.elements.benefit,{kind:'ad',styleId:'ad-style',ratioId:'ad-ratio'});
     v.syncDuration=()=>{
       const duration=v.form.elements.duration,previous=duration.value;
       const lengths=(v.videoDurations?.[v.form.elements.resolution.value==='480p'?'magic-hour':'ltx']||[6,8,10]).filter(n=>[6,8,10,20,30].includes(n));

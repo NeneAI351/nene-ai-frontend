@@ -1,11 +1,11 @@
-const CACHE = 'nene-ai-shell-v162';
-const SHELL_MARKER = 'sw.js?v=92';
+const CACHE = 'nene-ai-shell-v163';
+const SHELL_MARKER = 'sw.js?v=93';
 
 const SHELL = [
   './',
   './index.html',
   './workspace.css?v=1', './workspace.js?v=1',
-  './premiere.js?v=2',
+  './premiere.js?v=3', './premium-nav.css?v=1', './creative-showcase.css?v=1',
   './lagos.webp', './amber.webp', './day.webp', './neon.webp', './cub.webp', './smile.webp',
   './vendor/supabase-js-2.117.3.js?v=1',
   './vendor/ffmpeg/ffmpeg.js?v=0.12.15', './vendor/ffmpeg/814.ffmpeg.js',
@@ -21,7 +21,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=2', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp', './nene-guide-wink.webp?v=1',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=67', './feedback.js?v=3', './feedback.css?v=2',
+  './auth.js?v=67', './feedback.js?v=4', './feedback.css?v=3',
   './characters.js?v=53',
   './script-writer.js?v=52',
   './video-editor.js?v=63',
@@ -34,21 +34,21 @@ const SHELL = [
   './editor-billing.js?v=51',
   './video-editor.css?v=50',
   './payment-surface.js?v=1', './paid-access.js?v=59',
-  './ad-studio.js?v=62',
-  './social-content.js?v=60',
-  './prompt-assist.js?v=50',
-  './storage-api.js?v=1', './normal-download.js?v=2', './video-studio.js?v=84',
+  './ad-studio.js?v=63',
+  './social-content.js?v=61',
+  './prompt-assist.js?v=51', './prompt-helper.css?v=1',
+  './storage-api.js?v=1', './normal-download.js?v=2', './video-studio.js?v=85',
   './output-report.js?v=50',
   './story-studio.js?v=78',
   './video-studio.css?v=50',
-  './photo-design.js?v=20', './ai-video-section.js?v=2', './ai-video-edit.js?v=7', './ai-video-edit.css?v=3',
+  './photo-design.js?v=21', './ai-video-section.js?v=2', './ai-video-edit.js?v=8', './ai-video-edit.css?v=3',
   './layout.js?v=68',
   './layout.css?v=56',
   './creative.css?v=3',
   './studio-gold.webp',
   './studio-camera.webp',
   './studio-sunset.webp',
-  './director.js?v=62',
+  './director.js?v=63',
   './studio-ui.js?v=53',
   './studio-ui.css?v=50',
   './manifest.webmanifest',
@@ -88,6 +88,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || /\/(cub|smile)\.webm$/.test(request.url)) return;
 
   const url = new URL(request.url);
+  if (/\/showcase-media\/[^/]+\.mp4$/i.test(url.pathname)) return;
 
   // Never cache NENE AI backend/API traffic.
   if (url.origin !== self.location.origin) return;

@@ -138,7 +138,8 @@
  function arm(view,seconds){
   window.clearTimeout(expiry);
   if(!valid(view))return;
-  expiry=window.setTimeout(()=>{if(valid(view)){close();window.toast?.("Admin access expired. Verify again to reopen.")}},Math.max(0,Math.min(600,Number(seconds)||0))*1000);
+  const duration=Math.max(0,Math.min(600,Number(seconds)||0))*1000;view.expiresAt=Date.now()+duration;
+  expiry=window.setTimeout(()=>{if(valid(view)){close();window.toast?.("Admin access expired. Verify again to reopen.")}},duration);
  }
  async function adminOpen(){
   const owner=await currentOwner();if(!owner)return;
@@ -196,9 +197,113 @@
   };
   view.root.append(form,button("Close",close));
  }
+ function whole(v){return Number.isSafeInteger(v)&&v>=0?v:0}
+ function count(v){return whole(v).toLocaleString("en-NG")}
+ function decimal(v){
+  const m=String(v).match(/^(\d+)(?:\.(\d{1,2}))?$/);if(!m)return "—";
+  return BigInt(m[1]).toLocaleString("en-NG")+(m[2]&&Number(m[2])?"."+m[2].replace(/0$/,""):"");
+ }
+ function money(v){
+  if(!/^\d+$/.test(String(v)))return "—";
+  const k=BigInt(v);return "₦"+(k/100n).toLocaleString("en-NG")+"."+String(k%100n).padStart(2,"0");
+ }
+ function analyticsCard(title,value,detail){
+  const card=el("article",undefined,"nene-analytics-card");
+  card.append(el("small",title),el("strong",value),el("p",detail));return card;
+ }
+ function renderAnalytics(target,a){
+  if(!a||!Array.isArray(a.daily)||a.daily.length<7||a.daily.length>30)throw Error("Analytics snapshot is unavailable.");
+  const cards=el("div",undefined,"nene-analytics-grid");
+  cards.append(
+   analyticsCard("Creation-active accounts",count(a.creation_active_accounts),"Unique accounts with recorded creation activity"),
+   analyticsCard("Current app accounts",count(a.current_app_accounts),"Current active app account records; not daily logins"),
+   analyticsCard("Generation jobs",count(a.generation_jobs),"Jobs started within the selected days"),
+   analyticsCard("Successful jobs",count(a.succeeded_jobs),"Recorded successful generation jobs"),
+   analyticsCard("Failed jobs",count(a.failed_jobs),"Recorded failed generation jobs"),
+   analyticsCard("Other job states",count(a.other_jobs),"Queued, processing or unresolved jobs"),
+   analyticsCard("Credits consumed",decimal(a.credits_consumed),"Captured generation, planning, editing and translation charges"),
+   analyticsCard("Confirmed Paystack gross",money(a.paystack_gross_kobo),count(a.paystack_receipts)+" verified live payment receipts")
+  );
+  const chart=el("section",undefined,"nene-analytics-chart");
+  const chartMetric=select({jobs:"Generation activity",active:"Creation-active accounts",credits:"Credits consumed",revenue_kobo:"Confirmed Paystack gross"},"jobs");
+  chartMetric.setAttribute("aria-label","Analytics chart");
+  chart.append(el("h3","Daily activity"),chartMetric,el("p","Lagos time · each row is one calendar day","subtitle"));
+  const legend=el("div",undefined,"nene-analytics-legend"),days=el("div",undefined,"nene-analytics-days");
+  function plot(){
+   const metric=chartMetric.value;
+   const jobs=metric==="jobs";
+   legend.replaceChildren();
+   for(const [label,cls] of (jobs?[["Successful","success"],["Failed","failed"],["Other","other"]]:[[chartMetric.selectedOptions[0]?.textContent||"Recorded activity","success"]])){
+    const item=el("span",label);item.prepend(el("i",undefined,"nene-analytics-"+cls));legend.append(item);
+   }
+   const scalar=d=>{const n=Number(d[metric]);return Number.isFinite(n)&&n>=0?n:0};
+   const max=Math.max(1,...a.daily.map(scalar)),fragment=document.createDocumentFragment();
+   for(const d of a.daily){
+    if(typeof d.day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d.day))continue;
+    const row=el("div",undefined,"nene-analytics-day");
+    row.append(el("small",d.day.slice(5).replace("-","/")));
+    const track=el("div",undefined,"nene-analytics-track");
+    track.setAttribute("role","img");
+    const value=metric==="credits"?decimal(d.credits):metric==="revenue_kobo"?money(d.revenue_kobo):count(d[metric]);
+    if(jobs){
+     track.setAttribute("aria-label",d.day+": "+count(d.succeeded)+" successful, "+count(d.failed)+" failed, "+count(d.other)+" other jobs");
+     let available=100;for(const [key,cls] of [["succeeded","success"],["failed","failed"],["other","other"]]){
+      const segment=el("span",undefined,"nene-analytics-"+cls);const width=Math.max(0,Math.min(available,whole(d[key])/max*100));available-=width;
+      segment.style.width=width+"%";track.append(segment);
+     }
+    }else{
+     track.setAttribute("aria-label",d.day+": "+value);
+     const segment=el("span",undefined,"nene-analytics-success");segment.style.width=Math.min(100,scalar(d)/max*100)+"%";track.append(segment);
+    }
+    row.append(track,el("strong",value));fragment.append(row);
+   }
+   days.replaceChildren(fragment);
+  }
+  chartMetric.onchange=plot;chart.append(legend,days);plot();
+  const extra=el("section",undefined,"nene-analytics-chart");
+  extra.append(el("h3","Other recorded creation activity"),el("p","Separate from generation jobs","subtitle"));
+  const list=el("dl",undefined,"nene-analytics-breakdown");
+  for(const [label,key] of [["Successful AI Director plans","successful_director_plans"],["Charged picture edits","charged_photo_edits"],["Paid manual editor exports","paid_editor_exports"],["Charged translations","charged_translations"]])
+   {list.append(el("dt",label),el("dd",count(a[key])))}
+  extra.append(list);
+  const updated=new Date(a.as_of);
+  const stamp=Number.isNaN(updated.valueOf())?"":" · Updated "+new Intl.DateTimeFormat("en-NG",{timeZone:"Africa/Lagos",dateStyle:"medium",timeStyle:"short"}).format(updated);
+  const note=el("p","Based on retained NENE AI operational records, not Google Play analytics or all visitors. Generation jobs can include individual story scenes. Gross Paystack receipts exclude test, failed, abandoned, unmatched and archived/deleted orders; fees, refunds and Play revenue are not measured here. Editor payment does not necessarily mean a file was downloaded.","subtitle");
+  target.replaceChildren(el("p","Calendar days ("+String(a.start_day)+" to "+String(a.through_day)+")"+stamp,"subtitle"),cards,chart,extra,note);
+ }
+ async function adminAnalytics(view){
+  if(!valid(view)||!view.unlocked)return;
+  view.root.replaceChildren(el("h2","Owner analytics"),el("p","PRIVATE ADMIN · VERIFIED OWNER","nene-feedback-lock"));
+  const controls=el("div",undefined,"nene-analytics-controls");
+  const selector=select({"7d":"Last 7 days","30d":"Last 30 days"},"7d");
+  selector.setAttribute("aria-label","Analytics period");
+  const results=el("section",undefined,"nene-analytics-results");
+  results.setAttribute("aria-live","polite");
+  let revision=0;
+  const shown=()=>valid(view)&&results.isConnected;
+  async function load(){
+   const rev=++revision;if(!shown())return;
+   results.replaceChildren(el("p","Loading private analytics…","subtitle"));refresh.disabled=true;selector.disabled=true;
+   try{
+    const data=await request("support-admin/analytics?period="+encodeURIComponent(selector.value),{},view.owner);
+    if(!shown()||rev!==revision)return;
+    arm(view,data.remaining_seconds);renderAnalytics(results,data.analytics);
+   }catch(e){
+    if(shown()&&rev===revision){
+     if(e.status===403){close();window.toast?.("Admin verification expired. Open again.")}
+     else results.replaceChildren(el("p",errorText(e),"notice"),button("Retry",load));
+    }
+   }finally{if(shown()&&rev===revision){refresh.disabled=false;selector.disabled=false}}
+  }
+  const refresh=button("Refresh",load);selector.onchange=load;
+  controls.append(selector,refresh);
+  const back=button("Back to feedback dashboard",()=>{revision++;const remaining=Math.max(0,(view.expiresAt-Date.now())/1000);if(remaining>0)void adminList(view,remaining);else close()});
+  view.root.append(controls,results,back,button("Close",close));
+  await load();
+ }
  async function adminList(view,seconds){
   if(!valid(view))return;arm(view,seconds);view.unlocked=true;view.root.replaceChildren();
-  view.root.append(el("h2","Feedback Dashboard"),el("p","PRIVATE ADMIN · VERIFIED OWNER","nene-feedback-lock"));
+  view.root.append(el("h2","Feedback Dashboard"),el("p","PRIVATE ADMIN · VERIFIED OWNER","nene-feedback-lock"),button("View owner analytics",()=>adminAnalytics(view),"btn gold"));
   const stats=el("div",undefined,"nene-feedback-stats");const form=el("form",undefined,"nene-feedback-filters");
   const status=select(statusLabels,"","All statuses"),category=select(labels,"","All categories");
   const search=el("input");search.className="field";search.placeholder="Search feedback or reference";search.maxLength=100;
