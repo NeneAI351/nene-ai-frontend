@@ -75,12 +75,12 @@ test('auth still clears on actual account change and sign out; only known initia
  const snippet=auth.slice(auth.indexOf('  function updateAuthUi(user)'),auth.indexOf('    const button = document.getElementById("neneAuthHeaderButton")',auth.indexOf('  function updateAuthUi(user)')));
  const emitted=[];const window={neneWorkspaceOwnerMatches:o=>o==='same',dispatchEvent:e=>emitted.push(e.detail.owner)};
  class CustomEvent{constructor(name,options){this.detail=options.detail;}}
- const update=new Function('window','CustomEvent','let currentAuthUser=null;'+snippet+'\n}\nreturn updateAuthUi;')(window,CustomEvent);
+ const update=new Function('window','CustomEvent','let currentAuthUser=null,accountOwnerEpoch=0;'+snippet+'\n}\nreturn updateAuthUi;')(window,CustomEvent);
  update({id:'same'});assert.deepEqual(emitted,[]);
  update({id:'different'});update({id:'same'});update(null);assert.deepEqual(emitted,['different','same',null]);
 });
 test('new cached shell references identical versions for every changed asset',()=>{
- const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v160/);assert.match(html,/sw\.js\?v=90/);
+ const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v161/);assert.match(html,/sw\.js\?v=91/);
  for(const file of ['auth','creation-assistant','director','video-studio','story-studio','photo-design','ai-video-section','ai-video-edit','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
   const match=html.match(new RegExp(file+'\\.js\\?v=\\d+'));assert.ok(match,file);assert.ok(sw.includes(match[0]),file);
  }

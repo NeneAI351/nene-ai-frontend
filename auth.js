@@ -6,6 +6,8 @@
   let client = null;
   let authSubscription = null;
   let currentAuthUser = null;
+  let accountOwnerEpoch = 0;
+  const accountRefreshes = new Map();
   const verificationEmailCooldown = new Map();
   const installedEntry = window.NENE_INSTALLED_ENTRY === true;
   const recoveryKey = "nene_password_recovery_v1";
@@ -140,6 +142,7 @@
   function updateAuthUi(user) {
     const previousOwner=currentAuthUser?.id;
     const changed = previousOwner !== user?.id;
+    if (changed) accountOwnerEpoch++;
     currentAuthUser = user || null;
     // The restored workspace can already belong to this session before the SDK's first callback.
     if (changed && !(!previousOwner && user?.id && window.neneWorkspaceOwnerMatches?.(user.id))) window.dispatchEvent(new CustomEvent('nene-auth-changed', {detail:{owner:user?.id||null}}));
@@ -197,14 +200,56 @@
     return data.session?.user?.id || null;
   };
 
+  // Recover only a rejected account-setup read, using the SDK's existing
+  // refresh credential. Never switch accounts, bypass a revoked session,
+  // clear phone data or ask for another password.
+  window.neneAuthRefreshAccountSession = async function (expectedOwner, rejectedToken) {
+    const auth = initClient();
+    if (!auth || !expectedOwner || !rejectedToken || recoveryCallback || verifyingRecoveryCode || recoveryUser) return null;
+    const before = await auth.auth.getSession();
+    const existing = before?.data?.session;
+    if (before.error || existing?.user?.id !== expectedOwner || !existing.access_token) return null;
+    const epoch = accountOwnerEpoch;
+    const active = () => accountOwnerEpoch === epoch && !recoveryCallback && !verifyingRecoveryCode && !recoveryUser
+      && (!currentAuthUser || currentAuthUser.id === expectedOwner);
+    if (!active()) return null;
+    // Automatic refresh may already have completed while the request was in flight.
+    if (existing.access_token !== rejectedToken) return existing;
+    const inFlight = accountRefreshes.get(expectedOwner);
+    if (inFlight && inFlight.rejectedToken === rejectedToken) return inFlight.task;
+    if (inFlight || typeof auth.auth.refreshSession !== 'function') return null;
+    const task = (async () => {
+      try {
+        if (!active()) return null;
+        const refreshed = await auth.auth.refreshSession();
+        if (refreshed.error || !active() || refreshed.data?.session?.user?.id !== expectedOwner) return null;
+        const now = await auth.auth.getSession();
+        const session = now?.data?.session;
+        if (now.error || !active() || session?.user?.id !== expectedOwner || !session.access_token || session.access_token === rejectedToken) return null;
+        return session;
+      } catch (_) { return null; }
+    })();
+    const entry = {rejectedToken,task};
+    accountRefreshes.set(expectedOwner,entry);
+    try { return await task; }
+    finally { if (accountRefreshes.get(expectedOwner) === entry) accountRefreshes.delete(expectedOwner); }
+  };
+
   window.neneAuthGetAccessToken = async function () {
     const auth = initClient();
     if (!auth) return null;
     const { data, error } = await auth.auth.getSession();
     if (error) throw error;
-    if (recoveryCallback || verifyingRecoveryCode || (recoveryUser && data.session?.user?.id === recoveryUser)) return null;
-    if (data.session && window.neneAccountSetup) await window.neneAccountSetup.sync(data.session);
-    return data.session?.access_token || null;
+    const owner = data.session?.user?.id;
+    if (recoveryCallback || verifyingRecoveryCode || (recoveryUser && owner === recoveryUser)) return null;
+    if (!owner) return null;
+    if (window.neneAccountSetup) await window.neneAccountSetup.sync(data.session);
+    // Account setup may have made a bounded refresh. Return only the SDK's
+    // latest same-account session rather than the rejected token.
+    const latest = await auth.auth.getSession();
+    if (latest.error) throw latest.error;
+    if (recoveryCallback || verifyingRecoveryCode || recoveryUser || latest.data?.session?.user?.id !== owner) return null;
+    return latest.data.session.access_token || null;
   };
 
   // Narrow authenticator actions used only by the private feedback dashboard.
@@ -512,11 +557,13 @@
         if (!session?.user) throw new Error("No authenticated session was established.");
         updateAuthUi(session.user);
         if (!form.isConnected) return;
+        let setupRetry = false;
         if (session && window.neneAccountSetup) {
-          try { await window.neneAccountSetup.sync(session); } catch (_) { /* Backend retries later; no repeat acceptance. */ }
+          try { await window.neneAccountSetup.sync(session); } catch (_) { setupRetry = true; }
         }
         setMessage(mode === "update" ? "Your NENE AI password has been updated." :
-          mode === "verify" ? "Your email is verified. You are signed in to NENE AI." : "You are signed in to NENE AI.", false);
+          mode === "verify" ? "Your email is verified. You are signed in to NENE AI." :
+          setupRetry ? "Signed in. Account verification needs another try." : "You are signed in to NENE AI.", false);
         window.setTimeout(() => {
           if (!form.isConnected) return;
           closeModal();
