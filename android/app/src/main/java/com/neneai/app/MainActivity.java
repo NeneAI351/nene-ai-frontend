@@ -26,6 +26,7 @@ public final class MainActivity extends ComponentActivity {
     private WebChromeClient.CustomViewCallback exitMovie;
     private ValueCallback<Uri[]> upload;
     private Downloads downloads;
+    private MovieGalleryDownloads movieDownloads;
     private boolean clearAfterLoad;
     private StartupShell startupShell;
     private volatile boolean useBundledShell;
@@ -99,6 +100,7 @@ public final class MainActivity extends ComponentActivity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         downloads = new Downloads(this,web);
+        movieDownloads = new MovieGalleryDownloads(this,web);
         startupShell = new StartupShell(this);
         // Keep the exact pinned local editor wrapper and worker available
         // to both page-controlled and service-worker-controlled requests.
@@ -339,6 +341,7 @@ public final class MainActivity extends ComponentActivity {
             startupProbe++;
             closeMovie();
             downloads.close();
+            if (movieDownloads!=null) movieDownloads.close();
             root.removeView(web);
             web.destroy();
         }
