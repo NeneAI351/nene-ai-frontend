@@ -12,9 +12,9 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix '.internal'
-            versionNameSuffix '-internal'
-            resValue 'string', 'app_name', 'NENE AI Internal'
+            applicationIdSuffix '.moviecheck'
+            versionNameSuffix '-moviecheck'
+            resValue 'string', 'app_name', 'NENE AI Movie Check'
         }
         release {
             // Intentionally unsigned. Use the owner's permanent upload key only

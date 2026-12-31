@@ -19,6 +19,8 @@ import java.util.*;
 
 public final class MainActivity extends ComponentActivity {
     static final String HOME = "https://neneai.app/";
+    private static final String MOVIE_CHECK=HOME+"__movie_check__/index.html";
+    private boolean movieCheckBuild(){return getPackageName().equals("com.neneai.app.moviecheck");}
     private FrameLayout root;
     private WebView web;
     private Button retry;
@@ -117,6 +119,10 @@ public final class MainActivity extends ComponentActivity {
         } catch (RuntimeException ignored) { /* WebView network fallback still works. */ }
         web.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if(movieCheckBuild() && request.getUrl().toString().equals(MOVIE_CHECK)) {
+                    try {return new WebResourceResponse("text/html","UTF-8",getAssets().open("movie-check.html"));}
+                    catch(java.io.IOException ignored){return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream("Test asset missing".getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
+                }
                 if (startupShell!=null) {
                     WebResourceResponse editorTool=startupShell.respondEditTool(request);
                     if (editorTool!=null) return editorTool;
@@ -303,6 +309,7 @@ public final class MainActivity extends ComponentActivity {
         });
     }
     private void open(Intent intent) {
+        if(movieCheckBuild()){ordinaryLaunch=false;useBundledShell=false;web.loadUrl(MOVIE_CHECK);return;}
         Uri u=intent.getData();
         boolean valid=Intent.ACTION_VIEW.equals(intent.getAction()) && internal(u) && "/".equals(u.getEncodedPath());
         clearAfterLoad=true;
