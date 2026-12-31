@@ -238,6 +238,7 @@
       selected('Number of scenes', 'directorScenes', [3, 2, 4, 5, 6]),
       selected('Seconds per scene', 'directorDuration', [6, 8, 10]),
       selected('Aspect ratio', 'directorRatio', ['16:9', '9:16', '1:1']));
+    window.NENEPromptAssist?.mount(idea,{kind:'director',ratioId:'directorRatio',maxLength:6000,canEdit:()=>!busy&&activeView===view});
     const status = node('p', 'Checking AI planning availability…', 'notice'); status.id = 'directorMessage';
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); view.append(status);
     const generate = node('button', 'Create production plan', 'btn gold'); generate.type = 'button'; generate.id = 'directorGenerate'; generate.disabled = true;

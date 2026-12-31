@@ -312,6 +312,7 @@
     creations.hidden = true;
     creations.onclick = () => window.renderCreations('photos');
     form.append(fileLabel, promptLabel, button, status);
+    window.NENEPromptAssist?.mount(prompt,{kind:'edit',canEdit:()=>!busy});
     root.append(form, creations, original);
 
     let quote;

@@ -4,7 +4,7 @@ const tick=()=>new Promise(r=>setImmediate(r));const settle=async()=>{for(let i=
 const OWNER='owner',USER='user',RID='11111111-1111-4111-8111-111111111111';
 function setup(){
  const dom=new JSDOM('<main id="profile"><div class="profile-groups"><details id="personal" class="profile-group"><summary>Personal information</summary><div class="profile-group-content"></div></details><details class="profile-group"><summary>Help &amp; support</summary><div class="profile-group-content"></div></details></div></main><div id="modal" class="modal"><div id="modalbox"></div></div>',{url:'https://nene.test',runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,d=w.document,calls=[];
- const state={user:USER,access:{owner:false},fail:false,adminRequests:0};
+ const state={user:USER,access:{owner:false},fail:false,adminRequests:0,analyticsForbidden:false};
  w.NENE_DIRECTOR_CONFIG={backendUrl:'https://api.test'};
  w.neneAuthGetUserId=async()=>state.user;w.neneAuthGetAccountToken=async()=>'token-for-'+state.user;w.neneRequireAccount=async()=>true;
  w.showModal=html=>{d.getElementById('modalbox').innerHTML=html;d.getElementById('modal').classList.add('show')};w.closeModal=()=>d.getElementById('modal').classList.remove('show');w.toast=()=>{};
@@ -14,6 +14,14 @@ function setup(){
   if(path.endsWith('/support-admin/access'))return ok(state.access);
   if(path.endsWith('/feedback'))return state.fail?{ok:false,status:503,json:async()=>({detail:'Unavailable'})}:ok({report:{id:RID,status:'received'}});
   state.adminRequests++;
+  if(path.endsWith('/support-admin/analytics')){
+   assert.equal(options.cache,'no-store');assert.equal(options.headers.Authorization,'Bearer token-for-'+OWNER);
+   if(state.analyticsForbidden)return {ok:false,status:403,json:async()=>({detail:'Admin expired'})};
+   assert.equal(options.method,undefined);
+   const period=new URL(url).searchParams.get('period'),n=period==='30d'?30:7;
+   return ok({remaining_seconds:60,analytics:{timezone:'Africa/Lagos',start_day:'2026-12-25',through_day:'2026-12-31',as_of:'2026-12-31T06:00:00Z',creation_active_accounts:3,current_app_accounts:8,generation_jobs:11,succeeded_jobs:8,failed_jobs:2,other_jobs:1,credits_consumed:'1420.00',paystack_gross_kobo:'500000',paystack_receipts:1,successful_director_plans:2,charged_photo_edits:3,paid_editor_exports:1,charged_translations:0,daily:Array.from({length:n},(_,i)=>({day:'2026-12-'+String(i+1).padStart(2,'0'),jobs:i===0?11:0,succeeded:i===0?8:0,failed:i===0?2:0,other:i===0?1:0,active:3,credits:'1420.00',revenue_kobo:'500000'}))}});
+  }
+
   if(path.endsWith('/search')){assert.equal(options.method,'POST');return ok({reports:[{id:RID,category:'problem',status:'received',preview:'<img src=x onerror=alert(1)>',created_at:'2026-12-28T00:00:00Z'}],counts:{received:1},has_more:false,remaining_seconds:60})}
   if(path.endsWith(RID)&&options.method==='PATCH')return ok({report:{id:RID,status:'reviewing'},remaining_seconds:60});
   if(path.endsWith(RID))return ok({report:{id:RID,category:'problem',status:'received',message:'<script>bad()</script>',created_at:'2026-12-28T00:00:00Z',rating:2},remaining_seconds:60});
@@ -97,4 +105,36 @@ test('assistant back closes form to menu, unauthenticated choice requires sign-i
   t.w.neneRequireAccount=async()=>{requires++;return false};t.state.user=null;
   await t.click('Leave a review');assert.equal(requires,2);assert.equal(t.d.querySelector('#neneFeedbackBody form'),null);assert.equal(t.calls.length,0);
  }finally{t.close();}
+});
+
+test('owner analytics opens only after step-up and loads privately on demand; chart and period controls work',async()=>{
+ const t=setup();try{
+  t.state.user=OWNER;t.state.access={owner:true,setup:'ready',factor_id:RID,unlocked:false};
+  await t.mount();t.d.querySelector('[data-feedback-admin]').click();await settle();
+  assert.equal(t.calls.filter(c=>c.path.endsWith('/analytics')).length,0);
+  assert.ok(![...t.d.querySelectorAll('button')].some(b=>b.textContent.includes('owner analytics')));
+  t.w.neneSupportMfaVerify=async()=>{t.state.access={owner:true,setup:'ready',factor_id:RID,unlocked:true,remaining_seconds:60}};
+  t.d.querySelector('#neneFeedbackBody input').value='123456';await t.submit();
+  assert.equal(t.calls.filter(c=>c.path.endsWith('/analytics')).length,0);
+  await t.click('View owner analytics');
+  assert.equal(t.calls.filter(c=>c.path.endsWith('/analytics')).length,1);
+  assert.match(t.d.getElementById('modalbox').textContent,/₦5,000.00/);
+  assert.equal(t.d.querySelectorAll('.nene-analytics-day').length,7);
+  const chart=t.d.querySelector('[aria-label="Analytics chart"]');chart.value='revenue_kobo';chart.dispatchEvent(new t.w.Event('change'));
+  assert.match(t.d.querySelector('.nene-analytics-day').textContent,/₦5,000.00/);
+  const period=t.d.querySelector('[aria-label="Analytics period"]');period.value='30d';period.dispatchEvent(new t.w.Event('change'));await settle();
+  assert.equal(t.d.querySelectorAll('.nene-analytics-day').length,30);
+  t.state.analyticsForbidden=true;await t.click('Refresh');assert.equal(t.d.querySelector('.nene-analytics-results'),null);
+  assert.ok(!t.d.getElementById('modal').classList.contains('show'));
+ }finally{t.close()}
+});
+test('owner analytics removes private aggregate data when account changes; back preserves reports',async()=>{
+ const t=setup();try{
+  t.state.user=OWNER;t.state.access={owner:true,setup:'ready',factor_id:RID,unlocked:true,remaining_seconds:60};
+  await t.mount();t.d.querySelector('[data-feedback-admin]').click();await settle();await t.click('View owner analytics');
+  await t.click('Back to feedback dashboard');assert.match(t.d.getElementById('modalbox').textContent,/Feedback Dashboard/);
+  await t.click('View owner analytics');assert.ok(t.d.querySelector('.nene-analytics-grid'));
+  t.state.user=USER;t.w.dispatchEvent(new t.w.Event('nene-auth-changed'));await settle();
+  assert.equal(t.d.querySelector('.nene-analytics-grid'),null);
+ }finally{t.close()}
 });

@@ -1,0 +1,13 @@
+/* NENE AI: restrained gold icon system; routes and artwork are unchanged. */
+.app>.bottom{left:50%;transform:translateX(-50%);width:min(100%,720px);height:calc(72px + env(safe-area-inset-bottom,0px));padding:0 max(8px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(8px,env(safe-area-inset-left,0px));grid-template-columns:1fr 1.35fr 1fr 1fr;gap:0;border:1px solid #302b23;border-bottom:0;border-radius:20px 20px 0 0;background:#101012;box-shadow:0 -6px 25px #0006}
+.app .bottom .nav{display:grid;grid-template-rows:35px 15px;align-content:center;justify-items:center;gap:3px;position:relative;isolation:isolate;padding:0 2px;min-height:54px;min-width:0;border-radius:12px;background:none;color:#b6b6bb;font-size:clamp(10px,2.95vw,13px);font-weight:600;white-space:nowrap;line-height:15px}
+.app .bottom .nav span{width:22px;height:22px;align-self:center;margin:0;padding:0;background:currentColor;color:inherit;box-shadow:none}
+.app .bottom .nav::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:50%;top:9px;transform:translateX(-50%);width:42px;height:35px;border:1px solid transparent;border-radius:13px;background:transparent}
+.app .bottom .nav.active{color:var(--accent,#ffca65)}
+.app .bottom .nav.active::before{background:linear-gradient(145deg,#30271a,#1b1813);border-color:#4a391d}
+.app .bottom .nav.active::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:36px;height:3px;border-radius:0 0 4px 4px;background:var(--accent,#ffca65);pointer-events:none}
+.app .bottom .nav:focus-visible{outline:2px solid #ffe09d;outline-offset:-3px}
+#screen .creative-home .shortcuts button{padding-top:2px;gap:7px;min-height:64px}
+#screen .creative-home .shortcuts button::after{inset:0 auto auto 50%;transform:translateX(-50%);width:50px;height:50px;border-radius:13px;background:linear-gradient(150deg,#201d17,#111113);border:1px solid #3b2e1d;pointer-events:none}
+@media(max-width:340px){.app .bottom .nav{font-size:10px}.app .bottom .nav::before{width:37px}#screen .creative-home .shortcuts button::after{width:46px}}
+@media(forced-colors:active){.app .bottom .nav.active{color:Highlight}.app .bottom .nav.active::after{background:Highlight}}

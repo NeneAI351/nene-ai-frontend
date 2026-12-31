@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-oPcxrsNNrpK8FzvCMS6xRTmPLrfOHQpt1ChQ1N1Q4V0=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-STJJx87ckP2sJhSdknKPTExBvehUhjwgwczUumjOE5w='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self' https://checkout.paystack.com; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob:; font-src 'self' data: https:; worker-src 'self' blob:; frame-src 'none'; manifest-src 'self'; script-src-elem 'self' blob: 'sha256-aj8NxMw4vgPnKbGAaZHyXjGliO/ZTcpd3eXmYXxYecU=' 'sha256-rXZqdqakYtL3dsz6LaV9nmYE/wVF33sLqAu32cfywvk=' 'sha256-nnrRG4VsKsEVpu5o6G4Hf4F5ns+48cPAh3bzMguhgiQ=' 'sha256-qn7bSudzNpJcKHnjW3RiuX0zy/kfLRWjgCGiCd+8xiI=' 'sha256-fE8GxqytniiGpQaA0tSiOPokJ6gqjLlxJywLEnFkQhA='; script-src-attr 'unsafe-inline'"><meta name="referrer" content="strict-origin-when-cross-origin">
 
 <script>
 window.NENE_PHOTO_DESIGN_PREVIEW = true;
@@ -154,9 +154,12 @@ window.NENEBackend={
 <link rel="stylesheet" href="./ai-video-edit.css?v=3">
 <link rel="stylesheet" href="./creative.css?v=3">
 <link rel="stylesheet" href="./profile.css?v=1">
-<link rel="stylesheet" href="./feedback.css?v=2">
+<link rel="stylesheet" href="./feedback.css?v=3">
 <link rel="stylesheet" href="./creation-assistant.css?v=2">
+<link rel="stylesheet" href="./prompt-helper.css?v=1">
 <link rel="stylesheet" href="./workspace.css?v=1">
+<link rel="stylesheet" href="./premium-nav.css?v=1">
+<link rel="stylesheet" href="./creative-showcase.css?v=1">
 <style id="nene-auth-entry-css">
 /* Welcome and account forms only: use the existing NENE palette and assistant. */
 #neneWelcomeGate{display:none;position:fixed;inset:0;z-index:45;overflow:auto;background:radial-gradient(ellipse at 50% 39%,#33230e,#151009 31%,#070707 68%);color:#fff8e8}
@@ -198,11 +201,11 @@ html[data-nene-auth-gate="welcome"] #neneEntryStatus,html[data-nene-auth-gate="c
   <button id="neneAssistantHeader" type="button" aria-label="Nene AI assistant: feedback and support" title="Feedback & Support"><img id="avatar" class="avatar" src="./nene-still.webp" alt=""></button>
 </header>
 <div id="screen"></div>
-<div class="bottom">
-  <button class="nav active" data-nav="home"><span>⌂</span>Home</button>
-  <button class="nav" data-nav="creations"><span>▣</span>My Creations</button>
-  <button class="nav" data-nav="create"><span class="create">＋</span>Create</button>
-  <button class="nav" data-nav="profile"><span>♙</span>Profile</button>
+<div class="bottom" role="navigation" aria-label="Primary navigation">
+  <button type="button" class="nav active" data-nav="home" aria-current="page"><span aria-hidden="true">⌂</span>Home</button>
+  <button type="button" class="nav" data-nav="creations"><span aria-hidden="true">▣</span>My Creations</button>
+  <button type="button" class="nav" data-nav="create"><span class="create" aria-hidden="true">＋</span>Create</button>
+  <button type="button" class="nav" data-nav="profile"><span aria-hidden="true">♙</span>Profile</button>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -406,7 +409,11 @@ const costs={text:10,image:10,ad:15,social:10,story:20};
 const screen=document.getElementById('screen');
 
 function setNav(key){
- document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('active',n.dataset.nav===key));
+ document.querySelectorAll('.nav').forEach(n=>{
+   const active=n.dataset.nav===key;
+   n.classList.toggle('active',active);
+   if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');
+ });
 }
 function renderHome(){
  setNav('home');
@@ -558,6 +565,7 @@ function previewCharacterReference(e){
 // Keep unfinished Story Studio edits while visiting Character Studio.
 function neneEnhanceStoryIdea(){
  const field=document.getElementById('prompt');
+ if(window.NENEPromptAssist){window.NENEPromptAssist.open(field,{kind:'story',ratioId:'storyFormat',maxLength:6000});return;}
  if(!field||!field.value.trim()){alert('Write a story idea first.');return;}
  const original=field.value.trim();
  const proposed=original+'\n\nStory direction: Introduce the setting and main characters, show a clear goal or conflict, build tension through meaningful choices, and finish with a memorable resolution. Include visual actions, locations and emotional changes that can be filmed as short scenes.';
@@ -663,7 +671,7 @@ if(type==="story"){
  genBtn.disabled=true;
  renderStoryCharacterAssignments();
  const promptField=document.getElementById('prompt');
- const enhance=document.createElement('button');enhance.type='button';enhance.className='btn';enhance.textContent='✨ Enhance my story';enhance.onclick=neneEnhanceStoryIdea;promptField?.after(enhance);
+ const enhance=document.createElement('button');enhance.type='button';enhance.className='btn';enhance.textContent='✦ Nene Prompt Helper';enhance.classList.add('nene-prompt-launch');enhance.onclick=neneEnhanceStoryIdea;promptField?.after(enhance);
  const characterList=document.getElementById('storyCharacterList');
  const shortcut=document.createElement('button');shortcut.type='button';shortcut.className='btn';shortcut.textContent='＋ Create character in Character Studio';
  shortcut.disabled=true;shortcut.id='storyCreateCharacter';shortcut.onclick=neneStoryCreateCharacter;characterList?.after(shortcut);
@@ -1308,7 +1316,7 @@ resumeActiveNeneJobs();
  <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('DOMContentLoaded', () => {
-    navigator.serviceWorker.register('./sw.js?v=92', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=93', {updateViaCache:'none'}).then(reg => { try { reg.update(); } catch (_) {} }).catch(() => {});
   });
 }
 </script>
@@ -1326,28 +1334,28 @@ if ('serviceWorker' in navigator) {
 <script src="./editor-billing.js?v=51"></script>
 <script src="./video-editor.js?v=63"></script>
 <script src="./auth.js?v=67"></script>
-<script src="./feedback.js?v=3"></script>
+<script src="./feedback.js?v=4"></script>
 <script src="./studio-ui.js?v=53"></script>
-<script src="./director.js?v=62"></script>
+<script src="./director.js?v=63"></script>
 <script src="./payment-surface.js?v=1"></script>
 <script src="./paid-access.js?v=59"></script>
 <script src="./creation-assistant.js?v=3"></script>
-<script src="./ad-studio.js?v=62"></script>
-<script src="./social-content.js?v=60"></script>
-<script src="./prompt-assist.js?v=50"></script>
+<script src="./ad-studio.js?v=63"></script>
+<script src="./social-content.js?v=61"></script>
+<script src="./prompt-assist.js?v=51"></script>
 <script src="./output-report.js?v=50"></script>
 <script src="./storage-api.js?v=1"></script>
 <script src="./normal-download.js?v=2"></script>
-<script src="./video-studio.js?v=84"></script>
+<script src="./video-studio.js?v=85"></script>
 <script src="./story-studio.js?v=78"></script>
 <script src="./privacy-actions.js?v=51"></script>
 
 <script src="./ai-video-section.js?v=2"></script>
-<script src="./ai-video-edit.js?v=7"></script>
-<script src="./photo-design.js?v=20"></script>
+<script src="./ai-video-edit.js?v=8"></script>
+<script src="./photo-design.js?v=21"></script>
 <script src="./lip-sync.js?v=4"></script>
 <script src="./translate-subtitles.js?v=4"></script>
-<script src="./premiere.js?v=2"></script>
+<script src="./premiere.js?v=3"></script>
 <script src="./workspace.js?v=1"></script>
 <script src="./layout.js?v=68"></script>
 </body>

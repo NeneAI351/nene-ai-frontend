@@ -723,7 +723,7 @@
       for(const input of [dialogue,ttsVoice]){input.addEventListener('input',()=>{v.speechQuote=null;v.approvedSpeech=null;v.audioAsset=null;v.voiceGenerate.disabled=true;v.voiceGenerate.textContent='Review voice price before generating';});}
     }
     const block=el('div',undefined,'block'),label=el('label',mode==='image'?'Describe the motion':'Your prompt','label'),input=el('textarea');input.id='prompt';input.name='idea';input.maxLength=10000;input.placeholder=mode==='image'?'What should move? Describe the action and camera direction…':'Describe the subject, action, setting and mood…';label.htmlFor=input.id;block.append(label,input);
-    if(mode==='text'||mode==='image'){const assist=el('button','✨ Enhance my prompt','btn');assist.type='button';assist.onclick=()=>window.enhanceNenePrompt?.();block.append(assist,el('small','Preview and edit your prompt before applying changes.','subtitle'));}v.form.append(block);
+    if(mode==='text'||mode==='image'){const assist=el('button','✦ Nene Prompt Helper','btn nene-prompt-launch');assist.type='button';assist.onclick=()=>window.enhanceNenePrompt?.(mode==='image'?'image':'video');block.append(assist,el('small','Choose your visual direction, preview and edit your prompt. No credits used.','subtitle'));}v.form.append(block);
     const idFor={style:'neneStyle',shot:'neneShot',camera:'neneCamera',lighting:'neneLighting',motion:'neneMotion',duration:'neneDuration',resolution:'neneResolution',ratio:'neneAspectRatio',audio:'neneAudio'};
     const standardOnly = window.NENE_STANDARD_VIDEO_ONLY && (mode === 'image' || mode === 'text');
     const group=el('div',undefined,'video-options');

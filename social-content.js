@@ -252,6 +252,7 @@
       const block=el('div',undefined,'block'),caption=el('label',label,'label'),select=el('select');select.name=name;select.id='social-'+name;caption.htmlFor=select.id;
       for(const value of options){const option=el('option',value);option.value=value;select.append(option);}block.append(caption,select);v.form.append(block);
     }
+    window.NENEPromptAssist?.mount(v.form.elements.idea,{kind:'social',styleId:'social-style',ratioId:'social-ratio'});
     v.form.elements.platform.onchange=()=>{v.form.elements.ratio.value=['LinkedIn','X'].includes(v.form.elements.platform.value)?'16:9':'9:16';};
     v.syncDuration=()=>{
       const duration=v.form.elements.duration,previous=duration.value;

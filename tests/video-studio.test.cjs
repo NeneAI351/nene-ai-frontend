@@ -111,11 +111,11 @@ test('a pending backup retry retains its provider and key after the backup is lo
  const first=await setup({backup:true,fail:true}),d=first.w.document;d.getElementById('video-provider').value='magic-hour';d.getElementById('video-provider').dispatchEvent(new first.w.Event('change',{bubbles:true}));await review(first);d.getElementById('video-generate').click();await settle();const previous=submissions(first)[0],pending=JSON.parse(first.w.localStorage.getItem(`nene_video_text_pending_v1:${USER}`));first.dom.window.close();const retry=await setup({pending,backup:false});assert.equal(retry.w.document.getElementById('video-provider').disabled,true);retry.w.document.getElementById('video-generate').click();await settle();assert.equal(submissions(retry)[0].options.body,previous.options.body);assert.equal(submissions(retry)[0].options.headers['Idempotency-Key'],previous.options.headers['Idempotency-Key']);retry.dom.window.close();
 });
 
-test('finished image videos play in My Creations and Image to Video offers Prompt Assist',async()=>{
+test('finished image videos play in My Creations and Image to Video offers Nene Prompt Helper',async()=>{
  const s=await setup({mode:'image'}),d=s.w.document;
- let enhanced=false;s.w.enhanceNenePrompt=()=>{enhanced=true;};
- [...d.querySelectorAll('button')].find(button=>button.textContent.includes('Enhance my prompt')).click();
- assert.equal(enhanced,true);
+ let enhanced=null;s.w.enhanceNenePrompt=mode=>{enhanced=mode;};
+ [...d.querySelectorAll('button')].find(button=>button.textContent.includes('Nene Prompt Helper')).click();
+ assert.equal(enhanced,'image');
  const root=d.createElement('div');d.getElementById('screen').replaceChildren(root);
  const requests=[];
  s.w.fetch=async(url,options)=>{
