@@ -39,3 +39,15 @@ test('new video resources bypass the service worker and never join the shell',()
  for(const n of ['01','10']){let responded=false;handlers.fetch({request:{method:'GET',url:'https://app.test/showcase-media/creation-'+n+'.mp4?v=1'},respondWith:()=>responded=true});assert.equal(responded,false)}
  assert.doesNotMatch(source.split('self.addEventListener')[0],/showcase-media\//);
 });
+
+test('gold headings are scoped to NENE AI branding and Home main titles',()=>{
+ const css=fs.readFileSync('creative.css','utf8');
+ const rules=css.split('/* Gold brand and main Home headings only;')[1];
+ assert.ok(rules);
+ const declaration=rules.match(/([^{}]+)\{\s*color:var\(--accent,#ffca65\);\s*\}/);
+ assert.ok(declaration);
+ const selectors=declaration[1].split('*/')[1].trim().split(',').map(t=>t.trim());
+ assert.deepEqual(selectors,['.app > header .logo','#screen .creative-home .premiere h1','#screen .creative-home > h2','#screen .creative-home > .explore-title h2']);
+ assert.match(html,/Quick Create/);assert.match(html,/Explore Creations/);assert.match(html,/Before &amp; After/);
+ assert.match(css,/\.shortcuts button\{[^}]*color:white/);
+});
