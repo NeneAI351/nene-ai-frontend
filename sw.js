@@ -1,5 +1,5 @@
-const CACHE = 'nene-ai-shell-v161';
-const SHELL_MARKER = 'sw.js?v=91';
+const CACHE = 'nene-ai-shell-v162';
+const SHELL_MARKER = 'sw.js?v=92';
 
 const SHELL = [
   './',
@@ -10,7 +10,7 @@ const SHELL = [
   './vendor/supabase-js-2.117.3.js?v=1',
   './vendor/ffmpeg/ffmpeg.js?v=0.12.15', './vendor/ffmpeg/814.ffmpeg.js',
   './auth-config.js?v=53', './app-api-route.js?v=1',
-  './account-setup.js?v=51',
+  './account-setup.js?v=52',
   './terms.html',
   './privacy.html',
   './delete-account.html',
@@ -21,7 +21,7 @@ const SHELL = [
   './privacy-pages.css?v=50',
   './creation-assistant.css?v=2', './creation-assistant.js?v=3', './nene-still.webp', './nene-wink.webp', './nene-guide-wink.webp?v=1',
   './profile.js?v=64', './profile.css?v=1', './profile-gold.webp',
-  './auth.js?v=66', './feedback.js?v=3', './feedback.css?v=2',
+  './auth.js?v=67', './feedback.js?v=3', './feedback.css?v=2',
   './characters.js?v=53',
   './script-writer.js?v=52',
   './video-editor.js?v=63',
