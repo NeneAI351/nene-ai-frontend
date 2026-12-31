@@ -540,7 +540,7 @@
       const owner=await window.neneAuthGetUserId?.();
       if(!current())return;
       if(!owner){root.textContent='Sign in to see your finished videos.';return;}
-      const data=await api({owner},'/api/generations');
+      const data=await api({owner},'/api/generations?include_expired=true');
       if(!current())return;
       const videos=Array.isArray(data.videos)?data.videos.filter(video=>UUID.test(video.id)):[];
       root.replaceChildren();
@@ -548,6 +548,10 @@
       for(const [index, item] of videos.entries()){
         const card=el('article',undefined,'block');
         const title=(item.title||'').split(/Production preferences|Production guidance/)[0].trim().replace(/^Scene brief:\s*/,'')||'Finished video';
+        if(item.cloud_expired===true){
+          card.append(el('p',title,'subtitle'),el('p','Online recovery ended. Find the downloaded video in your Gallery.','subtitle'));
+          root.append(card);continue;
+        }
         const player=el('video');
         player.controls=true;player.playsInline=true;player.preload='metadata';
         player.style.cssText='width:100%;aspect-ratio:16/9;background:#000;border-radius:12px';
@@ -609,7 +613,9 @@
                   if(attempt===0&&[400,401,403].includes(response.status))continue;
                   throw Error('Video transfer failed.');
                 }
+                if(response.status!==200)throw Error('Incomplete video transfer.');
                 blob=await response.blob();
+                const length=Number(response.headers.get('content-length'));if(length>0&&blob.size!==length)throw Error('Incomplete video transfer.');
                 break;
               }
             }finally{clearTimeout(timer);}
@@ -620,7 +626,7 @@
             // writes its bytes through Android's document picker. No network
             // fetch of an expired video URL occurs after the picker opens.
             if(window.NENENormalDownload && typeof window.neneSaveVerified==='function' && blob.size<=160*1024*1024){
-              try{await window.NENENormalDownload.verifiedAndroid({owner,id:item.id,blob,url:objectUrl,filename,status:downloadStatus});return;}
+              try{await window.NENENormalDownload.verifiedAndroid({owner,id:item.id,blob,url:objectUrl,filename,status:downloadStatus,retention:item.generation_type!=='ai-video-edit'});return;}
               finally{URL.revokeObjectURL(objectUrl);}
             }
             if(typeof window.neneSave==='function'){
@@ -641,6 +647,7 @@
             card.append(link);
             try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);}
             downloadStatus.textContent='Download started. Check Files → Downloads on your device.';
+            if(item.generation_type!=='ai-video-edit')window.NENENormalDownload?.offerBrowserVerification({owner,id:item.id,blob,status:downloadStatus});
           }catch(_){
             if(await stillOwned())downloadStatus.textContent='Could not download the video. Try again. No extra credits are charged.';
           }finally{if(current())download.disabled=false;}
@@ -659,6 +666,7 @@
         };
         card.append(player,el('p',title,'subtitle'),play,status,download,downloadStatus,report,remove);
         root.append(card);
+        if(item.generation_type!=='ai-video-edit')void window.NENENormalDownload?.restoreStatus({owner,id:item.id,kind:'video',status:downloadStatus});
         if(index===0)void load(false);
       }
     }catch(_){if(current())root.textContent='Your videos could not load. Reopen My Creations to try again.';}

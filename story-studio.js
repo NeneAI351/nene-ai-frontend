@@ -184,7 +184,7 @@
     }
     if(state.batchMode&&scenes.some(s=>!s.generation_id))box.append(action('Choose remaining scenes',()=>continueStory(state)));
     if(story.status!=='completed'&&scenes.length&&scenes.every(s=>s.status==='succeeded'))box.append(action('Combine into film',()=>assemble(state)));
-    if(story.status==='completed'){
+    if(story.status==='completed'&&story.cloud_expired!==true){
       if(inCreations){box.prepend(node('p','Your film is ready and saved to My Creations.'),action('Watch finished film',()=>{player.pause();return watchFilm(state);}));
         if(window.NENENormalDownload)box.append(window.NENENormalDownload.button({owner:state.owner,id:state.storyId,kind:'story',getUrl:()=>secureMedia(state.owner,'/api/stories/'+state.storyId+'/video')}));}
       box.append(action('Report AI content',()=>window.neneOpenOutputReport?.({kind:'story',id:state.storyId,owner:state.owner})),
@@ -197,6 +197,7 @@
         }));
       if(inCreations)box.append(action('Saved to My Creations · Open',()=>window.renderCreations?.()));
     }
+    if(story.cloud_expired===true)box.append(node('p','Online recovery ended. Find your downloaded film in Gallery.','subtitle'));
     return story;
   }
   function creationsButton(){return action('Go to My Creations',()=>window.renderCreations('stories'));}
@@ -339,12 +340,13 @@
         for(const story of data.items||[]){
           if(!UUID.test(story.id))continue;
           pending ||= ['generating','assembling','queued','running','processing'].includes(story.status);
-          if(rows.get(story.id)?.status===story.status)continue;
+          if(rows.get(story.id)?.status===story.status&&rows.get(story.id)?.cloud_expired===story.cloud_expired)continue;
           const row=rows.get(story.id)?.row||node('article');
           const state={owner,storyId:story.id,title:story.title,scenes:[]};
           row.className='block';
           row.replaceChildren(node('h3',story.title),node('p',statusLabel(story.status)));
-          if(story.status==='completed'){
+          if(story.cloud_expired===true){row.append(node('p','Online recovery ended. Find your downloaded film in Gallery.','subtitle'));}
+          else if(story.status==='completed'){
             row.append(action('Watch finished film',()=>watchFilm(state)));
             if(window.NENENormalDownload)row.append(window.NENENormalDownload.button({owner,id:story.id,kind:'story',getUrl:()=>secureMedia(owner,'/api/stories/'+story.id+'/video')}));
             const saved=savedFor(owner,story.id);
@@ -364,7 +366,7 @@
             await window.neneLoadStoryLibrary(root);
           }));
           if(!row.parentNode)root.append(row);
-          rows.set(story.id,{row,status:story.status});
+          rows.set(story.id,{row,status:story.status,cloud_expired:story.cloud_expired});
         }
         for(const name of Object.keys(localStorage)){
           if(!name.startsWith(key(owner)+':'))continue;

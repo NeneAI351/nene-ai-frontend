@@ -401,9 +401,9 @@ async function downloadSetup(){
  d.getElementById('screen').replaceChildren(root);
  let n=0;s.w.fetch=async(url,options={})=>{
   requests.push({url,options});
-  if(url.endsWith('/api/generations'))return {ok:true,json:async()=>({videos:[{id:JOB,title:'My finished film'}]})};
+  if(url.endsWith('/api/generations?include_expired=true'))return {ok:true,json:async()=>({videos:[{id:JOB,title:'My finished film'}]})};
   if(url.endsWith('/media-url'))return {ok:true,json:async()=>({url:'https://private.test/video.mp4?fresh='+(++n)})};
-  return {ok:true,blob:async()=>new s.w.Blob(['video bytes'],{type:'video/mp4'})};
+  return {ok:true,status:200,headers:{get:()=>null},blob:async()=>new s.w.Blob(['video bytes'],{type:'video/mp4'})};
  };
  await s.w.neneLoadFinishedVideos(root);await settle();
  const button=[...root.querySelectorAll('button')].find(b=>b.textContent==='Download video');
@@ -480,4 +480,9 @@ test('switching accounts while video bytes transfer never passes the file to And
  s.w.neneSave=()=>{nativeCalls++;return true;};
  s.w.fetch=async(url,opts)=>{const r=await orig(url,opts);if(url.startsWith('https://private.test'))s.setOwner(null);return r;};
  s.button.click();await settle();assert.equal(nativeCalls,0);s.dom.window.close();
+});
+
+test('expired online video displays Gallery guidance without trying playback or download',async()=>{
+ const s=await setup();const root=s.w.document.createElement('div');s.w.document.getElementById('screen').replaceChildren(root);const calls=[];s.w.fetch=async url=>{calls.push(url);return {ok:true,status:200,json:async()=>({videos:[{id:JOB,title:'Saved phone film',cloud_expired:true}]})};};
+ try{await s.w.neneLoadFinishedVideos(root);await settle();assert.match(root.textContent,/Online recovery ended.*Gallery/);assert.equal(root.querySelector('video'),null);assert.equal(calls.filter(x=>x.includes('/media-url')).length,0);}finally{s.dom.window.close();}
 });
