@@ -180,3 +180,9 @@ body,.app {background:#09090a;color:#fafafa;font-family:system-ui,sans-serif}
 .premiere .film-play:before,#examples span:before{content:"";display:block;width:0;height:0;border:6px solid transparent;border-left:10px solid white;border-right:0;margin:auto}
 .premiere .film-play[aria-label="Pause preview"]:before{width:5px;height:13px;border:solid white;border-width:0 3px}
 #examples span:before{border-width:4px 0 4px 7px}
+
+/* Gold brand and main Home headings only; keep secondary copy, controls and cards unchanged. */
+.app > header .logo,
+#screen .creative-home .premiere h1,
+#screen .creative-home > h2,
+#screen .creative-home > .explore-title h2 { color:var(--accent,#ffca65); }
