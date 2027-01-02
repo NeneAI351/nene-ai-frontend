@@ -80,7 +80,7 @@ test('auth still clears on actual account change and sign out; only known initia
  update({id:'different'});update({id:'same'});update(null);assert.deepEqual(emitted,['different','same',null]);
 });
 test('new cached shell references identical versions for every changed asset',()=>{
- const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v165/);assert.match(html,/sw\.js\?v=95/);
+ const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v166/);assert.match(html,/sw\.js\?v=96/);
  for(const file of ['auth','creation-assistant','director','video-studio','story-studio','photo-design','ai-video-section','ai-video-edit','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
   const match=html.match(new RegExp(file+'\\.js\\?v=\\d+'));assert.ok(match,file);assert.ok(sw.includes(match[0]),file);
  }

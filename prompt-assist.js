@@ -44,7 +44,7 @@
   button.onclick=()=>{
    const saved=history.get(field);if(!saved)return;
    const specs=specsFor(saved.ctx);
-   if(field.disabled||field.readOnly||field.value!==saved.enhanced||nativeSnapshot(specs)!==saved.preferences){notice('Your prompt or setup has changed. Undo will not overwrite your edits.');return;}
+   if(field.disabled||field.readOnly||saved.autoSynced||field.value!==saved.enhanced||nativeSnapshot(specs)!==saved.preferences){notice('Your prompt or setup has changed. Undo will not overwrite your edits.');return;}
    if(!setNative(specs,saved.beforeNative)){notice('A previous setting is no longer supported. Your edits have been kept.');return;}
    field.value=saved.before;history.delete(field);button.remove();field.dispatchEvent(new Event('input',{bubbles:true}));notice('Original prompt restored.');
   };
@@ -109,7 +109,7 @@
    const value=editor.value.trim();if(!value||value.length>limit){status.textContent='Use a prompt between 1 and '+limit.toLocaleString()+' characters.';return;}
    const selectedNative=Object.fromEntries(specs.filter(s=>s.native).map(s=>[s.id,draft[s.id]]));
    if(!setNative(specs,selectedNative)){status.textContent='A selected setting is no longer supported. Close and preview again.';return;}
-   history.set(field,{ctx,idea,before:saved&&before===saved.enhanced?saved.before:before,beforeNative:saved&&before===saved.enhanced?saved.beforeNative:beforeNative,enhanced:value,manual:manual||value!==suggested,preferences:nativeSnapshot(specs),local:Object.fromEntries(specs.filter(s=>!s.native).map(s=>[s.id,draft[s.id]]))});
+   history.set(field,{ctx,idea,before:saved&&!saved.autoSynced&&before===saved.enhanced?saved.before:before,beforeNative:saved&&!saved.autoSynced&&before===saved.enhanced?saved.beforeNative:beforeNative,enhanced:value,manual:manual||value!==suggested,preferences:nativeSnapshot(specs),local:Object.fromEntries(specs.filter(s=>!s.native).map(s=>[s.id,draft[s.id]]))});
    field.value=value;undoButton(field);field.dispatchEvent(new Event('input',{bubbles:true}));if(active===root)active=null;window.closeModal();notice('Prompt updated. Undo is available.');
   };
  }
@@ -121,6 +121,42 @@
    mounted.add(field);
    const button=node('button','✦ Nene Prompt Helper','btn nene-prompt-launch');button.type='button';
    button.onclick=()=>open(field,ctx);(field.closest('label')||field).after(button);
+  },
+  // The text-to-video credit review is itself the explicit review step.
+  // Sync only helper-generated preference lines; never overwrite the user's brief.
+  syncVideoControls(field){
+   const state=history.get(field);
+   if(!state||state.ctx.kind!=='video'||!field.isConnected||field.disabled||field.readOnly)return;
+   const specs=specsFor(state.ctx),snapshot=nativeSnapshot(specs);
+   if(state.preferences===snapshot)return;
+   const previous=Object.fromEntries(JSON.parse(state.preferences));
+   const separator='\n\nProduction preferences (only where compatible with the scene brief):\n';
+   const value=field.value,at=value.indexOf(separator);
+   if(at<0||at!==value.lastIndexOf(separator)){
+    // A replacement/unstructured prompt is now the user's own text.
+    // The normal video payload adds the current production settings.
+    history.delete(field);document.getElementById('neneUndoPrompt')?.remove();return;
+   }
+   let synced=value;
+   if(value===state.enhanced&&!state.manual){
+    const prefs=Object.fromEntries(specs.map(s=>[s.id,s.native?s.native.value:(state.local?.[s.id]||'')]));
+    synced=compose(state.idea,state.ctx,specs,prefs);
+   }else{
+    const start=at+separator.length,body=value.slice(start);
+    const lines=body.split('\n');
+    for(const spec of specs){
+     if(!spec.native||spec.label==='Output format'||!previous[spec.id]||previous[spec.id]===spec.native.value)continue;
+     const oldLine=spec.label+': '+previous[spec.id];
+     // A changed/deleted line is a manual preference, not ours to overwrite.
+     if(lines.filter(line=>line===oldLine).length===1)lines[lines.indexOf(oldLine)]=spec.label+': '+spec.native.value;
+    }
+    synced=value.slice(0,start)+lines.join('\n');
+    state.manual=true;
+   }
+   // No network request or generation here. Keep undo from reverting
+   // independently selected controls after automatic synchronization.
+   state.preferences=snapshot;state.enhanced=synced;state.autoSynced=true;
+   if(synced!==value){field.value=synced;field.dispatchEvent(new Event('input',{bubbles:true}));}
   },
   forGeneration(field,originalFallback){
    const state=history.get(field);

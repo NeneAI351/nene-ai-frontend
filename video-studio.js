@@ -164,6 +164,7 @@
         if(recordingData!==v.audioData)throw Error('The recording changed. Review its price again.');
         v.audioAsset=data;
       }
+      if(v.mode==='text')window.NENEPromptAssist?.syncVideoControls?.(v.form.elements.idea);
       const d=draft(v),body=payload(v,d);v.busy=true;v.review.disabled=true;v.generate.disabled=true;
       const q=await api(v,'/api/pricing/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:body.provider,model:body.model,resolution:body.resolution,duration:body.duration})});
       const amount=Number(q.recommended_credits);

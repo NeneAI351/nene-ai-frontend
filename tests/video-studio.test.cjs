@@ -539,3 +539,26 @@ test('download after successful recovery uses the already validated local clip',
  s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};s.play.click();await settle();s.button.click();await settle();
  assert.deepEqual(s.counts(),{reads:1,created:2});assert.equal(saved.length,1);assert.ok(s.requests.every(r=>!r.options.method));s.dom.window.close();
 });
+
+test('Text to Video helper control changes no longer block credit review; submission stays explicit',async()=>{
+ const s=await setup({standardOnly:true,backup:true,primary:false}),d=s.w.document;
+ const modal=d.createElement('div');modal.id='modalbox';d.body.append(modal);
+ s.w.showModal=()=>{};s.w.closeModal=()=>modal.replaceChildren();
+ s.w.eval(fs.readFileSync(path.join(__dirname,'../prompt-assist.js'),'utf8'));
+ const field=d.getElementById('prompt');field.value='A blue bird on a tree.';
+ s.w.enhanceNenePrompt();[...modal.querySelectorAll('button')].find(b=>b.textContent==='Use this prompt').click();
+ d.getElementById('choice-lighting').click();[...d.querySelectorAll('[role=radio]')].find(b=>b.textContent==='Golden-hour lighting').click();
+ d.getElementById('video-sound').value='Soft wind';
+ d.getElementById('video-review').click();await settle();
+ assert.equal(d.getElementById('video-generate').disabled,false);
+ assert.match(field.value,/A blue bird on a tree/);assert.match(field.value,/Lighting: Golden-hour lighting/);
+ assert.doesNotMatch(field.value,/Lighting: Natural cinematic lighting/);assert.equal(submissions(s).length,0);
+ assert.match(d.getElementById('video-generate').textContent,/120 paid credits/);
+ d.getElementById('choice-style').click();[...d.querySelectorAll('[role=radio]')].find(b=>b.textContent==='Animated').click();
+ assert.equal(d.getElementById('video-generate').disabled,true);assert.equal(submissions(s).length,0);
+ d.getElementById('video-review').click();await settle();d.getElementById('video-generate').click();await settle();
+ assert.equal(submissions(s).length,1);const body=JSON.parse(submissions(s)[0].options.body);
+ assert.equal(body.type,'text-to-video');assert.equal(body.credit_limit,'120');assert.equal(body.resolution,'480p');
+ assert.match(body.prompt,/Visual style: Animated/);assert.match(body.prompt,/Lighting: Golden-hour lighting/);assert.match(body.prompt,/Sound direction: Soft wind/);
+ s.dom.window.close();
+});
