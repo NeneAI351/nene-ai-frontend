@@ -250,6 +250,7 @@
     root.append(header, aiVideo, video, picture);
     window.setNav('create');
     document.getElementById('screen').replaceChildren(root);
+    window.NENEMovieStudio?.attach(root);
   };
 
   window.neneOpenPhotoDesign = async () => {
