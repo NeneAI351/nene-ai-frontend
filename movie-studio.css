@@ -1,0 +1,22 @@
+/* Movie Studio follows the established dark-and-gold NENE AI design. */
+.movie-studio{display:flex;flex-direction:column;gap:14px;min-width:0;padding-bottom:88px}
+.movie-studio h1,.movie-studio h2{color:#d9ad58}
+.movie-studio h2{font-size:1rem;margin:8px 0 0}
+.movie-studio .toolhead{margin-bottom:0}
+.movie-intro,.movie-notice{color:#e6d9bc;line-height:1.55;font-size:.9rem;margin:0}
+.movie-notice{background:#201a12;border:1px solid #5e4831;padding:12px;border-radius:12px}
+.movie-cover{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border:1px solid #634923;border-radius:16px}
+.movie-card,.movie-price,.movie-file,.movie-scenes{background:#19140e;border:1px solid #71522c;border-radius:15px;padding:16px;color:#f0d899;text-align:left;width:100%;box-sizing:border-box}
+.movie-card{display:block;font-size:1.05rem;font-weight:700;cursor:pointer}
+.movie-card small,.movie-file small,.movie-price small{display:block;color:#d3c3a4;font-size:.85rem;line-height:1.4;margin-top:7px;font-weight:400;overflow-wrap:anywhere}
+.movie-card:disabled,.movie-studio button:disabled{opacity:.55;cursor:not-allowed}
+.movie-chips{display:flex;flex-wrap:wrap;gap:8px}
+.movie-chip{padding:10px 12px;min-height:44px;border-radius:10px;color:#e3d0a7;background:#13100c;border:1px solid #725a36}
+.movie-chip[aria-pressed="true"]{background:#c69440;color:#110c06;border-color:#d8ad62;font-weight:700}
+.movie-field{display:flex;flex-direction:column;gap:7px;color:#e3c286;font-weight:600}
+.movie-field input,.movie-field textarea,.movie-studio input[type=file]{width:100%;box-sizing:border-box;border:1px solid #71522c;border-radius:10px;background:#15120d;color:#fff7e6;padding:12px;font:inherit}
+.movie-field textarea{min-height:100px;resize:vertical}.movie-price strong{display:block;font-size:1.5rem;margin-top:8px}
+.movie-studio progress{width:100%;accent-color:#ce9c48;height:16px}
+.movie-scenes summary{cursor:pointer}.movie-scenes li{font-size:.9rem;color:#ded0b6;margin-bottom:12px;overflow-wrap:anywhere}
+.movie-file{margin-bottom:8px;overflow-wrap:anywhere}.movie-file button{margin:8px 8px 0 0}
+.movie-studio button:focus-visible,.movie-studio input:focus-visible,.movie-studio textarea:focus-visible,.movie-studio summary:focus-visible{outline:2px solid #edc775;outline-offset:3px}

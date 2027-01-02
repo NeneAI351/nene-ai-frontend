@@ -80,8 +80,8 @@ test('auth still clears on actual account change and sign out; only known initia
  update({id:'different'});update({id:'same'});update(null);assert.deepEqual(emitted,['different','same',null]);
 });
 test('new cached shell references identical versions for every changed asset',()=>{
- const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v164/);assert.match(html,/sw\.js\?v=94/);
- for(const file of ['auth','creation-assistant','director','video-studio','story-studio','photo-design','ai-video-section','ai-video-edit','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
+ const html=read('index.html'),sw=read('sw.js');assert.match(sw,/nene-ai-shell-v165/);assert.match(html,/sw\.js\?v=95/);
+ for(const file of ['movie-studio','movie-download','auth','creation-assistant','director','video-studio','story-studio','photo-design','ai-video-section','ai-video-edit','ad-studio','social-content','script-writer','video-editor','characters','lip-sync','translate-subtitles']){
   const match=html.match(new RegExp(file+'\\.js\\?v=\\d+'));assert.ok(match,file);assert.ok(sw.includes(match[0]),file);
  }
  const crypto=require('node:crypto');for(const m of html.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)){if(!m[1].trim())continue;const hash=crypto.createHash('sha256').update(m[1]).digest('base64');assert.ok(html.includes(hash),'CSP hash missing');}
