@@ -74,3 +74,30 @@ test('picture/video edit helper omits camera and ratio settings, enforces the ac
  const editor=s.w.document.getElementById('nenePromptSuggestion');assert.match(editor.value,/Apply only the requested changes/);assert.equal(editor.maxLength,2000);
  editor.value='a'.repeat(2001);s.button('Use this prompt').click();assert.equal(s.field.value,'Change the flower to a rose');assert.match(s.w.document.querySelector('[role=status]').textContent,/2,000/);s.dom.window.close();
 });
+
+test('Text to Video credit review syncs changed controls without another helper preview',()=>{
+ const s=setup(),style=s.w.document.getElementById('neneStyle');s.field.value='A bird perches on a branch.';
+ s.w.enhanceNenePrompt();select(s,'palette','Warm gold and amber');s.button('Use this prompt').click();
+ style.value='Cinematic';s.w.NENEPromptAssist.syncVideoControls(s.field);
+ assert.match(s.field.value,/A bird perches on a branch/);assert.match(s.field.value,/Visual style: Cinematic/);
+ assert.match(s.field.value,/Colour palette: Warm gold and amber/);assert.doesNotMatch(s.field.value,/Visual style: 3D/);
+ assert.equal(s.w.NENEPromptAssist.forGeneration(s.field,'fallback'),s.field.value);
+ const synced=s.field.value;s.w.NENEPromptAssist.syncVideoControls(s.field);assert.equal(s.field.value,synced);
+ s.w.document.getElementById('neneUndoPrompt').click();assert.equal(style.value,'Cinematic');assert.equal(s.field.value,synced);
+ assert.equal(s.requests,0);assert.equal(s.w.credits,123);s.dom.window.close();
+});
+test('automatic review sync preserves user-edited brief and custom preferences',()=>{
+ const s=setup(),style=s.w.document.getElementById('neneStyle');
+ s.field.value='A bird';s.w.enhanceNenePrompt();s.button('Use this prompt').click();
+ s.field.value=s.field.value.replace('A bird','Two birds').replace('Camera: Static locked camera','Camera: my own camera direction')+'\nKeep yellow feathers.';
+ style.value='Cinematic';s.w.NENEPromptAssist.syncVideoControls(s.field);
+ assert.match(s.field.value,/Two birds/);assert.match(s.field.value,/Camera: my own camera direction/);assert.match(s.field.value,/Keep yellow feathers/);
+ assert.match(s.field.value,/Visual style: Cinematic/);assert.equal(s.w.NENEPromptAssist.forGeneration(s.field,'fallback'),s.field.value);
+ assert.equal(s.requests,0);s.dom.window.close();
+});
+test('replacing the helper prompt preserves the new text and returns to normal review',()=>{
+ const s=setup();s.field.value='Old idea';s.w.enhanceNenePrompt();s.button('Use this prompt').click();
+ s.field.value='New original idea';s.w.document.getElementById('neneStyle').value='Cinematic';s.w.NENEPromptAssist.syncVideoControls(s.field);
+ assert.equal(s.field.value,'New original idea');assert.equal(s.w.NENEPromptAssist.forGeneration(s.field,'normal current controls'),'normal current controls');
+ assert.equal(s.w.document.getElementById('neneUndoPrompt'),null);s.dom.window.close();
+});
