@@ -20,7 +20,7 @@ import java.util.*;
 public final class MainActivity extends ComponentActivity {
     static final String HOME = "https://neneai.app/";
     private static final String MOVIE_CHECK=HOME+"__movie_check__/index.html";
-    private boolean movieCheckBuild(){return getPackageName().equals("com.neneai.app.moviecheck");}
+    private boolean movieCheckBuild(){return getPackageName().equals("com.neneai.app.moviecheck3");}
     private FrameLayout root;
     private WebView web;
     private Button retry;
@@ -123,6 +123,7 @@ public final class MainActivity extends ComponentActivity {
                     try {return new WebResourceResponse("text/html","UTF-8",getAssets().open("movie-check.html"));}
                     catch(java.io.IOException ignored){return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream("Test asset missing".getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
                 }
+                if(movieCheckBuild())return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
                 if (startupShell!=null) {
                     WebResourceResponse editorTool=startupShell.respondEditTool(request);
                     if (editorTool!=null) return editorTool;
@@ -308,8 +309,59 @@ public final class MainActivity extends ComponentActivity {
             } else web.reload();
         });
     }
+    // Diagnostic build only: always provide a native screen, even if WebView
+    // cannot render the offline HTML. An explicit trusted base origin preserves
+    // the exact same origin-restricted native download bridge as the real app.
+    private void openMovieCheck() {
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(24,20,24,20);
+        panel.setBackgroundColor(Color.rgb(7,7,7));
+        TextView title=new TextView(this);title.setText("NENE AI Movie Check 3");
+        title.setTextColor(Color.rgb(232,194,91));title.setTextSize(24);panel.addView(title);
+        TextView status=new TextView(this);status.setText("Preparing secure download test…");
+        status.setTextColor(Color.WHITE);status.setTextSize(16);panel.addView(status);
+        Button start=new Button(this);start.setText("Download test movie");start.setEnabled(false);panel.addView(start);
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
+        root.addView(panel,p);
+        start.setOnClickListener(v->{
+            start.setEnabled(false);status.setText("Downloading test movie…");
+            web.evaluateJavascript("(function(){var b=document.getElementById('save'); if(b){b.click();return true}return false})()",value->{
+                if(!"true".equals(value)){status.setText("Test page did not load. Close and reopen this test app.");}
+            });
+        });
+        try(java.io.InputStream in=getAssets().open("movie-check.html");
+            java.util.Scanner reader=new java.util.Scanner(in,"UTF-8")) {
+            String html=reader.useDelimiter("\\A").next();
+            web.loadDataWithBaseURL(MOVIE_CHECK,html,"text/html","UTF-8",MOVIE_CHECK);
+            pollMovieCheck(status,start,0);
+        } catch(Exception failure) {
+            status.setText("Test screen could not load. NENE AI is unchanged.");
+        }
+    }
+    private void pollMovieCheck(TextView status,Button start,int count) {
+        if(web==null||isDestroyed())return;
+        web.evaluateJavascript("(function(){var s=document.getElementById('status'),b=document.getElementById('save');return JSON.stringify({ready:!!window.NENEMovieNativeDownload,available:!!b&&!b.disabled,text:s?s.textContent:''})})()",value->{
+            if(isDestroyed())return;
+            try {
+                Object decoded=new org.json.JSONTokener(value).nextValue();
+                org.json.JSONObject state=new org.json.JSONObject(String.valueOf(decoded));
+                if(state.optBoolean("ready")){
+                    String message=state.optString("text");
+                    if(!message.isEmpty())status.setText(message);
+                    start.setEnabled(state.optBoolean("available"));
+                    if(message.startsWith("Verified in "))return;
+                } else if(count>=20) {
+                    status.setText("This phone's WebView download bridge is unavailable. The native Gallery test is still separate and valid.");
+                    return;
+                }
+            } catch(Exception ignored) {
+                if(count>=20){status.setText("Offline test did not load. No credits or app data changed.");return;}
+            }
+            web.postDelayed(()->pollMovieCheck(status,start,count+1),500);
+        });
+    }
     private void open(Intent intent) {
-        if(movieCheckBuild()){ordinaryLaunch=false;useBundledShell=false;web.loadUrl(MOVIE_CHECK);return;}
+        if(movieCheckBuild()){ordinaryLaunch=false;useBundledShell=false;openMovieCheck();return;}
         Uri u=intent.getData();
         boolean valid=Intent.ACTION_VIEW.equals(intent.getAction()) && internal(u) && "/".equals(u.getEncodedPath());
         clearAfterLoad=true;
