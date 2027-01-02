@@ -486,3 +486,56 @@ test('expired online video displays Gallery guidance without trying playback or 
  const s=await setup();const root=s.w.document.createElement('div');s.w.document.getElementById('screen').replaceChildren(root);const calls=[];s.w.fetch=async url=>{calls.push(url);return {ok:true,status:200,json:async()=>({videos:[{id:JOB,title:'Saved phone film',cloud_expired:true}]})};};
  try{await s.w.neneLoadFinishedVideos(root);await settle();assert.match(root.textContent,/Online recovery ended.*Gallery/);assert.equal(root.querySelector('video'),null);assert.equal(calls.filter(x=>x.includes('/media-url')).length,0);}finally{s.dom.window.close();}
 });
+
+
+async function recoverySetup({directFailure=false,broken=false,switchOwner=false}={}){
+ const s=await downloadSetup(),orig=s.w.fetch;let reads=0,created=0,revoked=[],played=[];
+ s.w.URL.createObjectURL=blob=>{assert.equal(blob.type,'video/mp4');assert.equal(blob.size,16);created++;return 'blob:https://nene.test/recovery-'+created;};
+ s.w.URL.revokeObjectURL=url=>revoked.push(url);
+ s.w.HTMLMediaElement.prototype.play=async function(){played.push(this.src);if(this.src.startsWith('https:'))throw new s.w.DOMException('Cannot play','NotSupportedError');};
+ s.w.fetch=async(url,options={})=>{
+  if(url.endsWith('/media-recovery')){s.requests.push({url,options});reads++;if(switchOwner)s.setOwner(null);return {ok:true,status:200,headers:{get:k=>k==='content-type'?'video/mp4':k==='content-length'?(broken?'40000000':'16'):null},blob:async()=>new s.w.Blob(['0123456789abcdef'],{type:'video/mp4'})};}
+  if(directFailure&&url.startsWith('https://private.test')){s.requests.push({url,options});throw new TypeError('Failed to fetch');}
+  return orig(url,options);
+ };
+ return {...s,play:[...s.root.querySelectorAll('button')].find(b=>b.textContent.includes('Play video')),player:s.root.querySelector('video'),played,revoked,counts:()=>({reads,created})};
+}
+test('saved video playback recovers a blank remote player with one authenticated fallback and local bytes',async()=>{
+ const s=await recoverySetup();s.play.click();await settle();
+ assert.deepEqual(s.counts(),{reads:1,created:1});assert.deepEqual(s.played,['https://private.test/video.mp4?fresh=2','blob:https://nene.test/recovery-1']);
+ const transfer=s.requests.find(r=>r.url.endsWith('/media-recovery'));
+ assert.equal(transfer.url,'https://api.test/api/generations/'+JOB+'/media-recovery');assert.equal(transfer.options.credentials,'omit');assert.ok(transfer.options.headers.Authorization.startsWith('Bearer '));assert.equal(transfer.options.redirect,'error');
+ assert.ok(s.requests.every(r=>!r.options.method));assert.match(s.root.textContent,/saved video is ready/);
+ s.root.remove();await settle();assert.deepEqual(s.revoked,['blob:https://nene.test/recovery-1']);s.dom.window.close();
+});
+test('preload error does not recover bytes until user requests playback; blank playback triggers bounded retry',async()=>{
+ const s=await recoverySetup();let timer=null;
+ s.w.HTMLMediaElement.prototype.play=async function(){if(this.src.startsWith('https:'))return new Promise(()=>{});};
+ const real=s.w.setTimeout.bind(s.w);s.w.setTimeout=(fn,ms,...args)=>{if(ms===10000){timer=fn;return 9999;}return real(fn,ms,...args);};
+ s.player.dispatchEvent(new s.w.Event('error'));await settle();assert.equal(s.counts().reads,0);
+ s.play.click();await settle();assert.ok(timer);timer();await settle();assert.equal(s.counts().reads,1);assert.match(s.player.src,/^blob:/);s.dom.window.close();
+});
+test('playback recovery refuses oversized responses and does not loop',async()=>{
+ const s=await recoverySetup({broken:true});s.play.click();await settle();
+ assert.deepEqual(s.counts(),{reads:1,created:0});assert.equal(s.play.disabled,false);assert.match(s.root.textContent,/No extra credits are charged/);s.dom.window.close();
+});
+test('account switch while recovering playback never displays the other owner’s bytes',async()=>{
+ const s=await recoverySetup({switchOwner:true});s.play.click();await settle();
+ assert.equal(s.counts().created,0);assert.equal(s.player.getAttribute('src'),null);s.dom.window.close();
+});
+test('blocked automatic playback prompts the user instead of downloading again',async()=>{
+ const s=await recoverySetup();s.w.HTMLMediaElement.prototype.play=async()=>{throw new s.w.DOMException('Tap to play','NotAllowedError');};
+ s.play.click();await settle();assert.equal(s.counts().reads,0);assert.match(s.root.textContent,/Tap the play control/);s.dom.window.close();
+});
+test('failed direct storage download recovers via authenticated API and native save without any paid request',async()=>{
+ const s=await recoverySetup({directFailure:true});let saved=[];
+ s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};
+ s.button.click();await settle();
+ assert.deepEqual(s.counts(),{reads:1,created:1});assert.deepEqual(saved,[{url:'blob:https://nene.test/recovery-1',name:'NENE-AI-'+JOB+'.mp4'}]);
+ assert.ok(s.requests.every(r=>!r.options.method));assert.equal(s.button.disabled,false);s.dom.window.close();
+});
+test('download after successful recovery uses the already validated local clip',async()=>{
+ const s=await recoverySetup({directFailure:true});let saved=[];
+ s.w.neneSave=(url,name)=>{saved.push({url,name});return true;};s.play.click();await settle();s.button.click();await settle();
+ assert.deepEqual(s.counts(),{reads:1,created:2});assert.equal(saved.length,1);assert.ok(s.requests.every(r=>!r.options.method));s.dom.window.close();
+});

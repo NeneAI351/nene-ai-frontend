@@ -530,6 +530,22 @@
       await update();
     }catch(_){if(root.isConnected)root.textContent='Pending videos could not load. Tap Refresh to try again.';}
   };
+  // Alternate recovery is authenticated and bounded by the API. Never
+  // send the account token to the external storage host or persist media URLs.
+  async function recoverSavedVideo(owner,id,stillOwned,signal){
+    const token=await window.neneAuthGetAccessToken?.();let subject;
+    try{subject=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;}catch(_){}
+    if(!token||subject!==owner||!await stillOwned()||signal.aborted||!UUID.test(id))throw Error('Preview closed.');
+    const base=new URL(window.NENE_DIRECTOR_CONFIG?.backendUrl||'');
+    if(base.protocol!=='https:'||base.username||base.password)throw Error('Secure recovery unavailable.');
+    const response=await fetch(new URL('/api/generations/'+id+'/media-recovery',base).href,{headers:{Authorization:'Bearer '+token},signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+    const length=Number(response.headers.get('content-length'));
+    if(!response.ok||response.status!==200||!Number.isSafeInteger(length)||length<12||length>16*1024*1024||response.headers.get('content-type')?.split(';')[0]!=='video/mp4')throw Error('Saved video recovery unavailable.');
+    if(!await stillOwned()||signal.aborted)throw Error('Preview closed.');
+    const blob=await response.blob();
+    if(signal.aborted||!await stillOwned()||blob.size!==length||blob.type.split(';')[0]!=='video/mp4')throw Error('Incomplete video recovery.');
+    return blob;
+  }
   window.neneLoadFinishedVideos=async function(root){
     if(!root)return;
     root.textContent='Loading your finished videos…';
@@ -545,6 +561,12 @@
       const videos=Array.isArray(data.videos)?data.videos.filter(video=>UUID.test(video.id)):[];
       root.replaceChildren();
       if(!videos.length){root.textContent='No finished videos yet.';return;}
+      const releases=[];
+      const dispose=()=>{libraryObserver.disconnect();window.removeEventListener('nene-auth-changed',authChanged);for(const release of releases)release();};
+      const libraryObserver=new MutationObserver(()=>{if(!current())dispose();});
+      const authChanged=async()=>{if(!current()||owner!==await window.neneAuthGetUserId?.())dispose();};
+      libraryObserver.observe(document.getElementById('screen')||document.body,{childList:true,subtree:true});
+      window.addEventListener('nene-auth-changed',authChanged);
       for(const [index, item] of videos.entries()){
         const card=el('article',undefined,'block');
         const title=(item.title||'').split(/Production preferences|Production guidance/)[0].trim().replace(/^Scene brief:\s*/,'')||'Finished video';
@@ -563,22 +585,74 @@
         const play=el('button','▶ Play video','btn');
         play.type='button';
         const status=el('p',undefined,'subtitle');status.setAttribute('role','status');
-        const load=async autoplay=>{
-          play.disabled=true;
+        // Only a user-requested preview may recover bytes locally. A failed
+        // thumbnail preload must not download every video in the library.
+        let revision=0,mode='idle',requested=false,deadline=null,transfer=null,localURL=null,recoveredBlob=null;
+        const owned=async()=>current()&&card.isConnected&&owner===await window.neneAuthGetUserId?.()&&current()&&card.isConnected;
+        const still=async attempt=>attempt===revision&&await owned();
+        function clearDeadline(){clearTimeout(deadline);deadline=null;}
+        function release(){
+          revision++;requested=false;mode='idle';clearDeadline();transfer?.abort();transfer=null;
+          if(localURL){URL.revokeObjectURL(localURL);localURL=null;}recoveredBlob=null;
+          player.removeAttribute('src');
+        }
+        releases.push(release);
+        async function privateLink(attempt){
+          const media=await api({owner},`/api/generations/${item.id}/media-url`);
+          if(!await still(attempt))throw Error('Preview closed.');
+          const url=new URL(media.url);
+          if(url.protocol!=='https:'||url.username||url.password)throw Error('Invalid private playback URL.');
+          return url.href;
+        }
+        async function recover(attempt){
+          if(!requested||mode!=='direct'||attempt!==revision)return;
+          mode='recovering';clearDeadline();play.disabled=true;
+          status.textContent='Reconnecting to your saved video… No extra credits are charged.';
+          const controller=new AbortController();transfer=controller;
+          const timeout=setTimeout(()=>controller.abort(),30000);
           try{
-            const media=await api({owner},`/api/generations/${item.id}/media-url`);
-            if(!current())return;
-            const url=new URL(media.url);
-            if(url.protocol!=='https:')throw Error('Invalid private playback URL.');
-            if(player.src!==url.href)player.src=url.href;
-            status.textContent='';
+            if(!await still(attempt))return;
+            player.removeAttribute('src');
+            const blob=await recoverSavedVideo(owner,item.id,()=>still(attempt),controller.signal);
+            if(!await still(attempt))return;
+            if(controller.signal.aborted)throw Error('Preview timed out.');
+            recoveredBlob=blob;localURL=URL.createObjectURL(blob);mode='local';player.src=localURL;
+            status.textContent='Your saved video is ready to play.';
+            Promise.resolve(player.play()).catch(()=>{if(attempt===revision&&mode==='local'&&current())status.textContent='Tap the play control on the video.';});
+          }catch(_){if(await still(attempt)){mode='failed';status.textContent='The saved video could not load. Tap Play video to retry or Download video. No extra credits are charged.';}}
+          finally{clearTimeout(timeout);if(transfer===controller)transfer=null;if(attempt===revision&&current())play.disabled=false;}
+        }
+        function watch(attempt){clearDeadline();deadline=setTimeout(()=>{if(attempt===revision&&mode==='direct'&&requested)void recover(attempt);},10000);}
+        const load=async autoplay=>{
+          if(autoplay&&mode==='recovering')return;
+          if(autoplay&&localURL){try{if(await owned())await player.play();}catch(_){if(current())status.textContent='Tap the play control on the video.';}return;}
+          const attempt=++revision;requested=autoplay;mode='direct';clearDeadline();play.disabled=true;
+          try{
+            const url=await privateLink(attempt);
+            if(!await still(attempt))return;
+            if(player.src!==url)player.src=url;
+            status.textContent=autoplay?'Loading your saved video…':'';
             if(autoplay){
-              try{await player.play();}catch(_){if(current())status.textContent='Tap the play control on the video.';}
+              watch(attempt);
+              Promise.resolve(player.play()).catch(error=>{
+                if(attempt!==revision||mode!=='direct'||!current())return;
+                if(error?.name==='NotAllowedError'){clearDeadline();status.textContent='Tap the play control on the video.';}
+                else void recover(attempt);
+              });
             }
-          }catch(_){if(current()&&autoplay)status.textContent='The video could not load. Tap Play video to retry.';}
-          finally{if(current())play.disabled=false;}
+          }catch(_){if(await still(attempt)&&autoplay){mode='failed';status.textContent='The video could not load. Tap Play video to retry. No extra credits are charged.';}
+          }finally{if(attempt===revision&&current()&&mode!=='recovering')play.disabled=false;}
         };
-        player.onerror=()=>{if(current())status.textContent='Playback could not load. Tap Play video to refresh access.';};
+        player.onplay=()=>{if(mode==='direct'&&!requested){requested=true;watch(revision);}};
+        player.onplaying=()=>{clearDeadline();if(current())status.textContent='';};
+        player.onpause=()=>{if(mode==='direct'&&player.readyState>=2)clearDeadline();};
+        player.onerror=()=>{
+          if(!current())return;
+          if(mode==='direct'&&requested)void recover(revision);
+          else if(mode==='local'){
+            release();mode='failed';play.disabled=false;status.textContent='Playback is unavailable on this device. Try Download video or Play video again. No extra credits are charged.';
+          }else if(mode!=='recovering')status.textContent='Playback could not load. Tap Play video to refresh access.';
+        };
         play.onclick=()=>load(true);
         const download=el('button','Download video','btn gold');
         download.type='button';
@@ -597,8 +671,9 @@
             // remote link remaining valid while the user chooses a folder.
             const controller=new AbortController();
             const timer=setTimeout(()=>controller.abort(),180000);
-            let blob;
+            let blob=recoveredBlob;
             try{
+              if(!blob){
               for(let attempt=0;attempt<2;attempt++){
                 if(!await stillOwned())return;
                 const media=await api({owner},`/api/generations/${item.id}/media-url`);
@@ -618,6 +693,13 @@
                 const length=Number(response.headers.get('content-length'));if(length>0&&blob.size!==length)throw Error('Incomplete video transfer.');
                 break;
               }
+              }
+            }catch(_){
+              if(!await stillOwned())return;
+              downloadStatus.textContent='Recovering your saved video… No extra credits are charged.';
+              const retry=new AbortController(),retryTimer=setTimeout(()=>retry.abort(),30000);
+              try{blob=await recoverSavedVideo(owner,item.id,stillOwned,retry.signal);}
+              finally{clearTimeout(retryTimer);}
             }finally{clearTimeout(timer);}
             if(!blob?.size||blob.type.split(';')[0]!=='video/mp4')throw Error('Invalid video file.');
             if(!await stillOwned())return;
